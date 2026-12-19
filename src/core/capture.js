@@ -16,17 +16,29 @@ export const signature = async (page) => sha1(await page.eval(SIGNATURE));
 
 /**
  * Serialises the rendered page into static HTML and CSS: scripts dropped,
- * form state kept, every stylesheet read through the CSSOM so rules injected
- * at runtime are included.
+ * form state kept. Each stylesheet is kept as its source says it, with its
+ * url()s made site-absolute: the CSSOM loses declarations such as a `font`
+ * shorthand that uses var() next to one of its longhands. The CSSOM is read
+ * only for sheets with no source text, such as rules a script inserted.
  */
 const SNAPSHOT = `(async () => {
+  const rebase = (css, base) => css.replace(/url\\(\\s*(['"]?)([^'")]+)\\1\\s*\\)/g, (all, q, u) => {
+    if (/^(data:|blob:|#|[a-z]+:\\/\\/)/i.test(u.trim()) && !u.startsWith(location.origin)) return all;
+    try { return 'url(' + q + new URL(u.trim(), base).href.replace(location.origin, '') + q + ')'; } catch { return all; }
+  });
+  const fromCssom = (sheet) => { try { return [...sheet.cssRules].map((r) => r.cssText).join('\\n'); } catch { return ''; } };
   const sheets = [];
   for (const sheet of document.styleSheets) {
-    try {
-      sheets.push([...sheet.cssRules].map((r) => r.cssText).join('\\n'));
-    } catch {
-      if (sheet.href) try { sheets.push(await (await fetch(sheet.href)).text()); } catch {}
-    }
+    const node = sheet.ownerNode;
+    let text = '';
+    if (sheet.href) {
+      try { const r = await fetch(sheet.href); if (r.ok) text = rebase(await r.text(), sheet.href); } catch {}
+    } else if (node && node.textContent && node.textContent.trim()) text = rebase(node.textContent, location.href);
+    // A sheet whose source holds fewer rules than it has now was added to by a script: the CSSOM has them all.
+    let count = 0;
+    try { count = sheet.cssRules.length; } catch {}
+    if (!text || (!sheet.href && count > (text.match(/\\}/g) || []).length)) text = fromCssom(sheet) || text;
+    if (text) sheets.push(text);
   }
   const body = document.body.cloneNode(true);
   for (const el of body.querySelectorAll('script, noscript, template, iframe, link, next-route-announcer, [data-taste]')) el.remove();

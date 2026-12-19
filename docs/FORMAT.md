@@ -77,6 +77,9 @@ The first line may be a meta comment:
 ```
 
 `styles=a,b` replaces the project list with `styles/a.css` and `styles/b.css`.
+A draft made by `taste fork` names the CSS captured from its source:
+`styles/<source>.css`, or `styles/<source>-2.css` and so on when a route
+ships different CSS, so a later fork never changes how an earlier draft looks.
 `from=` records the live screen a fork came from. In JSX the same comment is
 written `{/* taste width=390 */}` or `// taste width=390`.
 

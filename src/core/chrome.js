@@ -5,6 +5,14 @@ import { spawn } from 'node:child_process';
 import { HOME } from './project.js';
 import { TasteError, exists, mkdirp, sleep } from './util.js';
 
+/** Finishes the page's running CSS animations and transitions; endless ones are left alone. */
+const FINISH = `(() => {
+  for (const a of document.getAnimations ? document.getAnimations() : []) {
+    try { if (a.effect && a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch {}
+  }
+  return 1;
+})()`;
+
 /**
  * A small Chrome DevTools Protocol client. It drives the Chrome that is
  * already installed, over Node's built-in WebSocket, so screenshots cost no
@@ -166,6 +174,8 @@ export async function launch({ headless = true } = {}) {
         }
         await page.eval('document.fonts ? document.fonts.ready.then(() => 1) : 1').catch(() => {});
         if (settle) await sleep(settle);
+        // Entrance animations end where the design is: a capture shows that, not a frame halfway through.
+        await page.eval(FINISH).catch(() => {});
       },
       async eval(expression) {
         const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { snapshot } from './capture.js';
 import { formatHtml } from './html.js';
 import { liveTarget, pagesDir } from './project.js';
+import fs from 'node:fs';
 import { TasteError, exists, slug, writeFile } from './util.js';
 
 /**
@@ -10,6 +11,23 @@ import { TasteError, exists, slug, writeFile } from './util.js';
  * taste/styles/<source>.css. The draft keeps the app's own class names, which
  * is what makes it cheap to bring back.
  */
+
+const HEAD = (origin) => `/* Captured from ${origin} by \`taste fork\`. Generated: do not edit, and do not read it into an agent's context. */\n`;
+
+/**
+ * Where a fork's CSS goes: the source's sheet when it holds the same CSS, or
+ * when there is none yet; otherwise the next free <source>-2.css, so a route
+ * that ships other CSS never changes how earlier drafts look.
+ */
+function sheetFor(project, base, content) {
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? base : `${base}-${n}`;
+    const file = path.join(project.root, 'styles', `${name}.css`);
+    if (!exists(file)) return { name, file, write: true };
+    const old = fs.readFileSync(file, 'utf8');
+    if (old.slice(old.indexOf('\n') + 1) === content) return { name, file, write: false };
+  }
+}
 export async function forkLive(project, browser, item, { as } = {}) {
   if (item.kind !== 'live') throw new TasteError(`${item.id} is not a live screen. Only live screens can be forked.`);
   const { origin, path: route } = liveTarget(project, item);
@@ -22,8 +40,9 @@ export async function forkLive(project, browser, item, { as } = {}) {
   } finally {
     await page.close();
   }
-  const sheet = slug(item.source || new URL(origin).host);
-  writeFile(path.join(project.root, 'styles', `${sheet}.css`), `/* Captured from ${origin} by \`taste fork\`. Generated: do not edit, and do not read it into an agent's context. */\n${snap.css}\n`);
+  const css = `${snap.css}\n`;
+  const { name: sheet, file: sheetFile, write } = sheetFor(project, slug(item.source || new URL(origin).host), css);
+  if (write) writeFile(sheetFile, HEAD(origin) + css);
 
   const base = slug(as || item.file.replace(/\.live\.json$/, ''));
   let file = `${base}.html`;
