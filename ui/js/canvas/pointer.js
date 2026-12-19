@@ -69,7 +69,7 @@ function track(e, { move, up }) {
 }
 
 function down(e) {
-  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .preview-bar, .item-act, .stage-help, input, [contenteditable="true"]')) return;
+  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .item-act, .stage-help, input, [contenteditable="true"]')) return;
   const active = document.activeElement;
   // A click on the canvas ends typing anywhere, in the panels too.
   if (active && active !== stage && (stage.contains(active) || isTyping(active))) active.blur();
@@ -225,7 +225,7 @@ function marquee(e) {
 }
 
 function dbl(e) {
-  if (e.target.closest('.item-act, .preview-bar')) return;
+  if (e.target.closest('.item-act')) return;
   if (S.tool !== 'select') return;
   // The press captured the pointer, so the event's own target is the stage: ask what is under the point.
   const target = document.elementFromPoint(e.clientX, e.clientY) || e.target;

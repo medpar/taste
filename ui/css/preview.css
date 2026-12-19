@@ -112,104 +112,58 @@
   display: none;
 }
 
-/* The bar at the top while in preview: what it is, the way to the next screen, the way out. */
-.preview-bar {
-  position: absolute;
-  top: 12px;
-  left: 0;
-  right: 0;
-  z-index: 12;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  margin: 0 auto;
-  padding: 4px 4px 4px 12px;
-  border-radius: 8px;
-  color: #fff;
-  background: color-mix(in srgb, var(--select) 78%, #000);
-  box-shadow: var(--pop);
-  white-space: nowrap;
-  animation: pop 160ms var(--ease);
+/* The page at its whole height, past its screen's, for as long as the preview lasts. */
+.item-frame.is-full {
+  height: var(--full) !important;
 }
-.preview-what {
-  display: flex;
+
+/* The canvas's own controls stay off the screen being previewed. */
+.stage.is-previewing .stage-help,
+.stage.is-previewing .hint {
+  display: none;
+}
+
+/* In preview the toolbar's tools give way to the screen's name, its neighbours and how much of it shows. */
+.preview-seg {
   align-items: center;
-  gap: 7px;
+  max-width: 100%;
   min-width: 0;
-  overflow: hidden;
 }
-.preview-what b {
+.preview-seg .preview-step {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+}
+.preview-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 220px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.preview-name b {
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
+  color: var(--ink);
 }
-.preview-how {
-  color: rgba(255, 255, 255, 0.78);
-}
-.preview-nav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+.preview-name .count {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--ink-3);
 }
-.preview-bar button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 26px;
-  min-width: 26px;
-  border-radius: 5px;
-  color: #fff;
-  transition: background-color 140ms var(--ease);
+.seg button:disabled {
+  color: var(--ink-3);
+  opacity: 0.5;
+  cursor: default;
 }
-.preview-bar button:hover {
-  background: rgba(255, 255, 255, 0.16);
+.seg button:disabled:hover {
+  color: var(--ink-3);
 }
-.preview-bar button:active {
-  background: rgba(255, 255, 255, 0.24);
-}
-.preview-bar button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -2px;
-}
-.preview-bar .preview-exit {
-  padding: 0 8px 0 10px;
-  font-weight: 550;
-  background: rgba(255, 255, 255, 0.16);
-}
-.preview-bar .preview-exit:hover {
-  background: rgba(255, 255, 255, 0.26);
-}
-.preview-exit kbd {
-  font: inherit;
-  font-size: 12px;
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.7);
-}
-@container stage (max-width: 700px) {
-  .preview-how {
-    display: none;
-  }
-}
-@container stage (max-width: 420px) {
-  .preview-nav span,
-  .preview-exit kbd {
-    display: none;
-  }
-}
-
-/* The toolbar's Preview button, pressed while in preview. */
-.btn-preview[aria-pressed='true'] {
-  color: #fff;
-  background: color-mix(in srgb, var(--select) 78%, #000);
-}
-.btn-preview[aria-pressed='true']:hover {
-  background: color-mix(in srgb, var(--select) 68%, #000);
+.btn-exit svg {
+  color: var(--ink-2);
 }
 
 /* The way to every shortcut, in the corner of the canvas. */

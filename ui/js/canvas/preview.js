@@ -1,57 +1,128 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, emit, isFrame, item, items, on, select } from '../store.js';
-import { cam, fit, moveTo, viewRect } from './camera.js';
+import { cam, fit, moveTo, panBy, viewRect, zoomAt, zoomBy } from './camera.js';
 import * as frames from './frames.js';
-import { lod, paint, stageEl } from './stage.js';
+import { contentHeight, elOf, lod, paint, stageEl } from './stage.js';
 import { setHint } from './view.js';
 import { showShortcuts } from '../panels/shortcuts.js';
 
 /**
  * Preview: the pointer goes into one screen, to scroll, hover and click
- * through it as in a browser. The rest of the canvas dims, the screen fills
- * the view, and a bar at the top says so, with the way out and the way to the
- * next screen. Leaving puts the view back where it was.
+ * through it as in a browser. The side panels fold away, the rest of the
+ * canvas dims and the screen fills the view. The toolbar says so, with the
+ * way to the next screen, the zoom and the way out, so nothing covers the
+ * screen itself. Leaving puts the panels and the view back as they were.
  */
 
-let bar = null;
 let before = null;
+let folded = [];
+let full = false;
+/** A page's height measured at its screen's own height: grown, a page sized by the window would grow with it. */
+const measured = new Map();
+const pageHeight = (id) => measured.get(id) ?? (contentHeight(id) || 0);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The screens of the page, in the order the layer list shows them. */
 const screens = () => items().filter(isFrame);
+const app = () => document.getElementById('app');
+
+/** Runs `fn` once the panels have finished folding or unfolding. */
+const settled = (fn) => setTimeout(() => requestAnimationFrame(fn), still.matches ? 0 : 200);
 
 export function interact(id) {
   const it = item(id);
   if (!it || !isFrame(it)) return;
-  if (S.interact && S.interact !== id) frames.send(S.interact, { t: 'motion', on: false });
-  if (!S.interact) before = { ...cam };
+  const was = S.interact;
+  if (was && was !== id) {
+    frames.send(was, { t: 'motion', on: false });
+    tall(was, false);
+  }
+  if (!was) {
+    before = { ...cam };
+    folded = ['left', 'right'].filter((w) => !app().classList.contains(`no-${w}`));
+    for (const w of folded) app().classList.add(`no-${w}`);
+  }
   S.interact = id;
   frames.send(id, { t: 'motion', on: true });
   select([id]);
   stageEl().classList.add('is-previewing');
   setHint();
-  // Room above for the bar and the screen's name.
-  fit(it, { pad: 80, max: 1 });
+  if (full) tall(id, true);
   lod();
   paint();
-  drawBar(it);
   emit('preview');
+  if (was) frame(full ? 'width' : 'fit');
+  else settled(() => S.interact === id && frame(full ? 'width' : 'fit'));
 }
 
 /** Leaves the preview. `stay` keeps the view where it is, for a click that goes on to select something. */
 export function leaveInteract({ stay = false } = {}) {
-  if (!S.interact && !bar) return false;
-  if (S.interact) frames.send(S.interact, { t: 'motion', on: false });
+  const on = stageEl().classList.contains('is-previewing');
+  if (!S.interact && !on) return false;
+  if (S.interact) {
+    frames.send(S.interact, { t: 'motion', on: false });
+    tall(S.interact, false);
+  }
   S.interact = null;
+  full = false;
   stageEl().classList.remove('is-previewing');
-  bar?.remove();
-  bar = null;
+  for (const w of folded) app().classList.remove(`no-${w}`);
+  folded = [];
   if (before && !stay) moveTo(before);
   before = null;
   paint();
   stageEl().focus();
   emit('preview');
   return true;
+}
+
+/** Grows a screen to the height of its page while it is in preview, or back to its own. */
+function tall(id, on) {
+  const el = elOf(id);
+  const it = item(id);
+  if (!el || !it) return;
+  if (!on) {
+    measured.delete(id);
+    return el.classList.remove('is-full');
+  }
+  const height = pageHeight(id);
+  measured.set(id, height);
+  el.classList.toggle('is-full', height > it.h + 4);
+  el.style.setProperty('--full', `${Math.max(height, it.h)}px`);
+}
+
+/**
+ * Puts the screen in view: `fit` shows all of it, `width` fills the view's
+ * width from its top, `actual` shows it at 100% from its top.
+ */
+export function frame(how = 'fit') {
+  const it = item(S.interact);
+  const r = stageEl().getBoundingClientRect();
+  if (!it || !r.width) return;
+  const height = full ? Math.max(it.h, pageHeight(it.id)) : it.h;
+  if (how === 'fit') return fit({ x: it.x, y: it.y, w: it.w, h: height }, { pad: PAD, max: 1 });
+  const z = how === 'actual' ? 1 : Math.min(1, (r.width - PAD * 2) / it.w);
+  const x = it.w * z <= r.width - PAD * 2 ? (r.width - it.w * z) / 2 - it.x * z : PAD - it.x * z;
+  // Room above for the screen's name.
+  moveTo({ x, y: PAD + 20 - it.y * z, z });
+}
+
+export const isFull = () => full;
+
+/** Whether the page runs longer than its screen, so Full page shows more. */
+export const hasMore = () => {
+  const it = item(S.interact);
+  return !!it && pageHeight(it.id) > it.h + 4;
+};
+
+/** The page at its whole height, read by scrolling the canvas; or back to the screen's own height. */
+export function toggleFull() {
+  if (!S.interact) return;
+  full = !full;
+  tall(S.interact, full);
+  frame(full ? 'width' : 'fit');
+  emit('preview');
 }
 
 /** The next screen (1) or the previous one (-1), staying in preview. */
@@ -76,28 +147,33 @@ const dist = (it, p) => Math.hypot(it.x + it.w / 2 - p.x, it.y + it.h / 2 - p.y)
 
 export const canPreview = () => screens().length > 0;
 
-function drawBar(it) {
+/** Which screen is in preview, and where it is among the page's screens, for the toolbar. */
+export function previewPlace() {
   const list = screens();
-  const i = list.findIndex((x) => x.id === it.id);
-  const next = list.length > 1;
-  bar?.remove();
-  bar = h(
-    'div.preview-bar',
-    { role: 'status' },
-    h('span.preview-what', {}, icon('play', 12), 'Previewing ', h('b', {}, it.title)),
-    h('span.preview-how', {}, 'Scroll, hover and click as in a browser'),
-    next
-      ? h(
-          'span.preview-nav',
-          {},
-          h('button', { title: 'Previous screen  ←', 'aria-label': 'Previous screen', onclick: () => stepPreview(-1) }, icon('prev', 14)),
-          h('span', {}, `${i + 1} of ${list.length}`),
-          h('button', { title: 'Next screen  →', 'aria-label': 'Next screen', onclick: () => stepPreview(1) }, icon('next', 14)),
-        )
-      : null,
-    h('button.preview-exit', { title: 'Back to editing  Esc', onclick: () => leaveInteract() }, 'Exit preview', h('kbd', {}, 'Esc')),
-  );
-  stageEl().append(bar);
+  const i = list.findIndex((x) => x.id === S.interact);
+  return i < 0 ? null : { it: list[i], i, n: list.length };
+}
+
+const PAD = 40;
+
+/**
+ * The page in preview passes on what it cannot use itself: a pinch or a
+ * ⌘-scroll zooms the canvas, ⌘+ ⌘− ⌘0 zoom as they do on the canvas, and a
+ * scroll the page has no room for brings the rest of the screen into view,
+ * when part of it is out of view, and stops at its edge.
+ */
+function fromFrame(m) {
+  if (m.id !== S.interact) return;
+  const iframe = elOf(m.id)?.querySelector('iframe');
+  if (!iframe) return;
+  if (m.t === 'key') return m.key === '0' ? frame('actual') : zoomBy(m.key === '-' ? 0.8 : 1.25);
+  const r = iframe.getBoundingClientRect();
+  if (m.zoom) return zoomAt(r.left + m.x * cam.z, r.top + m.y * cam.z, Math.exp(-Math.max(-30, Math.min(30, m.dy)) * 0.01));
+  const s = stageEl().getBoundingClientRect();
+  const toward = (d, before, after) => (d > 0 ? Math.min(d, Math.max(0, after)) : -Math.min(-d, Math.max(0, before)));
+  const dx = toward(m.dx, s.left + PAD - r.left, r.right - (s.right - PAD));
+  const dy = toward(m.dy, s.top + PAD + 20 - r.top, r.bottom - (s.bottom - PAD));
+  if (dx || dy) panBy(dx, dy);
 }
 
 /** The first time a screen is selected, a line says what a click inside it and P do. */
@@ -113,13 +189,12 @@ function firstTip() {
 export function initPreview() {
   stageEl().append(h('button.stage-help', { title: 'Keyboard shortcuts  ?', 'aria-label': 'Keyboard shortcuts', onclick: showShortcuts }, icon('question')));
   on('sel', firstTip);
-  // Another tool, page or screen list ends the preview.
+  on('frame-input', fromFrame);
+  // Another tool or page ends the preview.
   on('tool', () => S.tool !== 'select' && leaveInteract({ stay: true }));
   on('page', () => leaveInteract({ stay: true }));
-  // A screen deleted or renamed while in preview: the bar follows, or the preview ends.
+  // A screen deleted while in preview ends it.
   on('state', () => {
-    const it = S.interact && item(S.interact);
-    if (it) drawBar(it);
-    else if (bar) leaveInteract({ stay: true });
+    if (!(S.interact && item(S.interact)) && stageEl().classList.contains('is-previewing')) leaveInteract({ stay: true });
   });
 }

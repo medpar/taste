@@ -334,7 +334,41 @@
     }
   });
 
-  addEventListener('keydown', (e) => e.key === 'Escape' && post({ t: 'escape' }));
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') post({ t: 'escape' });
+    // ⌘+ ⌘− ⌘0 zoom the canvas, as they do outside the screen.
+    else if ((e.metaKey || e.ctrlKey) && ['=', '+', '-', '0'].includes(e.key)) {
+      e.preventDefault();
+      post({ t: 'key', key: e.key });
+    }
+  });
+
+  /** Whether a scroll at `el` has somewhere to go inside the page. */
+  function room(el, dx, dy) {
+    const top = document.scrollingElement || document.documentElement;
+    for (let n = el instanceof Element ? el : top; n; n = n.parentElement) {
+      const st = getComputedStyle(n);
+      const y = n === top || /auto|scroll|overlay/.test(st.overflowY);
+      const x = n === top || /auto|scroll|overlay/.test(st.overflowX);
+      if (y && dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) return true;
+      if (y && dy < 0 && n.scrollTop > 0) return true;
+      if (x && dx > 0 && n.scrollLeft + n.clientWidth < n.scrollWidth - 1) return true;
+      if (x && dx < 0 && n.scrollLeft > 0) return true;
+    }
+    return false;
+  }
+  // In preview, what the page cannot use goes back to the canvas: a pinch or
+  // ⌘-scroll zooms it, and a scroll the page has no room for moves it.
+  addEventListener(
+    'wheel',
+    (e) => {
+      const zoom = e.ctrlKey || e.metaKey;
+      if (zoom) e.preventDefault();
+      else if (room(e.target, e.deltaX, e.deltaY)) return;
+      post({ t: 'wheel', zoom, x: e.clientX, y: e.clientY, dx: e.deltaX, dy: e.deltaY });
+    },
+    { passive: false },
+  );
   addEventListener('resize', layout);
   addEventListener('scroll', layout, true);
 

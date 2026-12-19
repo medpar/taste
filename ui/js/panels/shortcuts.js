@@ -22,7 +22,7 @@ const GROUPS = [
       ['Fit the selection', '⇧2'],
       ['Actual size', '⌘0'],
       ['Zoom in, out', '⌘+ ⌘−'],
-      ['Preview a screen', 'P', 'scroll and click through it; ← → for the next'],
+      ['Preview a screen', 'P', 'scroll and click through it; ← → the next, ⇧1 fit, ⌘0 100%'],
       ['Next tab, previous tab', '⌃Tab ⌃⇧Tab', 'in the Mac app'],
       ['Close the tab', '⌘W', 'in the Mac app'],
       ['Left panel, right panel', '⌘\\ ⇧⌘\\'],

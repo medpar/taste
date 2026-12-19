@@ -9,7 +9,7 @@ import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
 import { setSpace } from './canvas/pointer.js';
 import { editNote, fitAll, fitSelection, leaveInteract, nudge } from './canvas/view.js';
-import { previewSomething, stepPreview } from './canvas/preview.js';
+import { frame as framePreview, isFull, previewSomething, stepPreview } from './canvas/preview.js';
 import { closeComposer } from './canvas/tools.js';
 import { setMeasure } from './canvas/stage.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
@@ -59,7 +59,7 @@ function down(e) {
     else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
     else if (k === '=' || k === '+') zoomBy(1.25);
     else if (k === '-') zoomBy(0.8);
-    else if (k === '0') zoomTo(1);
+    else if (k === '0') S.interact ? framePreview('actual') : zoomTo(1);
     else if (k === '\\') toggleSide(e.shiftKey ? 'right' : 'left');
     else if (k === '.') toggleUi();
     else if (k === 'a') select(items().map((i) => i.id));
@@ -92,7 +92,10 @@ function down(e) {
     closeMenu();
     return escape();
   }
-  if (e.shiftKey && (e.code === 'Digit1' || e.code === 'Digit2')) return e.code === 'Digit1' ? fitAll() : fitSelection();
+  if (e.shiftKey && (e.code === 'Digit1' || e.code === 'Digit2')) {
+    if (S.interact) return framePreview(isFull() ? 'width' : 'fit');
+    return e.code === 'Digit1' ? fitAll() : fitSelection();
+  }
   if (reviewKey(e)) return e.preventDefault();
 
   if (e.key === '?') return showShortcuts();
