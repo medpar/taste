@@ -98,28 +98,81 @@ export function renameItem(project, id, title) {
   return `${page}/${next}`;
 }
 
-export function duplicateItem(project, id) {
+/** The numeric prefix the next screen of a page takes: "04-" after "03-…". */
+function nextPrefix(dir) {
+  let max = 0;
+  for (const f of fs.readdirSync(dir)) {
+    const n = /^(\d+)[-_.]/.exec(f);
+    if (n) max = Math.max(max, +n[1]);
+  }
+  return `${String(max + 1).padStart(2, '0')}-`;
+}
+
+/** A new, empty draft screen. The canvas makes one with the frame tool; agents fill it in. */
+export function addDraft(project, { page, title = 'Untitled', width, height, box, html = '' }) {
+  const dir = pageDir(project, page);
+  const file = freeName(dir, nextPrefix(dir) + (slug(title) || 'untitled'), '.html');
+  const w = Math.round(width || box?.w || project.config.viewport.width);
+  const meta = `<!-- taste width=${w}${height ? ` height=${Math.round(height)}` : ''} title="${title.replace(/"/g, "'")}" -->`;
+  writeFile(path.join(dir, file), `${meta}\n${html || '<main data-layer="Screen"></main>'}\n`);
+  if (box) patchLayout(project, slug(page), { [file]: { ...box, w, mw: w } });
+  return `${slug(page)}/${file}`;
+}
+
+/** Copies an item into a page (the same one or another), next to the original or at `box`. */
+export function copyItem(project, id, { page: to, box } = {}) {
   const { page, file } = splitId(id);
   const kind = kindOf(file);
   const ext = EXT[kind] || path.extname(file);
-  const dir = path.join(pagesDir(project), page);
-  const next = freeName(dir, file.slice(0, -ext.length) + '-copy', ext);
-  fs.copyFileSync(path.join(dir, file), path.join(dir, next));
-  const box = readLayout(project, page)[file];
-  if (box) patchLayout(project, page, { [next]: { ...box, x: box.x + (box.w || 0) + 80 } });
-  return `${page}/${next}`;
+  const target = to ? slug(to) : page;
+  const dir = pageDir(project, target);
+  const base = file.slice(0, -ext.length);
+  const next = target === page ? freeName(dir, `${base}-copy`, ext) : freeName(dir, base, ext);
+  fs.copyFileSync(itemPath(project, id), path.join(dir, next));
+  const from = readLayout(project, page)[file];
+  const spot = box || (from && (target === page ? { ...from, x: from.x + (from.w || 0) + 80 } : from));
+  if (spot) patchLayout(project, target, { [next]: spot });
+  return `${target}/${next}`;
 }
 
-/** Removes items from the canvas. The files go to taste/.cache/trash, not away. */
+export const duplicateItem = (project, id) => copyItem(project, id);
+
+const trashDir = (project, stamp) => path.join(project.root, '.cache', 'trash', stamp);
+
+/**
+ * Removes items from the canvas. The files go to taste/.cache/trash, not away,
+ * and the record returned brings them back with `restoreItems`.
+ */
 export function removeItems(project, ids) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const items = [];
   for (const id of ids) {
     const { page, file } = splitId(id);
     const src = itemPath(project, id);
     if (!exists(src)) continue;
-    const dest = path.join(project.root, '.cache', 'trash', stamp, page);
+    const box = readLayout(project, page)[file] || null;
+    const dest = path.join(trashDir(project, stamp), page);
     mkdirp(dest);
     fs.renameSync(src, path.join(dest, file));
     patchLayout(project, page, { [file]: null });
+    items.push({ id, page, file, box });
   }
+  return { stamp, items };
+}
+
+/** Undoes `removeItems`: the files come back where they were, with their boxes. */
+export function restoreItems(project, { stamp, items = [] }) {
+  if (!/^[\w-]+$/.test(stamp || '')) throw new TasteError('Not a trash record.');
+  const back = [];
+  for (const { id, box } of items) {
+    const { page, file } = splitId(id);
+    const from = path.join(trashDir(project, stamp), page, file);
+    const to = itemPath(project, id);
+    if (!exists(from) || exists(to)) continue;
+    mkdirp(path.dirname(to));
+    fs.renameSync(from, to);
+    if (box) patchLayout(project, page, { [file]: box });
+    back.push(id);
+  }
+  return back;
 }

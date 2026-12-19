@@ -1,9 +1,8 @@
-import { api } from '../api.js';
-import { attempt, h } from '../dom.js';
+import { h } from '../dom.js';
 import { S, isFrame, item, items, select } from '../store.js';
+import { commitBoxes, renameTo, setNoteText } from './actions.js';
 import { bounds, cam, fit, viewRect } from './camera.js';
 import { place } from './items.js';
-import { savePlaces } from './pointer.js';
 import { elOf, lod, paint, rectsOf, stageEl } from './stage.js';
 
 /** Modes of the canvas (using a screen, renaming, editing a note) and the commands panels and keys call. */
@@ -48,8 +47,8 @@ export function rename(it) {
     input.replaceWith(el._name);
     if (!save || !title || title === it.title) return;
     el._name.textContent = title;
-    const r = await attempt(() => api('PATCH', '/api/items', { id: it.id, title }));
-    if (r?.id) select([r.id]);
+    const id = await renameTo(it, title);
+    if (id) select([id]);
   };
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -80,9 +79,7 @@ export function editNote(it) {
       t.removeEventListener('keydown', key);
       t.removeAttribute('contenteditable');
       const text = t.innerText.replace(/\n$/, '');
-      if (text === it.text) return;
-      it.text = text;
-      attempt(() => api('PUT', '/api/note', { id: it.id, text }));
+      if (text !== it.text) setNoteText(it, text);
     },
     { once: true },
   );
@@ -104,9 +101,14 @@ export function reveal(ids, { force = false } = {}) {
 export const fitAll = () => fit(bounds(items()));
 export const fitSelection = () => fit(bounds(S.sel.map(item).filter(Boolean)) || bounds(items()), { max: 2 });
 
+/** Arrow keys move the selection; a burst of presses is saved, and undone, as one move. */
 export function nudge(dx, dy) {
   const list = S.sel.map(item).filter(Boolean);
   if (!list.length) return;
+  if (!nudge.before || nudge.ids !== S.sel.join()) {
+    nudge.before = list.map((it) => ({ x: it.x, y: it.y, w: it.w, h: it.h, z: it.z || 0 }));
+    nudge.ids = S.sel.join();
+  }
   for (const it of list) {
     it.x += dx;
     it.y += dy;
@@ -114,7 +116,11 @@ export function nudge(dx, dy) {
   }
   S.busy = true;
   clearTimeout(nudge.t);
-  nudge.t = setTimeout(() => savePlaces(list), 350);
+  nudge.t = setTimeout(() => {
+    const before = nudge.before;
+    nudge.before = null;
+    commitBoxes(list, before, 'move');
+  }, 350);
 }
 
 /** Where a new item goes: the middle of what is on screen. */

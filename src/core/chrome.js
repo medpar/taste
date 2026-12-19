@@ -138,6 +138,8 @@ export async function launch({ headless = true } = {}) {
 
     const page = {
       setSize,
+      /** Emulates the light or dark system appearance. */
+      colorScheme: (value) => s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
       /** Navigates and waits until the network has been quiet, then `settle` more milliseconds. */
       async goto(url, { settle = 250, timeout = 20000 } = {}) {
         let loaderId = null;
@@ -175,15 +177,22 @@ export async function launch({ headless = true } = {}) {
         const m = await s('Page.getLayoutMetrics');
         return Math.ceil(m.cssContentSize.height);
       },
-      async screenshot({ fullPage = false, format = 'png', quality, scale = 1, maxHeight = 16000 } = {}) {
+      /** `clip` ({x, y, width, height}, in CSS pixels of the document) captures one region, such as an element. */
+      async screenshot({ fullPage = false, format = 'png', quality, scale = 1, maxHeight = 16000, clip } = {}) {
         const h = fullPage ? Math.min(Math.max(await page.contentHeight(), size.height), maxHeight) : size.height;
+        const box = clip || { x: 0, y: 0, width: size.width, height: h };
         const r = await s('Page.captureScreenshot', {
           format,
           ...(quality ? { quality } : {}),
-          clip: { x: 0, y: 0, width: size.width, height: h, scale },
+          clip: { ...box, scale },
           captureBeyondViewport: true,
         });
-        return { data: Buffer.from(r.data, 'base64'), width: size.width, height: h };
+        return { data: Buffer.from(r.data, 'base64'), width: Math.round(box.width), height: Math.round(box.height) };
+      },
+      /** Prints the page to PDF, each sheet the size its CSS asks for. */
+      async pdf() {
+        const r = await s('Page.printToPDF', { printBackground: true, preferCSSPageSize: true, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 });
+        return Buffer.from(r.data, 'base64');
       },
       close: () => send('Target.closeTarget', { targetId }).catch(() => {}),
     };

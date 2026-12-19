@@ -1,0 +1,193 @@
+import { api } from '../api.js';
+import { attempt, copy, toast } from '../dom.js';
+import { record } from '../history.js';
+import { S, emit, item, on, select, setPanel } from '../store.js';
+import { toWorld } from './camera.js';
+import * as frames from './frames.js';
+
+/**
+ * The element picked inside a screen: choosing it, and editing its text,
+ * inline styles and classes. Every edit is written into the screen file at
+ * the element's own tag and can be undone.
+ */
+
+const isDraft = (it) => it && (it.kind === 'html' || it.kind === 'jsx');
+
+/** Recent edits made here, so the canvas does not flash them as an agent's change. */
+export const localEdits = new Map(); // item id -> time
+
+export function setElement(id, r) {
+  if (!r) return select([id]);
+  select([id], { element: { item: id, i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node } });
+}
+
+/** A second click on a selected artboard picks the element under the pointer. */
+export async function pickElement(it, e) {
+  const p = toWorld(e.clientX, e.clientY);
+  const r = await frames.hit(it.id, p.x - it.x, p.y - it.y, true);
+  setElement(it.id, r);
+  if (r) setPanel('inspect');
+}
+
+/** Picks an element by its number in the frame, as the layers list does. */
+export async function pickLayer(id, i) {
+  const r = await frames.pickNode(id, { i });
+  setElement(id, r);
+  if (r) setPanel('inspect');
+}
+
+/** Escape: from an element to its parent, and from the outermost element to the screen. */
+export async function pickParent() {
+  const el = S.element;
+  if (!el) return false;
+  if (el.node?.root) {
+    select([el.item]);
+    return true;
+  }
+  const r = await frames.pickNode(el.item, { i: el.i, parent: true });
+  setElement(el.item, r);
+  return true;
+}
+
+let next = null; // {item, at, edit}: the element to pick once the screen reloads after a structural edit
+
+/** After a structural edit, picks the element that starts at `at` in the new file (and maybe starts typing in it). */
+export function pickAfterReload(id, at, edit = false) {
+  next = at == null ? null : { item: id, at, edit };
+}
+
+/** After a screen reloads, finds the picked element again in the new document. */
+export async function refreshElement(id) {
+  if (next?.item === id) {
+    const want = next;
+    next = null;
+    const r = await frames.pickNode(id, { at: want.at });
+    if (!r) return;
+    setElement(id, r);
+    setPanel('inspect');
+    if (want.edit && r.node?.text != null) startTextEdit(item(id), r.i);
+    return;
+  }
+  const el = S.element;
+  if (!el || el.item !== id) return;
+  const r = await frames.pickNode(id, { anchor: el.anchor });
+  if (r && S.element?.item === id) {
+    Object.assign(S.element, { i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node });
+    emit('element');
+  }
+}
+
+/** Writes one edit to the element's tag and records how to undo it. */
+export async function write(it, node, edit, label) {
+  if (!node?.src || node.src.at == null) return toast('This element is not written in the screen file, so it cannot be edited here.', { error: true }), null;
+  localEdits.set(it.id, Date.now());
+  const r = await attempt(() => api('POST', '/api/edit', { id: it.id, at: node.src.at, tag: S.element?.anchor?.tag || edit.tag, version: node.version, ...edit }));
+  if (!r) return emit('frames', [it.id]), null;
+  let back = { content: r.previous, expect: r.version };
+  record({
+    label,
+    undo: async () => {
+      localEdits.set(it.id, Date.now());
+      const u = await api('PUT', '/api/file', { id: it.id, ...back });
+      back = { content: u.previous, expect: u.version };
+    },
+    redo: async () => {
+      localEdits.set(it.id, Date.now());
+      const u = await api('PUT', '/api/file', { id: it.id, ...back });
+      back = { content: u.previous, expect: u.version };
+    },
+  });
+  return r;
+}
+
+/** Double-click on text in a draft: retype it in place. Resolves false when there is no text there. */
+export async function editText(it, e) {
+  if (!isDraft(it)) return false;
+  const p = toWorld(e.clientX, e.clientY);
+  const r = await frames.hit(it.id, p.x - it.x, p.y - it.y, true);
+  if (!r?.node || r.node.text == null || r.node.src?.at == null) return false;
+  setElement(it.id, r);
+  startTextEdit(it, r.i);
+  return true;
+}
+
+/** Enter on a picked text element, or the Edit text command. */
+export function editPickedText() {
+  const el = S.element;
+  const it = el && item(el.item);
+  if (!isDraft(it) || el.node?.text == null) return false;
+  startTextEdit(it, el.i);
+  return true;
+}
+
+export function startTextEdit(it, i) {
+  S.editing = it.id;
+  emit('editing');
+  frames.focus(it.id);
+  frames.send(it.id, { t: 'edit', i });
+}
+
+// A screen that reloads while its text is being typed loses that edit; the canvas stops waiting for it.
+on('frames', (which) => {
+  if (S.editing && (which === 'all' || which?.includes?.(S.editing))) {
+    S.editing = null;
+    emit('editing');
+  }
+});
+
+on('frame-edited', async (m) => {
+  S.editing = null;
+  emit('editing');
+  const it = item(m.id);
+  if (!it || m.text == null) return;
+  await write(it, { src: m.src, version: m.version }, { text: m.text, tag: S.element?.anchor?.tag }, 'text edit');
+});
+
+let styleTimer = 0;
+let pendingStyle = {};
+
+/** Shows a style on the element at once and writes it to the file a moment later, as one change. */
+export function setStyle(prop, value) {
+  const el = S.element;
+  const it = el && item(el.item);
+  if (!it || it.kind !== 'html') return;
+  frames.send(it.id, { t: 'style', i: el.i, style: { [prop]: value } });
+  pendingStyle[prop] = value || null;
+  clearTimeout(styleTimer);
+  const node = el.node;
+  styleTimer = setTimeout(() => {
+    const style = pendingStyle;
+    pendingStyle = {};
+    write(it, node, { style }, 'style change');
+  }, 250);
+}
+
+export function setClasses(value) {
+  const el = S.element;
+  const it = el && item(el.item);
+  if (!isDraft(it)) return;
+  write(it, el.node, { classes: value }, 'class change');
+}
+
+/** Copies the picked element's markup, without the attributes Taste adds. */
+export async function copyHtml() {
+  const el = S.element;
+  if (!el) return;
+  const r = await frames.outer(el.item, el.i);
+  if (r?.html != null) copy(r.html, 'HTML copied');
+}
+
+/** Copies the picked element's computed styles as CSS declarations. */
+export function copyCss() {
+  const st = S.element?.styles;
+  if (!st) return;
+  copy(Object.entries(st).map(([k, v]) => `${k}: ${v};`).join('\n'), 'CSS copied');
+}
+
+/** Copies where the element is written: the file and line, for a chat with an agent. */
+export function copyLocation() {
+  const el = S.element;
+  if (!el) return;
+  copy(`taste/pages/${el.item}${el.anchor.line ? ':' + el.anchor.line : ''}`, 'Location copied');
+}
+

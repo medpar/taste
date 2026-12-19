@@ -5,7 +5,7 @@ import { findChrome, launch } from '../core/chrome.js';
 import { patchLayout } from '../core/layout.js';
 import { liveTarget } from '../core/project.js';
 import { tokensVersion } from '../core/tokens/store.js';
-import { TasteError, mtime, readJSON, writeFile, writeJSON } from '../core/util.js';
+import { TasteError, mtime, readJSON, sha1, writeFile, writeJSON } from '../core/util.js';
 import { pagesOf, syncFile } from './state.js';
 
 const THUMB_WIDTH = 720;
@@ -142,14 +142,54 @@ export class Shooter {
     }
   }
 
-  /** A full-resolution PNG for an agent to look at. Returns its path. */
-  async full(item, { scale = 1 } = {}) {
+  /**
+   * A full-resolution PNG for an agent to look at, or of one element of the
+   * screen when `selector` is given. Returns its path.
+   */
+  async full(item, { scale = 1, selector } = {}) {
     const page = await this.open(item);
     try {
-      const shot = await page.screenshot({ fullPage: item.kind !== 'live' || item.fullPage, format: 'png', scale });
-      const file = this.file(item.id, 'png');
+      let clip;
+      if (selector) {
+        clip = await page.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: Math.max(1, r.width), height: Math.max(1, r.height) }; })()`);
+        if (!clip) throw new TasteError(`No element matches "${selector}" in ${item.id}.`);
+      }
+      const shot = await page.screenshot({ fullPage: item.kind !== 'live' || item.fullPage, format: 'png', scale, clip });
+      const file = this.file(selector ? `${item.id}~${sha1(selector).slice(0, 8)}` : item.id, 'png');
       writeFile(file, shot.data);
       return { path: file, width: Math.round(shot.width * scale), height: Math.round(shot.height * scale) };
+    } finally {
+      await page.close();
+      this.scheduleClose();
+    }
+  }
+
+  /** Runs an expression in a fresh render of an item and returns its value. */
+  async evaluate(item, expression) {
+    if (item.kind === 'live') await this.ctx.sources.ensure(item);
+    const page = await this.open(item);
+    try {
+      return await page.eval(expression);
+    } finally {
+      await page.close();
+      this.scheduleClose();
+    }
+  }
+
+  /** One PDF of several screens, a sheet each at its own size, made from PNG captures at `scale`. */
+  async pdf(list, { scale = 2 } = {}) {
+    const shots = [];
+    for (const item of list) shots.push({ item, ...(await this.full(item, { scale })) });
+    const sheets = shots
+      .map((s, i) => `<style>@page p${i} { size: ${s.width / scale}px ${s.height / scale}px; margin: 0 }</style><div style="page: p${i}; width: ${s.width / scale}px; height: ${s.height / scale}px; break-after: page"><img src="/shot/${encodeURI(path.relative(this.dir(), s.path))}" style="display:block;width:100%;height:100%"></div>`)
+      .join('');
+    const file = path.join(this.dir(), 'print.html');
+    writeFile(file, `<!doctype html><meta charset="utf-8"><style>html,body{margin:0}</style>${sheets}`);
+    const browser = await this.getBrowser();
+    const page = await browser.newPage({ width: 1200, height: 900 });
+    try {
+      await page.goto(`http://127.0.0.1:${this.ctx.port}/shot/print.html?v=${Date.now()}`, { settle: 100 });
+      return await page.pdf();
     } finally {
       await page.close();
       this.scheduleClose();

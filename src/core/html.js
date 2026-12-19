@@ -4,9 +4,10 @@ const NO_LINE = new Set(['html', 'head', 'body', 'meta', 'link', 'title', 'scrip
 const RAW = new Set(['script', 'style', 'textarea', 'title']);
 
 /**
- * Adds `data-tl="<line>"` to every opening tag, so a comment on an element can
- * tell the agent which line of the screen file it came from. The source is
- * copied through untouched otherwise.
+ * Adds `data-tl="<line>:<offset>"` to every opening tag, so a comment on an
+ * element can tell the agent which line of the screen file it came from, and
+ * an edit made on the canvas can find the tag again. The source is copied
+ * through untouched otherwise.
  */
 export function annotateLines(src) {
   const lower = src.toLowerCase();
@@ -40,6 +41,7 @@ export function annotateLines(src) {
     }
     const tag = m[1].toLowerCase();
     const startLine = line;
+    const at = i;
     let j = i + m[0].length;
     let quote = 0;
     for (; j < n; j++) {
@@ -58,7 +60,7 @@ export function annotateLines(src) {
     const head = src.slice(i, headEnd);
     const skip = NO_LINE.has(tag) || /\sdata-tl=/.test(head);
     for (let k = i; k <= j; k++) if (src.charCodeAt(k) === 10) line++;
-    out += head + (skip ? '' : ` data-tl="${startLine}"`) + src.slice(headEnd, j + 1);
+    out += head + (skip ? '' : ` data-tl="${startLine}:${at}"`) + src.slice(headEnd, j + 1);
     i = j + 1;
     if (RAW.has(tag) && !selfClose) {
       const close = lower.indexOf('</' + tag, i);
@@ -87,7 +89,7 @@ export function annotateJsx(src) {
     for (let k = counted; k < m.index; k++) if (src.charCodeAt(k) === 10) line++;
     counted = m.index;
     const end = m.index + m[0].length;
-    out += src.slice(last, end) + ` data-tl="${line}"`;
+    out += src.slice(last, end) + ` data-tl="${line}:${m.index}"`;
     last = end;
   }
   return out + src.slice(last);
@@ -95,13 +97,13 @@ export function annotateJsx(src) {
 
 export const isFullDocument = (src) => /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)\b/i.test(src);
 
-const AGENT = '<script src="/frame-agent.js"></script>';
+const agentTag = (version) => `<script src="/frame-agent.js"${version ? ` data-v="${version}"` : ''}></script>`;
 
 /**
  * Wraps a screen fragment into a document. Project styles come first and the
  * tokens last, so a token edited in Taste overrides the value the app ships.
  */
-export function wrapFragment({ body, title = '', styles = [], head = '', htmlAttrs = '', bodyAttrs = '', tokensVersion = 0, importMap = '' }) {
+export function wrapFragment({ body, title = '', styles = [], head = '', htmlAttrs = '', bodyAttrs = '', tokensVersion = 0, importMap = '', version = '' }) {
   const links = styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n');
   return `<!doctype html>
 <html${htmlAttrs ? ' ' + htmlAttrs : ''}>
@@ -117,16 +119,17 @@ ${importMap}
 </head>
 <body${bodyAttrs ? ' ' + bodyAttrs : ''}>
 ${body}
-${AGENT}
+${agentTag(version)}
 </body>
 </html>
 `;
 }
 
 /** Adds the frame agent to a complete document that the project wrote itself. */
-export function injectAgent(doc, agentTag = AGENT) {
+export function injectAgent(doc, version = '') {
+  const tag = agentTag(version);
   const i = doc.toLowerCase().lastIndexOf('</body>');
-  return i < 0 ? doc + agentTag : doc.slice(0, i) + agentTag + doc.slice(i);
+  return i < 0 ? doc + tag : doc.slice(0, i) + tag + doc.slice(i);
 }
 
 const BLOCK = new Set(

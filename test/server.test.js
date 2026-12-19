@@ -16,7 +16,7 @@ test('serves the state, a line-marked frame and takes a comment', async (t) => {
   assert.equal(state.pages[0].items[0].src, '/frame/app/home.html');
 
   const frame = await (await fetch(`${ctx.url}/frame/app/home.html`)).text();
-  assert.match(frame, /<button[^>]*data-tl="4"/);
+  assert.match(frame, /<button[^>]*data-tl="4:\d+"/);
   assert.match(frame, /tokens\.css/);
 
   const post = (origin) => fetch(`${ctx.url}/api/comments`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ item: 'app/home.html', anchor: { tag: 'h1', text: 'Welcome', line: 3 }, body: 'Shorter' }) });

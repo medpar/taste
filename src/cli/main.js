@@ -23,7 +23,12 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste reopen <id...> ["note"]      send comments back
   taste comment <item> "text"        leave a note for the reviewer on a screen
 
-  taste shot <item|page> [--scale 2] [--out file.png]
+  taste shot <item|page> [--scale 2] [--out file.png] [--selector ".card"]
+  taste inspect <item> [selector] [--depth 6]
+                                     the layer tree of a screen, or one element's
+                                     computed styles and the tokens they match
+  taste export <item|page> [--format png|pdf] [--scale 2]
+                                     save to ~/Downloads/Taste
   taste sync [page]                  capture live screens again, list changes
   taste fork <live item> [--as name] make an editable draft from a live screen
   taste add page <title>
@@ -112,7 +117,13 @@ async function run(argv) {
       return review.comment(project, { ref: args[0], text: args.slice(1).join(' '), selector: flags.selector });
     case 'shot':
       if (!args[0]) throw new TasteError('Usage: taste shot <item|page>');
-      return (await canvas.shot(project, { ref: args[0], scale: flags.scale, out: flags.out })).text;
+      return (await canvas.shot(project, { ref: args[0], scale: flags.scale, out: flags.out, selector: flags.selector })).text;
+    case 'inspect':
+      if (!args[0]) throw new TasteError('Usage: taste inspect <item> [selector] [--depth 6]');
+      return canvas.inspect(project, { ref: args[0], selector: args.slice(1).join(' ') || flags.selector, depth: flags.depth });
+    case 'export':
+      if (!args[0]) throw new TasteError('Usage: taste export <item|page> [--format png|pdf]');
+      return canvas.exportScreens(project, { ref: args[0], format: flags.format, scale: flags.scale });
     case 'sync':
       return canvas.sync(project, { page: args[0] });
     case 'fork':

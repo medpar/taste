@@ -58,7 +58,7 @@
     if (cls) a.classes = cls;
     const text = textOf(el);
     if (text) a.text = text;
-    if (line) a.line = +line.getAttribute('data-tl');
+    if (line) a.line = parseInt(line.getAttribute('data-tl'), 10);
     if (layer) a.layer = layer.getAttribute('layer-name') || layer.getAttribute('data-layer');
     const comp = components(el);
     if (comp) a.component = comp;
@@ -84,15 +84,165 @@
     return bySelector;
   }
 
-  const STYLE = ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'color', 'background-color', 'padding', 'margin', 'gap', 'border-radius', 'border', 'box-shadow', 'display', 'opacity'];
+  const STYLE = ['display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'flex', 'width', 'height', 'padding', 'margin', 'overflow', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color', 'background-color', 'border-radius', 'border', 'box-shadow', 'opacity', 'mix-blend-mode'];
+  const QUIET = /^(none|normal|auto|rgba\(0, 0, 0, 0\)|0px none .*|start)$/;
   function styles(el) {
     const cs = getComputedStyle(el);
     const out = {};
     for (const p of STYLE) {
       const v = cs.getPropertyValue(p);
-      if (v && !/^(none|normal|0px|auto|rgba\(0, 0, 0, 0\)|1|0px none .*)$/.test(v)) out[p] = v;
+      if (v && (!QUIET.test(v) || p === 'display')) out[p] = v;
     }
     return out;
+  }
+
+  /* ---------- elements the canvas talks about, by number ---------- */
+
+  const VERSION = (document.currentScript && document.currentScript.dataset.v) || '';
+  const nodes = [];
+  const ids = new WeakMap();
+  const idOf = (el) => {
+    if (!ids.has(el)) ids.set(el, nodes.push(el) - 1);
+    return ids.get(el);
+  };
+
+  /** Where an element's own opening tag is in the screen file, if the file wrote it. */
+  const srcOf = (el) => {
+    const v = el.getAttribute && el.getAttribute('data-tl');
+    if (!v) return null;
+    const [line, at] = v.split(':').map(Number);
+    return { line, at: Number.isFinite(at) ? at : null };
+  };
+  const ownText = (el) => el.children.length === 0 && !/^(input|textarea|select|img|svg|video|canvas|iframe)$/i.test(el.tagName) && clean(el.textContent).length > 0;
+
+  /** All the canvas needs to show and edit one element. */
+  function describe(el, withStyles) {
+    const src = srcOf(el);
+    return {
+      i: idOf(el),
+      anchor: anchorFor(el),
+      rect: rectOf(el),
+      styles: withStyles ? styles(el) : undefined,
+      node: {
+        src,
+        version: VERSION,
+        text: src && src.at != null && ownText(el) ? el.textContent : null,
+        inline: el.getAttribute('style') || '',
+        classes: typeof el.className === 'string' ? el.className : '',
+        root: el.parentElement === document.body,
+        name: el.getAttribute('data-layer') || el.getAttribute('layer-name') || (components(el) || '').split(' < ')[0] || el.tagName.toLowerCase(),
+        leaf: ownText(el) || VOID.test(el.tagName),
+        prev: sib(el.previousElementSibling),
+        next: sib(el.nextElementSibling),
+        kids: [...el.children].filter((c) => !SKIP_TAGS.test(c.tagName)).length,
+        pflex: (() => {
+          const ps = el.parentElement && getComputedStyle(el.parentElement);
+          return ps && /flex/.test(ps.display) ? (/column/.test(ps.flexDirection) ? 'col' : 'row') : '';
+        })(),
+      },
+    };
+  }
+
+  const VOID = /^(AREA|BASE|BR|COL|EMBED|HR|IMG|INPUT|LINK|META|SOURCE|TRACK|WBR)$/;
+  /** A sibling the canvas can swap with: where its tag is in the file. */
+  function sib(el) {
+    while (el && SKIP_TAGS.test(el.tagName)) el = el.previousElementSibling;
+    const src = el && srcOf(el);
+    return src && src.at != null ? { at: src.at, tag: el.tagName.toLowerCase() } : null;
+  }
+
+  /** Moves from an element to its neighbour in the layer tree, as Tab, Shift+Tab, Enter and Shift+Enter do. */
+  function step(el, rel) {
+    const usable = (n) => n && !SKIP_TAGS.test(n.tagName) && n.id !== 'taste-frame-agent';
+    if (rel === 'parent') return el.parentElement;
+    if (rel === 'child') return [...el.children].find(usable) || null;
+    const list = [...el.parentElement.children].filter(usable);
+    const i = list.indexOf(el);
+    return list[(i + (rel === 'next' ? 1 : list.length - 1)) % list.length];
+  }
+
+  /** The colours used inside an element, most used first, with the tokens that hold each one. */
+  function colors(el, tokens) {
+    const probe = document.createElement('i');
+    probe.style.display = 'none';
+    document.body.append(probe);
+    const byValue = {};
+    for (const name of tokens || []) {
+      probe.style.color = '';
+      probe.style.color = `var(${name})`;
+      const v = probe.style.color && getComputedStyle(probe).color;
+      if (v) (byValue[v] = byValue[v] || []).push(name);
+    }
+    probe.remove();
+    const counts = new Map();
+    const add = (v) => v && !/rgba\(0, 0, 0, 0\)|transparent/.test(v) && counts.set(v, (counts.get(v) || 0) + 1);
+    const all = [el, ...el.querySelectorAll('*')].slice(0, 800);
+    for (const n of all) {
+      const cs = getComputedStyle(n);
+      if (ownText(n)) add(cs.color);
+      add(cs.backgroundColor);
+      if (parseFloat(cs.borderTopWidth) > 0) add(cs.borderTopColor);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([value, count]) => ({ value, count, tokens: byValue[value] || [] }));
+  }
+
+  const SKIP_TAGS = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|HEAD|BR)$/;
+
+  /** A compact layer tree of the document: names, kinds, a line of text, boxes. */
+  function tree(max = 1500) {
+    const out = [];
+    const walk = (el, d) => {
+      if (out.length >= max) return;
+      for (const c of el.children) {
+        if (out.length >= max) return;
+        if (SKIP_TAGS.test(c.tagName) || c.id === 'taste-frame-agent') continue;
+        const r = c.getBoundingClientRect();
+        if (!r.width && !r.height && getComputedStyle(c).display === 'none') continue;
+        const tag = c.tagName.toLowerCase();
+        const layer = c.getAttribute('data-layer') || c.getAttribute('layer-name');
+        const comp = layer ? null : components(c);
+        const cls = typeof c.className === 'string' && c.className.trim() ? c.className.trim().split(/\s+/)[0] : '';
+        const kind = /^(img|picture|video|canvas|svg)$/.test(tag) ? 'image' : ownText(c) ? 'text' : comp ? 'component' : 'box';
+        const cs = kind === 'box' ? getComputedStyle(c) : null;
+        const f = cs && /flex/.test(cs.display) ? (/column/.test(cs.flexDirection) ? 'col' : 'row') : cs && /grid/.test(cs.display) ? 'row' : '';
+        out.push({ i: idOf(c), d, n: layer || (comp ? comp.split(' < ')[0] : tag + (cls ? '.' + cls : '')), k: kind, f, t: kind === 'text' ? clean(c.textContent).slice(0, 48) : '', r: rectOf(c), s: !!srcOf(c) });
+        if (tag !== 'svg') walk(c, d + 1);
+      }
+    };
+    if (document.body) walk(document.body, 0);
+    return { nodes: out, truncated: out.length >= max };
+  }
+
+  /** Lets the person retype an element's text in place. Enter keeps it, Escape puts it back. */
+  function editText(el) {
+    const before = el.textContent;
+    el.contentEditable = 'plaintext-only';
+    el.focus();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    const finish = (keep) => {
+      el.removeEventListener('keydown', key, true);
+      el.removeEventListener('blur', blur);
+      el.removeAttribute('contenteditable');
+      const text = el.textContent;
+      if (!keep) el.textContent = before;
+      post({ t: 'edited', i: idOf(el), text: keep && text !== before ? text : null, src: srcOf(el), version: VERSION });
+    };
+    const key = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(false);
+      }
+    };
+    const blur = () => finish(true);
+    el.addEventListener('keydown', key, true);
+    el.addEventListener('blur', blur);
   }
 
   const height = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
@@ -116,7 +266,30 @@
     if (m.t === 'hit') {
       let el = document.elementFromPoint(m.x, m.y);
       if (el && (el === document.documentElement || el === document.body)) el = null;
-      post({ t: 'hit', rid: m.rid, anchor: el ? anchorFor(el) : null, rect: el ? rectOf(el) : null, styles: el && m.styles ? styles(el) : undefined });
+      post(el ? { t: 'hit', rid: m.rid, ...describe(el, m.styles) } : { t: 'hit', rid: m.rid, anchor: null });
+    } else if (m.t === 'pick') {
+      // By number (a layer), by place in the file (after an edit), or by anchor (a comment); then maybe a step to a neighbour.
+      let el = m.i != null ? nodes[m.i] : m.at != null ? document.querySelector(`[data-tl$=":${m.at | 0}"]`) : find(m.anchor);
+      if (el && m.parent) el = el.parentElement;
+      if (el && m.rel) el = step(el, m.rel);
+      if (el && (el === document.documentElement || el === document.body)) el = null;
+      post(el ? { t: 'hit', rid: m.rid, ...describe(el, true) } : { t: 'hit', rid: m.rid, anchor: null });
+    } else if (m.t === 'outer') {
+      const el = nodes[m.i];
+      const copy = el ? el.cloneNode(true) : null;
+      if (copy) for (const n of [copy, ...copy.querySelectorAll('*')]) ['data-tl', 'contenteditable'].forEach((a) => n.removeAttribute(a));
+      post({ t: 'hit', rid: m.rid, html: copy ? copy.outerHTML : null });
+    } else if (m.t === 'colors') {
+      const el = nodes[m.i];
+      post({ t: 'hit', rid: m.rid, colors: el ? colors(el, m.tokens) : [] });
+    } else if (m.t === 'tree') {
+      post({ t: 'tree', rid: m.rid, ...tree() });
+    } else if (m.t === 'style') {
+      const el = nodes[m.i];
+      if (el) for (const [k, v] of Object.entries(m.style)) v ? el.style.setProperty(k, v) : el.style.removeProperty(k);
+    } else if (m.t === 'edit') {
+      const el = nodes[m.i];
+      if (el && ownText(el)) editText(el);
     } else if (m.t === 'rects') {
       const rects = {};
       for (const { id, anchor } of m.list) {

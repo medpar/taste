@@ -1,9 +1,12 @@
-import { api } from '../api.js';
-import { attempt, h } from '../dom.js';
+import { h } from '../dom.js';
 import { S, isFrame, item, items, select, setPanel } from '../store.js';
-import { cam, fit, panBy, toWorld, zoomAt } from './camera.js';
+import { commitBoxes, copyAt } from './actions.js';
+import { bounds, cam, fit, panBy, toWorld, zoomAt } from './camera.js';
+import { editText, pickElement } from './edit.js';
 import * as frames from './frames.js';
 import { place, updateEl } from './items.js';
+import { openMenu } from './menus.js';
+import { clear as clearGuides, snap } from './snap.js';
 import { elOf } from './stage.js';
 import { editNote, interact, leaveInteract, rename } from './view.js';
 
@@ -19,6 +22,11 @@ export function initPointer(stageEl) {
   stage = stageEl;
   stage.addEventListener('pointerdown', down);
   stage.addEventListener('dblclick', dbl);
+  stage.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    e.preventDefault();
+    openMenu(e);
+  });
   stage.addEventListener('wheel', wheel, { passive: false });
   // Safari and the Mac app report a trackpad pinch as gesture events.
   let scale = 1;
@@ -95,22 +103,16 @@ function wheel(e) {
   else panBy(e.deltaX, e.deltaY);
 }
 
-export async function savePlaces(list) {
-  const patch = {};
-  for (const it of list) patch[it.file] = { x: it.x, y: it.y, w: it.w, h: it.h };
-  try {
-    await attempt(() => api('PUT', '/api/layout', { page: S.page, patch }));
-  } finally {
-    S.busy = false;
-  }
-}
+const boxOf = (it) => ({ x: it.x, y: it.y, w: it.w, h: it.h, z: it.z || 0 });
 
 function drag(e, it) {
   if (e.shiftKey) return select(S.sel.includes(it.id) ? S.sel.filter((i) => i !== it.id) : [...S.sel, it.id]);
   const wasAlone = S.sel.length === 1 && S.sel[0] === it.id;
   if (!S.sel.includes(it.id)) select([it.id]);
   const moving = S.sel.map(item).filter(Boolean);
-  const from = moving.map((m) => ({ x: m.x, y: m.y }));
+  const from = moving.map(boxOf);
+  const others = items().filter((o) => !S.sel.includes(o.id));
+  const box0 = bounds(moving);
   const start = toWorld(e.clientX, e.clientY);
   let moved = false;
   track(e, {
@@ -119,33 +121,48 @@ function drag(e, it) {
       if (!moved && Math.hypot(p.x - start.x, p.y - start.y) * cam.z < 4) return;
       moved = true;
       S.busy = true;
+      let dx = p.x - start.x;
+      let dy = p.y - start.y;
+      // Hold Command to move freely, without snapping.
+      if (!ev.metaKey && !ev.ctrlKey) {
+        const fix = snap({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, elOf(it.id).parentElement);
+        dx += fix.dx;
+        dy += fix.dy;
+      } else clearGuides();
       moving.forEach((m, i) => {
-        m.x = Math.round(from[i].x + p.x - start.x);
-        m.y = Math.round(from[i].y + p.y - start.y);
+        m.x = Math.round(from[i].x + dx);
+        m.y = Math.round(from[i].y + dy);
         place(elOf(m.id), m);
       });
     },
     up(ev) {
-      if (moved) return savePlaces(moving);
-      if (wasAlone && isFrame(it)) return pick(it, ev);
-      if (S.sel.length > 1 || S.comment || S.element) select([it.id]);
+      clearGuides();
+      if (!moved) {
+        S.busy = false;
+        if (wasAlone && isFrame(it)) return pickElement(it, ev);
+        if (S.sel.length > 1 || S.comment || S.element) select([it.id]);
+        return;
+      }
+      // Option-drag leaves the originals where they were and drops copies.
+      if (ev.altKey) {
+        const copies = moving.map((m) => ({ id: m.id, box: boxOf(m) }));
+        moving.forEach((m, i) => {
+          Object.assign(m, from[i]);
+          place(elOf(m.id), m);
+        });
+        S.busy = false;
+        return copyAt(copies);
+      }
+      commitBoxes(moving, from, moving.length === 1 ? 'move' : `move of ${moving.length} items`);
     },
   });
-}
-
-/** A second click on a selected artboard picks the element under the pointer. */
-async function pick(it, e) {
-  const p = toWorld(e.clientX, e.clientY);
-  const r = await frames.hit(it.id, p.x - it.x, p.y - it.y, true);
-  if (!r) return select([it.id]);
-  select([it.id], { element: { item: it.id, anchor: r.anchor, rect: r.rect, styles: r.styles } });
-  setPanel('inspect');
 }
 
 function resize(e, it, handle) {
   const el = elOf(it.id);
   const start = toWorld(e.clientX, e.clientY);
   const from = { w: it.w, h: it.h };
+  const before = boxOf(it);
   const ratio = it.w / it.h;
   S.busy = true;
   track(e, {
@@ -155,7 +172,7 @@ function resize(e, it, handle) {
       if (handle === 'se') it.h = it.kind === 'image' && !ev.shiftKey ? Math.round(it.w / ratio) : Math.max(60, Math.round(from.h + p.y - start.y));
       updateEl(el, it);
     },
-    up: () => savePlaces([it]),
+    up: () => commitBoxes([it], [before], 'resize'),
   });
 }
 
@@ -203,5 +220,7 @@ function dbl(e) {
   if (target.closest('.item-label')) return rename(it);
   if (it.kind === 'note') return editNote(it);
   if (it.kind === 'image') return fit(it, { max: 2 });
+  // On a draft, a double-click on text retypes it in place; anywhere else it lets the pointer into the screen.
+  if ((it.kind === 'html' || it.kind === 'jsx') && S.sel.length === 1 && S.sel[0] === it.id) return editText(it, e).then((ok) => ok || interact(it.id));
   interact(it.id);
 }

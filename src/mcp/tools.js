@@ -39,11 +39,17 @@ export const TOOLS = [
   {
     name: 'taste_screenshot',
     description: 'Renders a screen (draft or live) and returns the image. Use it to check your work, never as the source of values.',
-    inputSchema: obj({ item: str('Item id such as "workspace/01-home.html", or a unique part of it.'), scale: { type: 'number', description: 'Default 1. Use 0.5 for an overview, 2 to read small text.' } }, ['item']),
+    inputSchema: obj({ item: str('Item id such as "workspace/01-home.html", or a unique part of it.'), selector: str('Only this element, by CSS selector.'), scale: { type: 'number', description: 'Default 1. Use 0.5 for an overview, 2 to read small text.' } }, ['item']),
     run: async (p, a) => {
-      const r = await canvas.shot(p, { ref: a.item, scale: a.scale });
+      const r = await canvas.shot(p, { ref: a.item, scale: a.scale, selector: a.selector });
       return { text: r.text, images: r.files.filter((f) => f.endsWith('.png')).slice(0, 1) };
     },
+  },
+  {
+    name: 'taste_inspect',
+    description: 'Reads a rendered screen as text, cheaper than a screenshot. Without selector: the layer tree (tag.class [layer] WxH :line "text"). With selector: that element\'s exact computed styles and the tokens each value matches. Use it for exact values when porting.',
+    inputSchema: obj({ item: str('Item id or a unique part of it.'), selector: str('CSS selector of one element.'), depth: { type: 'number', description: 'Tree depth, default 6.' } }, ['item']),
+    run: (p, a) => canvas.inspect(p, { ref: a.item, selector: a.selector, depth: a.depth }),
   },
   {
     name: 'taste_sync',

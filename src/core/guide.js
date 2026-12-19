@@ -43,7 +43,9 @@ ${design}
    line, and the element it is attached to.
 2. Make the change in that file. One screen is one file; keep the edit small.
 3. \`taste shot <item>\` writes a PNG. Open it and check your work before
-   moving on.
+   moving on. \`taste shot <item> --selector ".card"\` shoots one element, and
+   \`taste inspect <item> [selector]\` prints the layer tree or the computed
+   styles of an element, with the tokens its values match.
 4. \`taste address <id> "what you changed"\` marks the comment for review.
    Never close a comment yourself. The person closes it in review, or reopens
    it with a note that you will find in \`taste comments\`.
@@ -56,6 +58,11 @@ ${design}
 - A new screen is a new file in a page folder; it appears on the canvas by
   itself. Its first line may set its size and name:
   \`<!-- taste width=390 title="Home, mobile" -->\`.
+- The person may edit on the canvas: text, styles, and the tree itself
+  (delete, duplicate, reorder, draw a rectangle or a line of text). Those
+  edits are written into the screen file as plain HTML (an inline \`style\`, a
+  \`class\`, a \`data-layer\` name), so read the file again before you change it,
+  and turn inline values into tokens or classes when you touch that element.
 - Start from the real thing. \`taste fork <live item>\` turns a running screen
   into a draft you can edit, with the app's own class names.
 - \`taste refs\` lists the reference images and notes of a page with their
@@ -77,6 +84,8 @@ taste address <id> "note"         mark a comment as done, with what changed
 taste reply <id> "text"           ask or answer without changing the status
 taste comment <item> "text"       leave a question for the person on a screen
 taste shot <item|page>            screenshot to a PNG, prints the path
+taste inspect <item> [selector]   layer tree, or computed styles and matching tokens
+taste export <item|page>          PNG or PDF (--format pdf) for people, in ~/Downloads/Taste
 taste sync [page]                 capture live screens again, list what changed
 taste fork <live item>            make an editable draft from a live screen
 taste add page|live|note ...      create a page, a live screen or a note

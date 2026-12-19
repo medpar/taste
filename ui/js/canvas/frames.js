@@ -18,11 +18,12 @@ addEventListener('message', (e) => {
     const first = !f.ready;
     f.ready = true;
     emit('frame-layout', { id: m.frame, height: m.height, first });
-  } else if (m.t === 'hit') {
+  } else if (m.t === 'hit' || m.t === 'tree') {
     waiting.get(m.rid)?.(m);
     waiting.delete(m.rid);
   } else if (m.t === 'rects') emit('frame-rects', { id: m.frame, rects: m.rects });
   else if (m.t === 'escape') emit('frame-escape', m.frame);
+  else if (m.t === 'edited') emit('frame-edited', { id: m.frame, ...m });
 });
 
 export const register = (id, iframe) => frames.set(id, { iframe, ready: false });
@@ -34,19 +35,44 @@ export function send(id, msg) {
   frames.get(id)?.iframe.contentWindow?.postMessage({ taste: 1, ...msg }, '*');
 }
 
-/** Asks a frame which element is at a point of its viewport. Resolves to `{anchor, rect, styles}` or null. */
-export function hit(id, x, y, styles = false) {
+/** Sends a question to a frame and waits for its answer, or null after `wait` ms. */
+function ask(id, msg, wait = 400) {
   if (!isReady(id)) return Promise.resolve(null);
   return new Promise((resolve) => {
     const rid = ++seq;
     const timer = setTimeout(() => {
       waiting.delete(rid);
       resolve(null);
-    }, 400);
+    }, wait);
     waiting.set(rid, (m) => {
       clearTimeout(timer);
-      resolve(m.anchor ? m : null);
+      resolve(m.t === 'tree' || m.anchor || m.html != null || m.colors ? m : null);
     });
-    send(id, { t: 'hit', rid, x, y, styles });
+    send(id, { ...msg, rid });
   });
+}
+
+/** Which element is at a point of the frame's viewport: `{i, anchor, rect, styles, node}` or null. */
+export const hit = (id, x, y, styles = false) => ask(id, { t: 'hit', x, y, styles });
+
+/**
+ * The same answer for an element named by number (`i`), by the offset of its tag in the file (`at`) or by
+ * comment anchor; `parent` or `rel` ('next', 'prev', 'child', 'parent') then steps to a neighbour.
+ */
+export const pickNode = (id, { i, at, anchor, parent = false, rel }) => ask(id, { t: 'pick', i, at, anchor, parent, rel }, 1200);
+
+/** The colours used inside element `i`, with the tokens that hold them: `{colors: [{value, count, tokens}]}`. */
+export const colors = (id, i, tokens) => ask(id, { t: 'colors', i, tokens }, 800);
+
+/** The layer tree of a frame: `{nodes: [{i, d, n, k, t, r, s}], truncated}`. */
+export const tree = (id) => ask(id, { t: 'tree' }, 1500);
+
+/** The markup of element `i`, without what Taste adds: `{html}`. */
+export const outer = (id, i) => ask(id, { t: 'outer', i });
+
+/** Gives the keyboard to a frame, for typing inside it. */
+export function focus(id) {
+  const f = frames.get(id);
+  f?.iframe.focus();
+  f?.iframe.contentWindow?.focus();
 }

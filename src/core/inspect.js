@@ -1,0 +1,110 @@
+/**
+ * Reading a rendered screen as text, for agents: a compact layer tree, and the
+ * computed styles of one element with the tokens its values match. Both run
+ * inside a headless render of the screen (see Shooter.evaluate), so they work
+ * the same for drafts and for live screens of the running app.
+ */
+
+const STYLE = [
+  'display', 'position', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'grid-template-columns',
+  'width', 'height', 'padding', 'margin', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing',
+  'text-transform', 'text-align', 'color', 'background-color', 'background-image', 'border', 'border-radius', 'box-shadow', 'opacity',
+];
+
+/** An expression that returns the layer tree under `selector` (the body by default), `depth` levels deep. */
+export function treeExpression(selector, depth = 6, max = 400) {
+  return `(() => {
+    const root = ${selector ? `document.querySelector(${JSON.stringify(selector)})` : 'document.body'};
+    if (!root) return { error: 'No element matches ${String(selector || '').replace(/['\\]/g, '')}' };
+    const out = [];
+    const clean = (s) => (s || '').trim().replace(/\\s+/g, ' ');
+    const walk = (el, d) => {
+      for (const c of el.children) {
+        if (out.length >= ${max}) return;
+        if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR)$/.test(c.tagName)) continue;
+        const r = c.getBoundingClientRect();
+        if (!r.width && !r.height) continue;
+        const own = c.children.length === 0 ? clean(c.textContent).slice(0, 60) : '';
+        const cls = typeof c.className === 'string' ? clean(c.className).split(' ').slice(0, 3).join('.') : '';
+        const tl = c.getAttribute('data-tl');
+        out.push({ d, tag: c.tagName.toLowerCase(), cls, layer: c.getAttribute('data-layer') || c.getAttribute('layer-name') || '', text: own, w: Math.round(r.width), h: Math.round(r.height), line: tl ? parseInt(tl, 10) : null, kids: c.children.length });
+        if (d + 1 < ${depth} && c.tagName !== 'svg') walk(c, d + 1);
+        else if (c.children.length && c.tagName !== 'svg') out[out.length - 1].more = c.querySelectorAll('*').length;
+      }
+    };
+    walk(root, 0);
+    return { nodes: out, truncated: out.length >= ${max} };
+  })()`;
+}
+
+/** An expression that returns the computed styles of the element at `selector`, with matching tokens. */
+export function stylesExpression(selector) {
+  return `(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return { error: 'No element matches the selector.' };
+    const cs = getComputedStyle(el);
+    const props = ${JSON.stringify(STYLE)};
+    const styles = {};
+    for (const p of props) {
+      const v = cs.getPropertyValue(p);
+      if (v && !/^(none|normal|auto|0px|rgba\\(0, 0, 0, 0\\)|0px none .*|static|nowrap|start|visible)$/.test(v)) styles[p] = v;
+    }
+    if (!/flex/.test(styles.display || '')) for (const p of ['flex-direction', 'flex-wrap']) delete styles[p];
+    if (!/flex|grid/.test(styles.display || '')) for (const p of ['align-items', 'justify-content', 'gap']) delete styles[p];
+    if (styles.opacity === '1') delete styles.opacity;
+    // Every custom property defined on :root, resolved the way the browser would use it.
+    const names = new Set();
+    const collect = (rules) => { for (const r of rules) { if (r.cssRules) collect(r.cssRules); if (r.style && /(^|,)\\s*(:root|html)\\s*(,|$)/.test(r.selectorText || '')) for (const n of r.style) if (n.startsWith('--')) names.add(n); } };
+    for (const sheet of document.styleSheets) { try { collect(sheet.cssRules); } catch {} }
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+    document.body.append(probe);
+    const tokens = {};
+    for (const n of [...names].slice(0, 600)) {
+      probe.style.color = ''; probe.style.width = '';
+      probe.style.color = 'var(' + n + ')';
+      const c = getComputedStyle(probe).color;
+      probe.style.color = '';
+      probe.style.width = 'var(' + n + ')';
+      const w = getComputedStyle(probe).width;
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      for (const v of new Set([c !== 'rgb(0, 0, 0)' || /^#0{3,6}$|black/.test(raw) ? c : '', w !== 'auto' && /px$/.test(w) && raw ? w : '', raw])) if (v) (tokens[v] = tokens[v] || []).push(n);
+    }
+    probe.remove();
+    // A value matches tokens of its own kind first: a padding of 8px is a space token, not a font size.
+    const HINT = [[/^(padding|margin|gap|width|height)$/, /space|spacing|gap|size|inset|pad|container|layout/], [/radius/, /radius|round|corner/], [/^font-size$/, /text|font|size|type/], [/line-height/, /leading|line/], [/letter-spacing/, /tracking|letter/], [/color|border|background|shadow/, /./]];
+    const match = {};
+    for (const [p, v] of Object.entries(styles)) {
+      const hits = new Set();
+      for (const part of [v, ...v.split(/\\s+(?![^(]*\\))/)]) for (const n of tokens[part] || []) hits.add(n);
+      const hint = (HINT.find(([re]) => re.test(p)) || [])[1];
+      const kind = hint ? [...hits].filter((n) => hint.test(n)) : [...hits];
+      const list = kind.length ? kind : p.startsWith('font-') || /width|height/.test(p) ? [] : [...hits];
+      if (list.length) match[p] = list.slice(0, 3);
+    }
+    const r = el.getBoundingClientRect();
+    const tl = el.getAttribute('data-tl');
+    return { tag: el.tagName.toLowerCase(), classes: typeof el.className === 'string' ? el.className : '', inline: el.getAttribute('style') || '', text: el.children.length ? '' : (el.textContent || '').trim().slice(0, 80), rect: [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)], line: tl ? parseInt(tl, 10) : null, styles, match };
+  })()`;
+}
+
+/** The tree as indented lines: `div.card [Card] 320x180 :12 "Text"`. */
+export function formatTree(item, r) {
+  if (r.error) return r.error;
+  const lines = [`${item.id}  (${item.kind}${item.kind === 'live' ? `, ${item.route || item.url}` : ''})`];
+  for (const n of r.nodes) {
+    const name = `${n.tag}${n.cls ? '.' + n.cls : ''}`;
+    lines.push(`${'  '.repeat(n.d + 1)}${name}${n.layer ? ` [${n.layer}]` : ''} ${n.w}x${n.h}${n.line ? ` :${n.line}` : ''}${n.text ? ` "${n.text}"` : ''}${n.more ? ` (+${n.more} inside)` : ''}`);
+  }
+  if (r.truncated) lines.push('  … cut at 400 elements; pass a selector to look deeper');
+  return lines.join('\n');
+}
+
+export function formatStyles(item, selector, r) {
+  if (r.error) return r.error;
+  const lines = [`${item.id} ${selector}`, `  <${r.tag}${r.classes ? ` class="${r.classes}"` : ''}>  ${r.rect[2]}x${r.rect[3]} at ${r.rect[0]},${r.rect[1]}${r.line ? `  line ${r.line}` : ''}`];
+  if (r.text) lines.push(`  text  "${r.text}"`);
+  if (r.inline) lines.push(`  style="${r.inline}"`);
+  for (const [k, v] of Object.entries(r.styles)) lines.push(`  ${k}: ${v}${r.match[k] ? `   = ${r.match[k].map((n) => `var(${n})`).join(' | ')}` : ''}`);
+  return lines.join('\n');
+}

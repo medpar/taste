@@ -42,6 +42,6 @@ export function render() {
 export function initRight() {
   right = document.getElementById('right');
   right.addEventListener('focusout', () => stale && setTimeout(() => stale && render()));
-  on('state sel panel review tokens', render);
+  on('state sel panel review tokens element', render);
   render();
 }

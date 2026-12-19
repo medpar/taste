@@ -4,6 +4,7 @@ import { annotateLines, injectAgent, isFullDocument, wrapFragment } from '../cor
 import { bundleScreen, importMap, vendor } from '../core/jsx.js';
 import { findItem, itemPath, pagesDir } from '../core/project.js';
 import { tokensVersion } from '../core/tokens/store.js';
+import { versionOf } from '../core/source.js';
 import { isInside, mtime, parseMeta, sha1 } from '../core/util.js';
 import { html, notFound, sendFile, text } from './respond.js';
 
@@ -35,11 +36,12 @@ export async function serveFrame(ctx, req, res, rest) {
   const base = { title: item.title, head: project.config.head || '', tokensVersion: tokensVersion(project) };
   if (item.kind === 'html') {
     const src = fs.readFileSync(abs, 'utf8');
-    if (isFullDocument(src)) return html(res, injectAgent(annotateLines(src)));
+    if (isFullDocument(src)) return html(res, injectAgent(annotateLines(src), versionOf(src)));
     const meta = parseMeta(src.slice(0, 2048));
-    return html(res, wrapFragment({ ...base, body: annotateLines(src), styles: stylesFor(project, meta), htmlAttrs: meta.html || '', bodyAttrs: meta.body || '' }));
+    return html(res, wrapFragment({ ...base, body: annotateLines(src), styles: stylesFor(project, meta), htmlAttrs: meta.html || '', bodyAttrs: meta.body || '', version: versionOf(src) }));
   }
-  const meta = parseMeta(fs.readFileSync(abs, 'utf8').slice(0, 2048));
+  const source = fs.readFileSync(abs, 'utf8');
+  const meta = parseMeta(source.slice(0, 2048));
   const b = await bundleScreen(project, abs);
   ctx.watchInputs?.(b.inputs);
   const v = sha1(b.js).slice(0, 10);
@@ -47,7 +49,7 @@ export async function serveFrame(ctx, req, res, rest) {
   const css = b.css ? `<link rel="stylesheet" href="${url}.css?v=${v}">` : '';
   return html(
     res,
-    wrapFragment({ ...base, head: base.head + css, body: `<div id="root"></div>\n<script type="module" src="${url}.js?v=${v}"></script>`, styles: stylesFor(project, meta), importMap: importMap() }),
+    wrapFragment({ ...base, head: base.head + css, body: `<div id="root"></div>\n<script type="module" src="${url}.js?v=${v}"></script>`, styles: stylesFor(project, meta), importMap: importMap(), version: versionOf(source) }),
   );
 }
 

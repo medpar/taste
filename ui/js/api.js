@@ -1,6 +1,10 @@
 import { S, emit, page } from './store.js';
 
+/** When this canvas last wrote a file, so its own changes are not shown as an agent's. */
+export let wroteAt = 0;
+
 export async function api(method, path, body) {
+  if (method !== 'GET') wroteAt = Date.now();
   const r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `${method} ${path} failed`);
@@ -47,6 +51,7 @@ export function connect() {
 
 export async function upload(file, { page: slug, x, y, w, h }) {
   const q = new URLSearchParams({ page: slug, name: file.name || '', ...(x != null ? { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) } : {}) });
+  wroteAt = Date.now();
   const r = await fetch(`/api/upload?${q}`, { method: 'POST', headers: { 'content-type': file.type || 'image/png' }, body: file });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || 'Upload failed');

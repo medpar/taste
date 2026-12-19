@@ -1,7 +1,10 @@
 import { api, load, upload } from '../api.js';
 import { attempt, h, isTyping, toast } from '../dom.js';
+import { record } from '../history.js';
 import { S, describe, isFrame, item, on, select, setPanel, setTool } from '../store.js';
+import { newScreen, recordCreated } from './actions.js';
 import { cam, toWorld } from './camera.js';
+import { pasteText } from './commands.js';
 import * as frames from './frames.js';
 import { toolDown } from './pointer.js';
 import { keepLive, setHover, stageEl } from './stage.js';
@@ -19,6 +22,9 @@ export function initTools() {
     closeComposer();
     if (S.tool === 'comment') setHint('Click what you want changed. ', h('b', {}, 'Esc'), ' when you are done.');
     else if (S.tool === 'note') setHint('Click where the note goes.');
+    else if (S.tool === 'rect') setHint('Drag inside a draft screen to draw a box. It goes into the element under the pointer.');
+    else if (S.tool === 'text') setHint('Click inside a draft screen to add text there.');
+    else if (S.tool === 'frame') setHint('Click for a ', h('b', {}, `${S.project?.viewport.width || 1440} wide`), ' screen, or drag to draw one.');
     else setHint();
   });
 
@@ -57,6 +63,31 @@ export function initTools() {
     await addNote(p.x, p.y);
   };
 
+  // The frame tool: a click drops a screen of the project's size, a drag draws one.
+  toolDown.frame = (e) => {
+    const a = toWorld(e.clientX, e.clientY);
+    const r0 = stage.getBoundingClientRect();
+    let box = null;
+    stage.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const b = toWorld(ev.clientX, ev.clientY);
+      if (!box && Math.hypot(b.x - a.x, b.y - a.y) * cam.z < 6) return;
+      if (!box) stage.append((box = h('div.marquee.is-frame')));
+      Object.assign(box.style, { left: `${Math.min(e.clientX, ev.clientX) - r0.left}px`, top: `${Math.min(e.clientY, ev.clientY) - r0.top}px`, width: `${Math.abs(ev.clientX - e.clientX)}px`, height: `${Math.abs(ev.clientY - e.clientY)}px` });
+      box.dataset.size = `${Math.round(Math.abs(b.x - a.x))} × ${Math.round(Math.abs(b.y - a.y))}`;
+    };
+    const up = (ev) => {
+      stage.removeEventListener('pointermove', move);
+      stage.removeEventListener('pointerup', up);
+      const b = toWorld(ev.clientX, ev.clientY);
+      box?.remove();
+      setTool('select');
+      newScreen(box ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) } : { x: a.x, y: a.y });
+    };
+    stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerup', up);
+  };
+
   addEventListener('paste', (e) => {
     if (isTyping()) return;
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
@@ -64,13 +95,14 @@ export function initTools() {
       e.preventDefault();
       return addImages(files, center(), true);
     }
-    const text = e.clipboardData?.getData('text/plain')?.trim();
-    if (text) {
+    const text = e.clipboardData?.getData('text/plain');
+    if (text?.trim()) {
       e.preventDefault();
-      const c = center();
-      addNote(c.x - 130, c.y - 100, text);
+      pasteText(text);
     }
   });
+  // Nothing on the stage is dragged as a file or a picture: moving is the canvas's own.
+  stage.addEventListener('dragstart', (e) => e.preventDefault());
   stage.addEventListener('dragover', (e) => {
     if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault();
   });
@@ -104,6 +136,7 @@ function openComposer(e, it, target) {
     await target.ready;
     const c = await attempt(() => api('POST', '/api/comments', { item: it.id, anchor: target.anchor, body }));
     if (!c) return;
+    record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: () => api('POST', '/api/comments', { item: it.id, anchor: target.anchor, body }) });
     if (composer === mine) closeComposer();
     await load().catch(() => {});
     select([it.id], { comment: c.id });
@@ -135,10 +168,11 @@ function openComposer(e, it, target) {
 
 /* ---------- notes and reference images ---------- */
 
-async function addNote(x, y, text = '') {
+export async function addNote(x, y, text = '') {
   const r = await attempt(() => api('POST', '/api/items', { kind: 'note', page: S.page, text, box: { x: Math.round(x), y: Math.round(y), w: 260, h: text.length > 160 ? 280 : 200 } }));
   setTool('select');
   if (!r) return;
+  recordCreated([r.id], 'note');
   await load().catch(() => {});
   select([r.id]);
   const it = item(r.id);
@@ -151,7 +185,7 @@ const sizeOf = (file) =>
     .catch(() => ({ w: 480, h: 360 }));
 
 /** Puts images on the page, in a row from `at`. Pasted images are centred on it. */
-async function addImages(files, at, centred) {
+export async function addImages(files, at, centred) {
   if (!S.page) return;
   const ids = [];
   let x = at.x;
@@ -167,5 +201,6 @@ async function addImages(files, at, centred) {
   if (!ids.length) return;
   await load().catch(() => {});
   select(ids);
+  recordCreated(ids, ids.length === 1 ? 'reference' : `${ids.length} references`);
   toast(ids.length === 1 ? 'Reference added' : `${ids.length} references added`);
 }

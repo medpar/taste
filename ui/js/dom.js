@@ -13,8 +13,9 @@ export function h(tag, props, ...kids) {
   const el = document.createElement(name || 'div');
   if (cls.length) el.className = cls.join(' ');
   for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k === 'class') el.className = `${el.className} ${v}`.trim();
+    if (k === 'draggable') el.draggable = !!v;
+    else if (v == null || v === false) continue;
+    else if (k === 'class') el.className = `${el.className} ${v}`.trim();
     else if (k === 'style') Object.assign(el.style, v);
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'html') el.innerHTML = v;
@@ -44,7 +45,7 @@ export const isTyping = (target = document.activeElement) => !!target && (target
 export function toast(message, { error = false } = {}) {
   const el = h('div.toast', { class: error ? 'is-error' : '' }, message);
   document.getElementById('toasts').append(el);
-  setTimeout(() => el.remove(), error ? 5200 : 2600);
+  setTimeout(() => el.remove(), error ? 5200 : message?.nodeType ? 6000 : 2600);
 }
 
 /** Runs an action and shows its failure as a toast instead of losing it in the console. */
@@ -63,19 +64,26 @@ export function closeMenu() {
   openMenu = null;
 }
 
-/** A small menu under `anchor`. Items are `{label, kbd, run}` or '-' for a rule. */
+/**
+ * A small menu under `anchor` (an element) or at a point (`{x, y}`, for a
+ * right-click). Items are `{label, kbd, run, disabled, danger}` or '-' for a
+ * rule; falsy items are left out, and so are rules with nothing between them.
+ */
 export function menu(anchor, items) {
   closeMenu();
+  const list = items.filter(Boolean).filter((it, i, a) => it !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
   const el = h(
     'div.menu',
-    { role: 'menu' },
-    items.map((it) =>
+    { role: 'menu', tabIndex: -1 },
+    list.map((it) =>
       it === '-'
         ? h('hr')
         : h(
             'button',
             {
               role: 'menuitem',
+              disabled: !!it.disabled,
+              class: it.danger ? 'is-danger' : '',
               onclick: () => {
                 closeMenu();
                 it.run();
@@ -87,12 +95,26 @@ export function menu(anchor, items) {
     ),
   );
   document.body.append(el);
-  const r = anchor.getBoundingClientRect();
-  el.style.top = `${r.bottom + 4}px`;
+  const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y - 4, top: anchor.y };
+  const top = r.bottom + 4 + el.offsetHeight > innerHeight - 8 ? Math.max(8, (anchor.getBoundingClientRect ? r.top - 4 : r.top) - el.offsetHeight) : r.bottom + 4;
+  el.style.top = `${top}px`;
   el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8))}px`;
   openMenu = el;
   setTimeout(() => addEventListener('pointerdown', (e) => !el.contains(e.target) && closeMenu(), { once: true, capture: true }));
-  el.querySelector('button')?.focus();
+  el.addEventListener('keydown', (e) => {
+    const all = [...el.querySelectorAll('button:not(:disabled)')];
+    const i = all.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeMenu();
+    }
+  });
+  if (!anchor.getBoundingClientRect) el.focus();
+  else el.querySelector('button:not(:disabled)')?.focus();
   return el;
 }
 

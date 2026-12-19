@@ -194,3 +194,93 @@ html.native.fullscreen .bar {
   font: 12px var(--font);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
+
+/* ⌘. shows the canvas alone. */
+.app.no-ui {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+.app.no-ui > .bar,
+.app.no-ui > .side {
+  visibility: hidden;
+  overflow: hidden;
+}
+
+/* Dragging a page to a new place in the list. */
+.row[data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--select);
+}
+.row[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--select);
+}
+
+/* The layers of the selected screen, under its row. */
+.layers {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 6px;
+}
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0 8px;
+  padding-right: 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: default;
+}
+.layer:hover {
+  background: var(--chrome-2);
+  color: var(--ink);
+}
+.layer.is-picked {
+  background: color-mix(in srgb, var(--select) 16%, transparent);
+  color: var(--ink);
+}
+.layer-twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 3px;
+  color: var(--ink-3);
+  transition: transform 140ms var(--ease);
+}
+.layer-twisty.is-open {
+  transform: rotate(90deg);
+}
+.layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.layer.is-text .layer-name {
+  color: var(--ink);
+}
+.layer-kind {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  font: 11px var(--mono);
+  color: var(--ink-3);
+}
+.layers-empty {
+  padding: 4px 22px 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.layer-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--ink-3);
+}
+.layer.is-picked .layer-icon {
+  color: inherit;
+}

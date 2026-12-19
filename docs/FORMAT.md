@@ -88,7 +88,28 @@ sources. `wait` is the settle time in milliseconds before a capture.
 
 An item without an entry is placed after the last one. A draft's height
 follows its content. `mw` remembers the width last read from the file's meta
-comment, so a resize made on the canvas is kept.
+comment, so a resize made on the canvas is kept. `z` is the stacking order set
+with Bring to front and Send to back; it is left out when it is 0.
+
+## Edits made on the canvas
+
+A person can change the text, the inline style and the classes of an element
+in an HTML draft, and the text and classes in a JSX draft. The canvas writes
+the change into the screen file at the element's opening tag and nothing
+else: text replaces the element's own text, a style becomes part of its
+`style="..."` attribute, and classes replace `class` (or a literal
+`className`). Elements whose content mixes text and other elements, and
+classes computed in code, are left to an agent.
+
+The canvas can also change the tree of a draft: delete an element, duplicate
+it, move it before or after a sibling, and insert a rectangle
+(`<div data-layer="Rectangle" style="...">`), a line of text
+(`<p data-layer="Text">`) or pasted markup. Each is a plain edit of the file at
+the element's tag; nothing about it is stored anywhere else. `data-layer`
+names an element in the layer list, and an agent may keep, rename or drop it.
+
+Deleted items and pages are moved to `.cache/trash/<time>/`, so an undo on the
+canvas can bring them back.
 
 ## Comments
 

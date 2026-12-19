@@ -24,6 +24,7 @@ export function place(el, it) {
   el.style.top = `${it.y}px`;
   el.style.width = `${it.w}px`;
   el.style.height = `${it.h}px`;
+  el.style.zIndex = it.z || 0;
   el.style.setProperty('--w', it.w);
 }
 
@@ -56,8 +57,13 @@ export function pinPoint(c, it, rect) {
 export function renderMarks(el, it, { rects, hover, onPin }) {
   const out = [];
   const box = (r, cls) => h(`div.outline${cls}`, { style: { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` } });
-  if (hover?.rect) out.push(box(hover.rect, '.is-hover'));
-  if (S.element?.item === it.id && S.element.rect) out.push(box(S.element.rect, ''));
+  if (hover?.rect) out.push(box(hover.rect, hover.peek ? '.is-peek' : '.is-hover'));
+  if (S.element?.item === it.id && S.element.rect) {
+    const r = S.element.rect;
+    out.push(box(r, '.is-picked'));
+    out.push(h('div.el-name', { style: { left: `${r[0]}px`, top: `${r[1]}px` } }, S.element.node?.name || S.element.anchor?.tag || ''));
+    out.push(h('div.el-size', { style: { left: `${r[0] + r[2] / 2}px`, top: `${r[1] + r[3]}px` } }, `${r[2]} × ${r[3]}`));
+  }
   for (const c of commentsOf(it.id)) {
     const selected = S.comment === c.id;
     if (c.status === 'closed' && !selected && S.filter !== 'closed') continue;

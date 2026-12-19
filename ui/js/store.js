@@ -7,10 +7,11 @@ export const S = {
   sources: {},
   chrome: true,
   page: null, // slug of the page on screen
-  tool: 'select', // select | comment | note | hand
+  tool: 'select', // select | frame | comment | note | hand
   sel: [], // selected item ids
   comment: null, // selected comment id
-  element: null, // the picked element: {item, anchor, rect, styles}
+  element: null, // the picked element: {item, i, anchor, rect, styles, node}
+  editing: null, // id of the screen whose text is being retyped
   interact: null, // id of the frame the pointer goes into
   panel: 'comments', // comments | tokens | inspect
   filter: 'open', // comment list filter

@@ -1,46 +1,23 @@
 import { api, load } from '../api.js';
-import { add, attempt, copy, h, toast } from '../dom.js';
+import { add, attempt, copy, h, menu } from '../dom.js';
+import { icon } from '../icons.js';
+import { record } from '../history.js';
 import { S, describe, isFrame, item, select, setPanel } from '../store.js';
+import { align, distribute, duplicate, remove, renameTo, setBoxes } from '../canvas/actions.js';
+import { checkLive, forkLive } from '../canvas/commands.js';
+import { copyCss, copyHtml, editPickedText } from '../canvas/edit.js';
+import { copyPng, exportItems } from '../canvas/exporting.js';
 import { NOTE_COLORS } from '../canvas/items.js';
 import { contentHeight } from '../canvas/stage.js';
 import { interact } from '../canvas/view.js';
+import { styleBlock } from './style.js';
 
 /** What is selected: its file, its size, what can be done with it, and the element picked inside it. */
 
 const WIDTHS = [390, 768, 1024, 1280, 1440];
 const KIND = { html: 'Draft, HTML', jsx: 'Draft, JSX', live: 'Live screen', note: 'Note', image: 'Reference image' };
 
-const layout = (it, box) => attempt(() => api('PUT', '/api/layout', { page: it.page, patch: { [it.file]: box } })).then(() => load().catch(() => {}));
-
-export async function remove(ids) {
-  if (!ids.length) return;
-  if (!(await attempt(() => api('DELETE', '/api/items', { ids })))) return;
-  select([]);
-  await load().catch(() => {});
-  toast(ids.length === 1 ? 'Moved to taste/.cache/trash' : `${ids.length} items moved to taste/.cache/trash`);
-}
-
-export async function duplicate(id) {
-  const r = await attempt(() => api('PATCH', '/api/items', { id, duplicate: true }));
-  if (!r) return;
-  await load().catch(() => {});
-  select([r.id]);
-}
-
-async function fork(it) {
-  toast('Capturing the screen as a draft');
-  const r = await attempt(() => api('POST', '/api/fork', { id: it.id }));
-  if (!r) return;
-  await load().catch(() => {});
-  if (r.id) select([r.id]);
-  toast('Draft created next to the live screen');
-}
-
-async function check(it) {
-  const r = await attempt(() => api('POST', '/api/sync', { ids: [it.id] }));
-  const x = r?.results[0];
-  if (x) toast(x.status === 'error' ? x.error : x.status === 'changed' ? 'This screen changed since the last sync' : 'No change since the last sync', { error: x.status === 'error' });
-}
+const layout = (it, box) => setBoxes([it], [box], box.color ? 'colour' : 'resize');
 
 const line = (label, ...value) => h('div.i-line', {}, h('span', {}, label), h('span.i-value', {}, value));
 
@@ -51,10 +28,10 @@ function itemBlock(it) {
   name.addEventListener('change', async () => {
     const title = name.value.trim();
     if (!title || title === it.title) return;
-    const r = await attempt(() => api('PATCH', '/api/items', { id: it.id, title }));
-    if (!r) return;
+    const id = await renameTo(it, title);
+    if (!id) return;
     await load().catch(() => {});
-    select([r.id]);
+    select([id]);
   });
   const width = h('input.input', { type: 'number', value: it.w, min: 240, max: 3840, 'aria-label': 'Width', style: { width: '76px' } });
   width.addEventListener('keydown', (e) => (e.stopPropagation(), e.key === 'Enter' && width.blur()));
@@ -94,25 +71,35 @@ function itemBlock(it) {
       'div.i-actions',
       {},
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => interact(it.id), title: 'Scroll and click inside the screen  Enter' }, 'Use screen') : null,
-      it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => fork(it), title: 'Copy this screen into an editable HTML draft' }, 'Fork to draft') : null,
-      it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => check(it) }, 'Check for changes') : null,
+      it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => forkLive(it), title: 'Copy this screen into an editable HTML draft' }, 'Fork to draft') : null,
+      it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => checkLive(it) }, 'Check for changes') : null,
       it.kind === 'live' && tall && Math.abs(tall - it.h) > 8 ? h('button.btn.btn-line', { onclick: () => layout(it, { h: tall }) }, 'Fit height') : null,
-      h('button.btn.btn-line', { onclick: () => duplicate(it.id) }, 'Duplicate'),
+      h('button.btn.btn-line', { onclick: () => duplicate([it.id]) }, 'Duplicate'),
+      isFrame(it) ? h('button.btn.btn-line', { onclick: () => copyPng(it.id), title: 'Copy as PNG  ⇧⌘C' }, 'Copy PNG') : null,
+      isFrame(it) ? h('button.btn.btn-line', { onclick: () => exportItems([it.id]), title: 'Save a PNG in ~/Downloads/Taste  ⇧⌘E' }, 'Export') : null,
       h('button.btn.btn-line', { onclick: () => attempt(() => api('POST', '/api/reveal', { id: it.id })) }, 'Show in Finder'),
       h('button.btn.btn-danger', { onclick: () => remove([it.id]) }, 'Delete'),
     ),
   );
 }
 
+/** Where the comment box of the picked element is, so a menu or a key can put the cursor in it. */
+export function focusComment() {
+  setPanel('inspect');
+  requestAnimationFrame(() => document.querySelector('.i-comment')?.focus());
+}
+
 function elementBlock(it, el) {
   const a = el.anchor;
   const where = `taste/pages/${it.id}${a.line ? ':' + a.line : ''}`;
-  const text = h('textarea.textarea', { rows: 2, placeholder: 'Comment on this element', 'aria-label': 'Comment on this element' });
+  const text = h('textarea.textarea.i-comment', { rows: 2, placeholder: 'Comment on this element', 'aria-label': 'Comment on this element' });
   const send = async () => {
     const body = text.value.trim();
     if (!body) return text.focus();
-    const c = await attempt(() => api('POST', '/api/comments', { item: it.id, anchor: { ...a, rect: el.rect }, body }));
+    const anchor = { ...a, rect: el.rect };
+    const c = await attempt(() => api('POST', '/api/comments', { item: it.id, anchor, body }));
     if (!c) return;
+    record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: () => api('POST', '/api/comments', { item: it.id, anchor, body }) });
     text.value = '';
     text.blur();
     await load().catch(() => {});
@@ -126,24 +113,39 @@ function elementBlock(it, el) {
       send();
     } else if (e.key === 'Escape') text.blur();
   });
-  return h(
-    'div.i-block',
-    {},
-    h('b', {}, describe(a)),
-    h('button.i-path.mono', { title: 'Copy location', onclick: () => copy(where, 'Location copied') }, where),
-    a.component ? line('Component', a.component) : null,
-    a.classes ? line('Classes', h('span.mono', { title: a.classes }, a.classes)) : null,
-    line('Size', `${el.rect[2]} × ${el.rect[3]}`),
-    el.styles && Object.keys(el.styles).length
-      ? h(
-          'dl.i-styles.mono',
-          {},
-          Object.entries(el.styles).flatMap(([k, v]) => [h('dt', {}, k), h('dd', { title: v }, v)]),
-        )
-      : null,
-    text,
-    h('div.i-actions', {}, h('button.btn.btn-solid', { onclick: send }, 'Add comment')),
-  );
+  const editableText = (it.kind === 'html' || it.kind === 'jsx') && el.node?.text != null;
+  return [
+    h(
+      'div.i-block',
+      {},
+      h('div.i-title', {}, h('b', {}, el.node?.name || describe(a)), h('span', {}, `${el.rect[2]} × ${el.rect[3]}`)),
+      h('button.i-path.mono', { title: 'Copy location', onclick: () => copy(where, 'Location copied') }, where),
+      a.component ? line('Component', a.component) : null,
+      text,
+      h(
+        'div.i-actions',
+        {},
+        h('button.btn.btn-solid', { onclick: send }, 'Add comment'),
+        editableText ? h('button.btn.btn-line', { onclick: editPickedText, title: 'Retype it on the canvas  ↵' }, 'Edit text') : null,
+        h(
+          'button.btn.btn-line',
+          {
+            'aria-haspopup': 'menu',
+            onclick: (e) =>
+              menu(e.currentTarget, [
+                { label: 'Copy as PNG', kbd: '⇧⌘C', run: () => copyPng(it.id, a.selector) },
+                { label: 'Copy HTML', kbd: '⌘C', run: copyHtml },
+                { label: 'Copy CSS', run: copyCss },
+              ]),
+          },
+          'Copy',
+          icon('down', 12),
+        ),
+      ),
+      h('p.i-keys', {}, 'Tab and ⇧Tab step through siblings, ↵ goes in, Esc goes out. ↑ ↓ reorder, ⌘D duplicates, ⌫ deletes.'),
+    ),
+    styleBlock(it, el),
+  ];
 }
 
 export function renderInspect(el) {
@@ -154,7 +156,38 @@ export function renderInspect(el) {
     return add(scroll, h('div.empty', {}, h('b', {}, 'Nothing selected'), 'Click a screen to see its file and size. Click it again to pick an element inside it.'));
   }
   if (list.length > 1) {
-    return add(scroll, h('div.i-block', {}, h('b', {}, `${list.length} items selected`), h('div.i-actions', {}, h('button.btn.btn-danger', { onclick: () => remove(list.map((i) => i.id)) }, 'Delete all'))));
+    const ids = list.map((i) => i.id);
+    const frames = list.filter(isFrame).map((i) => i.id);
+    const tool = ([ic, title, run]) => h('button.icon-btn', { title, 'aria-label': title.split('  ')[0], onclick: run }, icon(ic));
+    return add(
+      scroll,
+      h(
+        'div.i-block',
+        {},
+        h('b', {}, `${list.length} items selected`),
+        h(
+          'div.i-align',
+          { role: 'toolbar', 'aria-label': 'Align and distribute' },
+          [
+            ['align-left', 'Align left  ⌥A', () => align('left')],
+            ['align-hcenter', 'Align centres  ⌥H', () => align('hcenter')],
+            ['align-right', 'Align right  ⌥D', () => align('right')],
+            ['align-top', 'Align top  ⌥W', () => align('top')],
+            ['align-vcenter', 'Align middles  ⌥V', () => align('vcenter')],
+            ['align-bottom', 'Align bottom  ⌥S', () => align('bottom')],
+          ].map(tool),
+          list.length > 2 ? [['distribute-x', 'Distribute horizontally  ⌃⌥H', () => distribute('x')], ['distribute-y', 'Distribute vertically  ⌃⌥V', () => distribute('y')]].map(tool) : null,
+        ),
+        h(
+          'div.i-actions',
+          {},
+          h('button.btn.btn-line', { onclick: () => duplicate(ids) }, 'Duplicate'),
+          frames.length ? h('button.btn.btn-line', { onclick: () => exportItems(frames) }, 'Export PNGs') : null,
+          frames.length > 1 ? h('button.btn.btn-line', { onclick: () => exportItems(frames, { format: 'pdf' }) }, 'Export PDF') : null,
+          h('button.btn.btn-danger', { onclick: () => remove(ids) }, 'Delete all'),
+        ),
+      ),
+    );
   }
   const it = list[0];
   add(scroll, itemBlock(it));

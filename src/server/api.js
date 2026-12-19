@@ -1,9 +1,15 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
 import { forkLive } from '../core/fork.js';
+import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
-import { addImage, addLive, addNote, addPage, duplicateItem, removeItems, renameItem, writeNote } from '../core/items.js';
+import { addDraft, addImage, addLive, addNote, addPage, copyItem, duplicateItem, removeItems, renameItem, restoreItems, writeNote } from '../core/items.js';
+import { orderPages, removePage, renamePage, restorePage } from '../core/pages.js';
+import { duplicateElement, insertElement, removeElement, swapElements } from '../core/elements.js';
+import { editElement, restoreFile } from '../core/source.js';
 import { patchLayout, tidy } from '../core/layout.js';
 import { itemPath, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
@@ -67,20 +73,46 @@ const routes = {
   },
 
   'POST /api/pages': async (ctx, req) => ({ page: addPage(ctx.project, (await readJson(req)).title) }),
+  'PATCH /api/pages': async (ctx, req) => {
+    const { page, title } = await readJson(req);
+    renamePage(ctx.project, page, title);
+    return { ok: true };
+  },
+  'PUT /api/pages': async (ctx, req) => {
+    orderPages(ctx.project, (await readJson(req)).order || []);
+    return { ok: true };
+  },
+  'DELETE /api/pages': async (ctx, req) => removePage(ctx.project, (await readJson(req)).page),
+
   'POST /api/items': async (ctx, req) => {
     const b = await readJson(req);
     if (b.kind === 'note') return { id: addNote(ctx.project, b) };
     if (b.kind === 'live') return { id: addLive(ctx.project, b) };
-    throw new TasteError('Only notes and live screens are created here. Other items are files in taste/pages.');
+    if (b.kind === 'draft') return { id: addDraft(ctx.project, b) };
+    // Copies of items, into this page or another: [{id, box}].
+    if (b.kind === 'copy') return { ids: (b.items || []).map((c) => copyItem(ctx.project, c.id, { page: b.page, box: c.box })) };
+    throw new TasteError('Notes, drafts, live screens and copies are created here. Other items are files in taste/pages.');
   },
   'PATCH /api/items': async (ctx, req) => {
     const b = await readJson(req);
     if (b.duplicate) return { id: duplicateItem(ctx.project, b.id) };
     return { id: renameItem(ctx.project, b.id, b.title) };
   },
-  'DELETE /api/items': async (ctx, req) => {
-    removeItems(ctx.project, (await readJson(req)).ids || []);
-    return { ok: true };
+  'DELETE /api/items': async (ctx, req) => removeItems(ctx.project, (await readJson(req)).ids || []),
+  // Brings back what DELETE /api/items or DELETE /api/pages put in the trash.
+  'POST /api/restore': async (ctx, req) => {
+    const b = await readJson(req);
+    return b.page ? { page: restorePage(ctx.project, b) } : { ids: restoreItems(ctx.project, b) };
+  },
+  // An edit made on the canvas: text, inline styles or classes of one element of a draft.
+  'POST /api/edit': async (ctx, req) => {
+    const b = await readJson(req);
+    const op = { remove: removeElement, duplicate: duplicateElement, insert: insertElement, swap: swapElements }[b.op] || editElement;
+    return op(ctx.project, b.id, b);
+  },
+  'PUT /api/file': async (ctx, req) => {
+    const b = await readJson(req);
+    return restoreFile(ctx.project, b.id, b);
   },
   'PUT /api/note': async (ctx, req) => {
     const { id, text: body } = await readJson(req);
@@ -130,7 +162,38 @@ const routes = {
     const it = item(ctx, b.id);
     if (!['html', 'jsx', 'live'].includes(it.kind)) return { path: itemPath(ctx.project, it.id), id: it.id };
     if (it.kind === 'live') await ctx.sources.ensure(it);
-    return { id: it.id, ...(await ctx.shooter.full(it, { scale: b.scale || 1 })) };
+    const shot = await ctx.shooter.full(it, { scale: b.scale || 1, selector: b.selector });
+    return { id: it.id, ...shot, url: `/shot/${encodeURI(path.relative(ctx.shooter.dir(), shot.path).split(path.sep).join('/'))}?v=${Date.now()}` };
+  },
+  // The layer tree of a rendered screen, or the computed styles of one element in it.
+  'POST /api/inspect': async (ctx, req) => {
+    const b = await readJson(req);
+    const it = item(ctx, b.id);
+    if (!['html', 'jsx', 'live'].includes(it.kind)) throw new TasteError(`${it.id} is not a screen.`);
+    const expr = b.styles ? stylesExpression(b.selector) : treeExpression(b.selector, b.depth || 6);
+    return { id: it.id, kind: it.kind, route: it.route, url: it.url, result: await ctx.shooter.evaluate(it, expr) };
+  },
+  // Saves screens as PNG files, or as one PDF, in ~/Downloads/Taste.
+  'POST /api/export': async (ctx, req) => {
+    const b = await readJson(req);
+    const list = (b.ids || []).map((id) => item(ctx, id)).filter((it) => ['html', 'jsx', 'live'].includes(it.kind));
+    if (!list.length) throw new TasteError('Select one or more screens to export.');
+    for (const it of list) if (it.kind === 'live') await ctx.sources.ensure(it);
+    const dir = path.join(os.homedir(), 'Downloads', 'Taste');
+    const name = (s) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'screen';
+    if (b.format === 'pdf') {
+      const file = path.join(dir, `${name(b.name || ctx.project.name)}.pdf`);
+      writeFile(file, await ctx.shooter.pdf(list, { scale: b.scale || 2 }));
+      return { files: [file] };
+    }
+    const files = [];
+    for (const it of list) {
+      const shot = await ctx.shooter.full(it, { scale: b.scale || 2, selector: list.length === 1 ? b.selector : undefined });
+      const file = path.join(dir, `${name(it.title)}${b.selector ? '-element' : ''}@${b.scale || 2}x.png`);
+      writeFile(file, fs.readFileSync(shot.path));
+      files.push(file);
+    }
+    return { files };
   },
   'POST /api/sync': async (ctx, req) => ({ results: await ctx.shooter.sync(await readJson(req)) }),
   'POST /api/fork': async (ctx, req) => {
@@ -141,8 +204,10 @@ const routes = {
   },
 
   'POST /api/reveal': async (ctx, req) => {
-    const { id, edit } = await readJson(req);
-    const file = id ? itemPath(ctx.project, id) : ctx.project.root;
+    const { id, edit, file: exported } = await readJson(req);
+    // An exported file may be revealed too; nothing else outside the project.
+    const out = exported && path.dirname(exported) === path.join(os.homedir(), 'Downloads', 'Taste') ? exported : null;
+    const file = out || (id ? itemPath(ctx.project, id) : ctx.project.root);
     const editor = process.env.TASTE_EDITOR;
     if (edit && editor) spawn(editor, [file], { stdio: 'ignore', detached: true }).unref();
     else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', process.platform === 'darwin' && !edit ? ['-R', file] : [file], { stdio: 'ignore', detached: true }).unref();

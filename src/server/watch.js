@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dependents } from '../core/jsx.js';
@@ -14,10 +15,25 @@ export function watch(ctx) {
   const extra = new Map();
   let timer = null;
 
+  // macOS can report one write twice, a second apart. A screen whose bytes are
+  // the same as at its last event is not reloaded again.
+  const seen = new Map();
+  const same = (abs) => {
+    let sum = null;
+    try {
+      sum = crypto.createHash('sha1').update(fs.readFileSync(abs)).digest('hex');
+    } catch {}
+    if (sum && seen.get(abs) === sum) return true;
+    if (sum) seen.set(abs, sum);
+    else seen.delete(abs);
+    return false;
+  };
+
   const flush = () => {
     timer = null;
-    const names = [...pending];
+    const names = [...pending].filter((abs) => !(abs.startsWith(path.join(root, 'pages') + path.sep) && same(abs)));
     pending.clear();
+    if (!names.length) return;
     const evt = { type: 'change' };
     const frames = new Set();
     let all = false;

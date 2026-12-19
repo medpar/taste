@@ -21,11 +21,11 @@ test('scans pages and reads the meta comment of a screen', (t) => {
 
 test('marks every element with the line it is written on', () => {
   const out = annotateLines('<main>\n  <h1 class="a">Hi</h1>\n  <!-- <p>no</p> -->\n  <img src="x.png">\n</main>');
-  assert.match(out, /<main data-tl="1">/);
-  assert.match(out, /<h1 data-tl="2" class="a">|<h1 class="a" data-tl="2">/);
-  assert.match(out, /<img[^>]*data-tl="4"/);
+  assert.match(out, /<main data-tl="1:\d+">/);
+  assert.match(out, /<h1 class="a" data-tl="2:\d+">/);
+  assert.match(out, /<img[^>]*data-tl="4:\d+"/);
   assert.ok(!/<p data-tl/.test(out));
-  assert.match(annotateJsx('export default () => (\n  <div>\n    <Button kind="x" />\n  </div>\n);'), /<div data-tl="2">/);
+  assert.match(annotateJsx('export default () => (\n  <div>\n    <Button kind="x" />\n  </div>\n);'), /<div data-tl="2:\d+">/);
 });
 
 test('wraps a fragment with the project styles and the tokens last', () => {

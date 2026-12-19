@@ -17,7 +17,7 @@ export function writeLayout(project, page, layout) {
   writeJSON(file(project, page), layout);
 }
 
-/** Merges a patch `{file: {x?, y?, w?, h?} | null}` into a page's layout. Returns the new layout. */
+/** Merges a patch `{file: {x?, y?, w?, h?, z?, color?} | null}` into a page's layout. Returns the new layout. */
 export function patchLayout(project, page, patch) {
   const layout = readLayout(project, page);
   let changed = false;
@@ -31,7 +31,7 @@ export function patchLayout(project, page, patch) {
     }
     const prev = layout[name] || {};
     const next = { ...prev };
-    for (const k of ['x', 'y', 'w', 'h']) if (Number.isFinite(box[k])) next[k] = Math.round(box[k]);
+    for (const k of ['x', 'y', 'w', 'h', 'z', 'mw']) if (Number.isFinite(box[k])) next[k] = Math.round(box[k]);
     if (box.color) next.color = box.color;
     if (JSON.stringify(prev) !== JSON.stringify(next)) {
       layout[name] = next;
@@ -86,7 +86,7 @@ export function withLayout(project, page) {
       b.mw = it.width;
       dirty = true;
     }
-    Object.assign(it, { x: b.x, y: b.y, w: b.w, h: b.h, color: b.color });
+    Object.assign(it, { x: b.x, y: b.y, w: b.w, h: b.h, z: b.z || 0, color: b.color });
   }
   for (const name of Object.keys(layout)) {
     if (!page.items.some((i) => i.file === name)) {

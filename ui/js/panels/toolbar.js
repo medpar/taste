@@ -1,16 +1,22 @@
 import { api } from '../api.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, allItems, counts, on, page, setTool } from '../store.js';
+import { S, allItems, counts, emit, on, page, setTool } from '../store.js';
 import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
 import { fitAll, fitSelection } from '../canvas/view.js';
 import { startReview } from './review.js';
 
+// Grouped as a design tool groups them: moving around, making things, talking about them.
 const TOOLS = [
-  ['select', 'Select', 'V'],
+  ['select', 'Move', 'V'],
+  ['hand', 'Hand', 'H'],
+  '|',
+  ['frame', 'Screen', 'F'],
+  ['rect', 'Rectangle', 'R'],
+  ['text', 'Text', 'T'],
+  '|',
   ['comment', 'Comment', 'C'],
   ['note', 'Note', 'N'],
-  ['hand', 'Pan', 'H'],
 ];
 
 let zoomLabel;
@@ -22,6 +28,14 @@ export function toggleSide(which) {
   try {
     localStorage.setItem(`taste.side.${which}`, app.classList.contains(`no-${which}`) ? '0' : '1');
   } catch {}
+}
+
+/** ⌘.: the canvas alone, without toolbar or panels. */
+export function toggleUi() {
+  const app = document.getElementById('app');
+  app.classList.toggle('no-ui');
+  if (app.classList.contains('no-ui')) toast('Press ⌘. to bring the interface back');
+  emit('camera');
 }
 
 export async function sync() {
@@ -66,15 +80,15 @@ function render() {
     h(
       'div.seg.seg-icons',
       { role: 'toolbar', 'aria-label': 'Tools' },
-      TOOLS.map(([id, label, key]) => h('button', { title: `${label}  ${key}`, 'aria-label': label, 'aria-pressed': String(S.tool === id), onclick: () => setTool(id) }, icon(id))),
+      TOOLS.map((t) => (t === '|' ? h('span.seg-sep', { 'aria-hidden': 'true' }) : h('button', { title: `${t[1]}  ${t[2]}`, 'aria-label': t[1], 'aria-pressed': String(S.tool === t[0]), onclick: () => setTool(t[0]) }, icon(t[0])))),
     ),
     h(
       'div.bar-end',
       {},
       h('button.btn', { onclick: sync, disabled: syncing, title: 'Capture the live screens again and flag what changed' }, icon('sync'), syncing ? 'Syncing' : 'Sync'),
-      h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
+      h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  ⇧R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
       zoomLabel,
-      h('button.icon-btn', { title: 'Panel  ⌘.', 'aria-label': 'Toggle panel', 'aria-pressed': String(!app.classList.contains('no-right')), onclick: () => (toggleSide('right'), render()) }, icon('right')),
+      h('button.icon-btn', { title: 'Panel  ⇧⌘\\', 'aria-label': 'Toggle panel', 'aria-pressed': String(!app.classList.contains('no-right')), onclick: () => (toggleSide('right'), render()) }, icon('right')),
     ),
   );
 }

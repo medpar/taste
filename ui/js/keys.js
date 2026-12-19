@@ -1,16 +1,23 @@
 import { closeMenu, isTyping } from './dom.js';
+import { redo, undo } from './history.js';
 import { S, isFrame, item, items, select, setPanel, setTool } from './store.js';
+import { align, arrange, copyItems, distribute, duplicate, remove } from './canvas/actions.js';
 import { zoomBy, zoomTo } from './canvas/camera.js';
+import { copyHtml, editPickedText, pickParent } from './canvas/edit.js';
+import { duplicatePicked, movePicked, navigate, removePicked } from './canvas/structure.js';
+import { copyPng, exportItems } from './canvas/exporting.js';
+import { itemMenu } from './canvas/menus.js';
 import { setSpace } from './canvas/pointer.js';
 import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge } from './canvas/view.js';
 import { closeComposer } from './canvas/tools.js';
-import { duplicate, remove } from './panels/inspect.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
-import { sync, toggleSide } from './panels/toolbar.js';
+import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
 
 /** Every shortcut in one place. Single letters pick tools; the rest follow the usual canvas conventions. */
 
-const TOOL = { v: 'select', c: 'comment', n: 'note', h: 'hand' };
+const TOOL = { v: 'select', c: 'comment', n: 'note', h: 'hand', f: 'frame', r: 'rect', t: 'text' };
+// Option changes the character a letter types on a Mac, so these go by key position.
+const ALIGN = { KeyA: 'left', KeyD: 'right', KeyW: 'top', KeyS: 'bottom', KeyH: 'hcenter', KeyV: 'vcenter' };
 const ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function escape() {
@@ -18,8 +25,11 @@ function escape() {
   if (leaveInteract()) return;
   if (S.tool !== 'select') return setTool('select');
   if (stopReview()) return;
-  if (S.sel.length || S.comment || S.element) select([]);
+  if (S.element) return pickParent();
+  if (S.sel.length || S.comment) select([]);
 }
+
+const textSelected = () => !!getSelection()?.toString();
 
 function down(e) {
   if (e.key === ' ' && !isTyping()) {
@@ -32,16 +42,28 @@ function down(e) {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
 
   if (mod) {
-    if (k === '=' || k === '+') zoomBy(1.25);
+    const frame = S.sel.length === 1 && isFrame(item(S.sel[0])) ? S.sel[0] : null;
+    if (k === 'z' && !e.shiftKey) undo();
+    else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
+    else if (k === '=' || k === '+') zoomBy(1.25);
     else if (k === '-') zoomBy(0.8);
     else if (k === '0') zoomTo(1);
-    else if (k === '\\') toggleSide('left');
-    else if (k === '.') toggleSide('right');
+    else if (k === '\\') toggleSide(e.shiftKey ? 'right' : 'left');
+    else if (k === '.') toggleUi();
     else if (k === 'a') select(items().map((i) => i.id));
-    else if (k === 'd' && S.sel.length === 1) duplicate(S.sel[0]);
+    else if (k === 'd' && S.element) duplicatePicked();
+    else if (k === 'd' && S.sel.length) duplicate(S.sel);
+    else if (k === 'c' && e.shiftKey && frame) copyPng(frame, S.element?.item === frame ? S.element.anchor.selector : undefined);
+    else if (k === 'c' && !e.shiftKey && S.element && !textSelected()) copyHtml();
+    else if (k === 'c' && !e.shiftKey && S.sel.length && !textSelected()) copyItems(S.sel);
+    else if (k === 'x' && S.sel.length && !textSelected()) copyItems(S.sel).then((ok) => ok && remove([...S.sel]));
+    else if (k === 'e' && e.shiftKey && S.sel.length) exportItems(S.sel.filter((id) => isFrame(item(id))));
     else return;
     return e.preventDefault();
   }
+  if (e.altKey && e.ctrlKey && (e.code === 'KeyH' || e.code === 'KeyV')) return e.preventDefault(), distribute(e.code === 'KeyH' ? 'x' : 'y');
+  if (e.altKey && ALIGN[e.code] && S.sel.length > 1) return e.preventDefault(), align(ALIGN[e.code]);
+  if (e.altKey && S.element && (k === 'ArrowUp' || k === 'ArrowDown')) return e.preventDefault(), movePicked(k === 'ArrowUp' ? -1 : 1);
   if (e.altKey) return;
 
   if (k === 'Escape') {
@@ -52,20 +74,29 @@ function down(e) {
   if (reviewKey(e)) return e.preventDefault();
 
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
-  if (k === 'r' && !e.shiftKey) return startReview();
+  if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
   if (k === 'i') return setPanel('inspect');
-  if (k === 't') return setPanel('tokens');
+  if (k === 't' && e.shiftKey) return setPanel('tokens');
+  if (k === 'Tab' && S.element) return e.preventDefault(), navigate(e.shiftKey ? 'prev' : 'next');
+  if (k === ']' || k === '[') return arrange(k === ']' ? 'front' : 'back');
+  if (k === 'ContextMenu' && S.sel.length) return itemMenu(document.querySelector(`.item[data-id="${CSS.escape(S.sel[0])}"]`)?.getBoundingClientRect() || { x: 200, y: 200 });
+  if (k === 'Enter' && S.element && e.shiftKey) return e.preventDefault(), navigate('parent');
   if (k === 'Enter' && S.sel.length === 1 && S.tool === 'select') {
+    e.preventDefault();
+    if (S.element) return editPickedText() || navigate('child');
     const it = item(S.sel[0]);
     if (it && isFrame(it)) interact(it.id);
     else if (it?.kind === 'note') editNote(it);
-    return e.preventDefault();
+    return;
   }
+  if ((k === 'Backspace' || k === 'Delete') && S.element) return e.preventDefault(), removePicked();
   if ((k === 'Backspace' || k === 'Delete') && S.sel.length) {
     e.preventDefault();
     return remove(S.sel);
   }
+  // With an element picked, arrows move it among its siblings, as in a flex layout.
+  if (ARROW[k] && S.element) return e.preventDefault(), movePicked(ARROW[k][0] + ARROW[k][1] < 0 ? -1 : 1);
   if (ARROW[k] && S.sel.length) {
     e.preventDefault();
     const step = e.shiftKey ? 10 : 1;

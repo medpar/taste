@@ -334,3 +334,112 @@
   font: 12px var(--mono);
   color: var(--ink);
 }
+
+/* The frame tool draws a box that says its size. */
+.marquee.is-frame {
+  background: color-mix(in srgb, var(--select) 6%, transparent);
+}
+.marquee.is-frame::after {
+  content: attr(data-size);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: 11px/16px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--select);
+  white-space: nowrap;
+}
+.stage.tool-frame {
+  cursor: crosshair;
+}
+
+/* Smart guides while dragging. */
+.guides {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 100000;
+  pointer-events: none;
+}
+.guide {
+  position: absolute;
+  background: var(--select);
+}
+
+/* A changed screen loads behind the one on show and replaces it when ready. */
+.item-frame .item-body > iframe.is-next {
+  opacity: 0;
+}
+.item-frame.is-editing iframe {
+  pointer-events: auto;
+}
+.item-frame.is-editing .item-body {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
+}
+
+/* A screen an agent just rewrote says so for a moment. */
+.item.is-updated .item-body {
+  animation: updated 1.6s var(--ease);
+}
+.item.is-updated .item-label b::after {
+  content: " updated";
+  color: var(--addressed);
+  font-weight: 600;
+}
+@keyframes updated {
+  0%,
+  40% {
+    box-shadow: 0 0 0 calc(3px * var(--iz)) var(--addressed);
+  }
+  100% {
+    box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
+  }
+}
+
+/* Drawing into a screen, and the element outlines of the Select tool. */
+.stage.tool-rect {
+  cursor: crosshair;
+}
+.stage.tool-text {
+  cursor: text;
+}
+.marquee.is-rect {
+  background: color-mix(in srgb, #d9d9d9 55%, transparent);
+}
+.outline.is-peek {
+  box-shadow: 0 0 0 calc(1px * var(--iz)) var(--select);
+  background: none;
+}
+.outline.is-picked {
+  background: none;
+  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--select);
+}
+.el-name,
+.el-size {
+  position: absolute;
+  padding: 0 5px;
+  border-radius: 3px;
+  font: 500 11px/18px var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.el-name {
+  color: var(--select);
+  padding-left: 0;
+  transform: scale(var(--iz)) translateY(calc(-100% - 2px));
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.el-size {
+  color: #fff;
+  background: var(--select);
+  transform: scale(var(--iz)) translate(-50%, 4px);
+  transform-origin: 0 0;
+}

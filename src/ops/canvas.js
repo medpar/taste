@@ -3,6 +3,7 @@ import path from 'node:path';
 import { listComments } from '../core/comments.js';
 import { NOTES_HEADING, projectGuide } from '../core/guide.js';
 import { discoverRoutes } from '../core/init.js';
+import { formatStyles, formatTree } from '../core/inspect.js';
 import { addLive, addNote, addPage } from '../core/items.js';
 import { tidy as tidyPage } from '../core/layout.js';
 import { isFrame, itemPath, resolveItem } from '../core/project.js';
@@ -15,15 +16,15 @@ import { call, withServer } from './remote.js';
 
 const rel = (p) => path.relative(process.cwd(), p) || p;
 
-/** Screenshots one item, or every screen of a page. Returns `{text, files}`. */
-export async function shot(project, { ref, scale, out }) {
+/** Screenshots one item, one element of it (`selector`), or every screen of a page. Returns `{text, files}`. */
+export async function shot(project, { ref, scale, out, selector }) {
   const pages = pagesOf(project);
   const page = pages.find((p) => p.slug === ref);
   const items = page ? page.items.filter((i) => isFrame(i.kind)) : [resolveItem(project, ref)];
   if (!items.length) throw new TasteError(`Page "${ref}" has no screens.`);
   const files = await withServer(project, async (url) => {
     const res = [];
-    for (const it of items) res.push(await call(url, 'POST', '/api/shot', { id: it.id, scale: scale ? +scale : 1 }));
+    for (const it of items) res.push(await call(url, 'POST', '/api/shot', { id: it.id, scale: scale ? +scale : 1, selector: page ? undefined : selector }));
     return res;
   });
   if (out && files.length === 1) {
@@ -31,6 +32,26 @@ export async function shot(project, { ref, scale, out }) {
     files[0].path = path.resolve(out);
   }
   return { text: files.map((f) => `${rel(f.path)}${f.width ? `  ${f.width}x${f.height}` : ''}`).join('\n'), files: files.map((f) => f.path) };
+}
+
+/**
+ * A rendered screen read as text: its layer tree, or with `selector` and
+ * `styles` the computed styles of one element and the tokens they match.
+ */
+export async function inspect(project, { ref, selector, styles, depth }) {
+  const item = resolveItem(project, ref);
+  if (!isFrame(item.kind)) throw new TasteError(`${item.id} is not a screen.`);
+  const wantStyles = !!(styles || selector) && styles !== false && !depth;
+  const r = await withServer(project, (url) => call(url, 'POST', '/api/inspect', { id: item.id, selector, styles: wantStyles, depth: depth ? +depth : undefined }));
+  return wantStyles ? formatStyles(item, selector, r.result) : formatTree(item, r.result);
+}
+
+/** Saves screens to ~/Downloads/Taste as PNG files or one PDF. */
+export async function exportScreens(project, { ref, format = 'png', scale }) {
+  const page = pagesOf(project).find((p) => p.slug === ref);
+  const ids = page ? page.items.filter((i) => isFrame(i.kind)).map((i) => i.id) : [resolveItem(project, ref).id];
+  const r = await withServer(project, (url) => call(url, 'POST', '/api/export', { ids, format, scale: scale ? +scale : 2, name: page?.title }));
+  return r.files.join('\n');
 }
 
 export async function sync(project, { page } = {}) {
