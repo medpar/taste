@@ -71,7 +71,7 @@ export function titleFromFile(file) {
 }
 
 /** Reads the first bytes of a file, enough for the `taste` meta comment. */
-export function readHead(file, bytes = 512) {
+export function readHead(file, bytes = 2048) {
   let fd;
   try {
     fd = fs.openSync(file, 'r');

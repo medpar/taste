@@ -1,0 +1,38 @@
+/* The sample project's stylesheet. Screens use these classes; the values come from tokens. */
+* { box-sizing: border-box; }
+body { margin: 0; font: var(--text-body)/1.5 var(--font-sans); color: var(--ink); background: var(--surface); -webkit-font-smoothing: antialiased; }
+h1, h2, p { margin: 0; }
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.nav { padding: var(--space-5) var(--space-4); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--space-1); }
+.brand { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; padding: 0 var(--space-2) var(--space-5); }
+.nav a { padding: 7px var(--space-2); border-radius: var(--radius-sm); color: var(--ink-2); text-decoration: none; }
+.nav a[aria-current] { background: var(--surface-2); color: var(--ink); font-weight: 550; }
+.main { padding: var(--space-6) var(--space-7); display: flex; flex-direction: column; gap: var(--space-6); }
+.head { display: flex; align-items: end; justify-content: space-between; gap: var(--space-5); }
+.head h1 { font-size: var(--text-title); letter-spacing: -0.02em; font-weight: 650; }
+.head p { color: var(--ink-2); margin-top: 2px; }
+.btn { font: inherit; font-weight: 550; padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); }
+.stat { padding: var(--space-4) 0; }
+.stat + .stat { padding-left: var(--space-5); border-left: 1px solid var(--line); }
+.stat b { display: block; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--ink-2); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--ink-2); padding: 8px 0; border-bottom: 1px solid var(--line-strong); }
+td { padding: 11px 0; border-bottom: 1px solid var(--line); }
+td:last-child, th:last-child { text-align: right; }
+.state { display: inline-flex; align-items: center; gap: 6px; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.state-ok::before { background: var(--ok); }
+.state-late::before { background: var(--warn); }
+.form { max-width: 440px; display: flex; flex-direction: column; gap: var(--space-4); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-weight: 550; }
+.field input, .field select { font: inherit; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.hint { color: var(--ink-2); font-size: var(--text-small); }
+.phone { padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); min-height: 100vh; }
+.phone h1 { font-size: 24px; letter-spacing: -0.02em; font-weight: 650; }
+.rows { display: flex; flex-direction: column; }
+.row { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.row small { display: block; color: var(--ink-2); font-size: var(--text-small); }

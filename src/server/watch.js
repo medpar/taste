@@ -1,0 +1,71 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { dependents } from '../core/jsx.js';
+import { kindOf, pagesDir } from '../core/project.js';
+
+/**
+ * Watches the taste/ folder and tells the canvas what changed, in one event
+ * per burst of writes: `{type: 'change', frames?: string[] | 'all', tokens?: true}`.
+ * The canvas reloads its state on every change and reloads only the frames named.
+ */
+export function watch(ctx) {
+  const root = ctx.project.root;
+  const pending = new Set();
+  const extra = new Map();
+  let timer = null;
+
+  const flush = () => {
+    timer = null;
+    const names = [...pending];
+    pending.clear();
+    const evt = { type: 'change' };
+    const frames = new Set();
+    let all = false;
+    for (const abs of names) {
+      const rel = path.relative(root, abs);
+      const parts = rel.split(path.sep);
+      if (rel === 'taste.json') ctx.reload();
+      else if (parts[0] === 'tokens') evt.tokens = true;
+      else if (parts[0] === 'pages' && parts.length === 3 && parts[2] !== 'layout.json' && parts[2] !== 'page.json') {
+        if (['html', 'jsx'].includes(kindOf(parts[2]))) frames.add(`${parts[1]}/${parts[2]}`);
+      } else if (parts[0] === 'styles' || rel.startsWith('..')) all = all || abs.endsWith('.css');
+      for (const screen of dependents(abs)) frames.add(path.relative(pagesDir(ctx.project), screen).split(path.sep).join('/'));
+    }
+    if (all) evt.frames = 'all';
+    else if (frames.size) evt.frames = [...frames];
+    ctx.emit(evt);
+    if (evt.tokens || all) ctx.shooter.refresh();
+    else for (const id of frames) ctx.shooter.request(id);
+    if (names.some((n) => path.relative(root, n).startsWith('pages'))) ctx.shooter.refresh();
+  };
+
+  const touch = (abs) => {
+    pending.add(abs);
+    if (!timer) timer = setTimeout(flush, 90);
+  };
+
+  const main = fs.watch(root, { recursive: true }, (_evt, name) => {
+    if (!name || name.includes('.tmp-') || name.startsWith('.cache') || name.endsWith('.DS_Store')) return;
+    touch(path.join(root, name));
+  });
+
+  /** Watches files outside taste/ that a screen depends on: project components and stylesheets. */
+  const watchInputs = (files) => {
+    for (const f of files) {
+      if (extra.has(f) || f.startsWith(root + path.sep)) continue;
+      try {
+        extra.set(f, fs.watch(f, () => touch(f)));
+      } catch {}
+    }
+  };
+  watchInputs((ctx.project.config.styles || []).filter((s) => !/^https?:/.test(s)).map((s) => path.resolve(root, s)));
+
+  return {
+    watchInputs,
+    close() {
+      main.close();
+      for (const w of extra.values()) w.close();
+      clearTimeout(timer);
+    },
+  };
+}

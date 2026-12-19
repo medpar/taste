@@ -1,0 +1,197 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { HOME } from './project.js';
+import { TasteError, exists, mkdirp, sleep } from './util.js';
+
+/**
+ * A small Chrome DevTools Protocol client. It drives the Chrome that is
+ * already installed, over Node's built-in WebSocket, so screenshots cost no
+ * dependency and no browser download.
+ */
+
+const CANDIDATES = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/Applications/Arc.app/Contents/MacOS/Arc',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+];
+
+export function findChrome() {
+  if (process.env.TASTE_CHROME) return exists(process.env.TASTE_CHROME) ? process.env.TASTE_CHROME : null;
+  return CANDIDATES.concat(CANDIDATES.slice(0, 5).map((p) => path.join(os.homedir(), p))).find(exists) || null;
+}
+
+function start(bin, dir, headless) {
+  mkdirp(dir);
+  const args = [
+    headless ? '--headless=new' : '',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${dir}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--hide-scrollbars',
+    '--mute-audio',
+    '--disable-background-networking',
+    '--disable-sync',
+    '--disable-extensions',
+    '--disable-features=Translate,MediaRouter',
+    'about:blank',
+  ].filter(Boolean);
+  const proc = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const ready = new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new TasteError('Chrome did not start within 15 seconds.')), 15000);
+    proc.stderr.on('data', (d) => {
+      buf += d;
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    });
+    proc.on('exit', () => {
+      clearTimeout(timer);
+      reject(new Error('profile-busy'));
+    });
+    proc.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+  return { proc, ready };
+}
+
+/**
+ * Launches Chrome. The profile in ~/.taste/chrome is kept between runs, so a
+ * site the person signed in to once (`taste login`) stays signed in. When that
+ * profile is busy, a throwaway one is used.
+ */
+export async function launch({ headless = true } = {}) {
+  const bin = findChrome();
+  if (!bin) throw new TasteError('No Chrome-based browser found. Install Google Chrome, or set TASTE_CHROME to a Chromium binary.');
+  let scratch = null;
+  let { proc, ready } = start(bin, path.join(HOME, 'chrome'), headless);
+  let wsUrl;
+  try {
+    wsUrl = await ready;
+  } catch (e) {
+    if (e.message !== 'profile-busy') throw e;
+    scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-chrome-'));
+    ({ proc, ready } = start(bin, scratch, headless));
+    wsUrl = await ready.catch(() => {
+      throw new TasteError('Chrome exited as soon as it started.');
+    });
+  }
+
+  const ws = new WebSocket(wsUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', () => reject(new TasteError('Could not connect to Chrome.')), { once: true });
+  });
+  let seq = 0;
+  const pending = new Map();
+  const listeners = new Set();
+  ws.addEventListener('message', (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.id) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (p) msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result);
+    } else for (const l of listeners) l(msg);
+  });
+  ws.addEventListener('close', () => {
+    for (const p of pending.values()) p.reject(new Error('Chrome closed.'));
+    pending.clear();
+  });
+  const send = (method, params = {}, sessionId) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params, sessionId }));
+    });
+
+  async function newPage({ width = 1440, height = 900 } = {}) {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const s = (m, p) => send(m, p, sessionId);
+    await Promise.all([s('Page.enable'), s('Runtime.enable'), s('Page.setLifecycleEventsEnabled', { enabled: true })]);
+    const size = { width, height };
+    const setSize = (w, h) => {
+      Object.assign(size, { width: w, height: h });
+      return s('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    };
+    await setSize(width, height);
+
+    const page = {
+      setSize,
+      /** Navigates and waits until the network has been quiet, then `settle` more milliseconds. */
+      async goto(url, { settle = 250, timeout = 20000 } = {}) {
+        let loaderId = null;
+        let done;
+        const idle = new Promise((r) => (done = r));
+        const seen = [];
+        const check = () => loaderId && seen.some((e) => e.loaderId === loaderId && e.name === 'networkIdle') && done(true);
+        const l = (m) => {
+          if (m.sessionId !== sessionId || m.method !== 'Page.lifecycleEvent') return;
+          seen.push(m.params);
+          check();
+        };
+        listeners.add(l);
+        try {
+          const nav = await s('Page.navigate', { url });
+          if (nav.errorText) throw new TasteError(`Could not open ${url}: ${nav.errorText}`);
+          loaderId = nav.loaderId;
+          check();
+          const timer = setTimeout(() => done(false), timeout);
+          await idle;
+          clearTimeout(timer);
+        } finally {
+          listeners.delete(l);
+        }
+        await page.eval('document.fonts ? document.fonts.ready.then(() => 1) : 1').catch(() => {});
+        if (settle) await sleep(settle);
+      },
+      async eval(expression) {
+        const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+        return r.result.value;
+      },
+      /** The height of the laid-out document, which a full-page capture uses. */
+      async contentHeight() {
+        const m = await s('Page.getLayoutMetrics');
+        return Math.ceil(m.cssContentSize.height);
+      },
+      async screenshot({ fullPage = false, format = 'png', quality, scale = 1, maxHeight = 16000 } = {}) {
+        const h = fullPage ? Math.min(Math.max(await page.contentHeight(), size.height), maxHeight) : size.height;
+        const r = await s('Page.captureScreenshot', {
+          format,
+          ...(quality ? { quality } : {}),
+          clip: { x: 0, y: 0, width: size.width, height: h, scale },
+          captureBeyondViewport: true,
+        });
+        return { data: Buffer.from(r.data, 'base64'), width: size.width, height: h };
+      },
+      close: () => send('Target.closeTarget', { targetId }).catch(() => {}),
+    };
+    return page;
+  }
+
+  return {
+    newPage,
+    process: proc,
+    async close() {
+      await send('Browser.close').catch(() => {});
+      try {
+        ws.close();
+      } catch {}
+      proc.kill();
+      if (scratch) fs.rm(scratch, { recursive: true, force: true }, () => {});
+    },
+  };
+}

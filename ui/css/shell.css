@@ -1,0 +1,193 @@
+/* The frame of the app: a toolbar, a canvas, a panel on each side. */
+.app {
+  --left: 232px;
+  --right: 320px;
+  display: grid;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  grid-template-rows: 44px minmax(0, 1fr);
+  height: 100vh;
+  transition: grid-template-columns 180ms var(--ease);
+}
+.app.no-left {
+  --left: 0px;
+}
+.app.no-right {
+  --right: 0px;
+}
+
+.bar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--chrome);
+}
+/* In the Mac app the window controls sit over the toolbar. */
+html.native .bar {
+  padding-left: 82px;
+}
+html.native.fullscreen .bar {
+  padding-left: 8px;
+}
+.bar-start,
+.bar-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.bar-end {
+  justify-content: flex-end;
+}
+.bar-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.bar-title b {
+  font-weight: 600;
+}
+.bar-title span {
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+}
+.zoom {
+  min-width: 52px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.mark-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: var(--addressed);
+  color: #fff;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--chrome);
+}
+.side-left {
+  border-right: 1px solid var(--line);
+}
+.side-right {
+  border-left: 1px solid var(--line);
+}
+.app.no-left .side-left,
+.app.no-right .side-right {
+  border: 0;
+  visibility: hidden;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 34px;
+  padding: 0 6px 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.side-rule {
+  flex: none;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--line);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+.row:hover {
+  background: var(--chrome-2);
+}
+.row[aria-current="true"],
+.row.is-selected {
+  background: var(--chrome-3);
+}
+.row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-glyph {
+  flex: none;
+  width: 16px;
+  color: var(--ink-3);
+}
+.row-count {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.row-count.has-open {
+  color: var(--open);
+  font-weight: 650;
+}
+.row-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--select);
+}
+
+.empty {
+  padding: 18px 16px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  white-space: normal;
+}
+.empty b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.empty kbd {
+  padding: 0 4px;
+  border-radius: 4px;
+  font: 12px var(--font);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}

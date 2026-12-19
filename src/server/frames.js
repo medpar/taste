@@ -1,0 +1,72 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { annotateLines, injectAgent, isFullDocument, wrapFragment } from '../core/html.js';
+import { bundleScreen, importMap, vendor } from '../core/jsx.js';
+import { findItem, itemPath, pagesDir } from '../core/project.js';
+import { tokensVersion } from '../core/tokens/store.js';
+import { isInside, mtime, parseMeta, sha1 } from '../core/util.js';
+import { html, notFound, sendFile, text } from './respond.js';
+
+const JS = 'text/javascript; charset=utf-8';
+
+/** Stylesheet URLs for a draft. A `styles=` in the screen's meta comment replaces the project list. */
+function stylesFor(project, meta) {
+  const list = meta.styles ? meta.styles.split(',').map((s) => `styles/${s.trim()}.css`) : project.config.styles || [];
+  return list.map((s) => {
+    if (/^https?:/.test(s)) return s;
+    const abs = path.resolve(project.root, s);
+    return `/repo/${encodeURI(path.relative(project.repo, abs))}?v=${mtime(abs)}`;
+  });
+}
+
+/** GET /frame/<page>/<file>: the document an artboard iframe loads. */
+export async function serveFrame(ctx, req, res, rest) {
+  const { project } = ctx;
+  let item = null;
+  try {
+    item = findItem(project, rest);
+  } catch {}
+  if (!item || (item.kind !== 'html' && item.kind !== 'jsx')) {
+    // An asset next to the screens, referenced with a relative URL.
+    const abs = path.join(pagesDir(project), rest);
+    return isInside(pagesDir(project), abs) ? sendFile(req, res, abs) : notFound(res);
+  }
+  const abs = itemPath(project, item.id);
+  const base = { title: item.title, head: project.config.head || '', tokensVersion: tokensVersion(project) };
+  if (item.kind === 'html') {
+    const src = fs.readFileSync(abs, 'utf8');
+    if (isFullDocument(src)) return html(res, injectAgent(annotateLines(src)));
+    const meta = parseMeta(src.slice(0, 2048));
+    return html(res, wrapFragment({ ...base, body: annotateLines(src), styles: stylesFor(project, meta), htmlAttrs: meta.html || '', bodyAttrs: meta.body || '' }));
+  }
+  const meta = parseMeta(fs.readFileSync(abs, 'utf8').slice(0, 2048));
+  const b = await bundleScreen(project, abs);
+  ctx.watchInputs?.(b.inputs);
+  const v = sha1(b.js).slice(0, 10);
+  const url = `/frame-js/${encodeURI(item.id)}`;
+  const css = b.css ? `<link rel="stylesheet" href="${url}.css?v=${v}">` : '';
+  return html(
+    res,
+    wrapFragment({ ...base, head: base.head + css, body: `<div id="root"></div>\n<script type="module" src="${url}.js?v=${v}"></script>`, styles: stylesFor(project, meta), importMap: importMap() }),
+  );
+}
+
+/** GET /frame-js/<page>/<file>.js|.css: the bundle of a JSX screen. */
+export async function serveBundle(ctx, req, res, rest) {
+  const isCss = rest.endsWith('.css');
+  const id = rest.replace(/\.(js|css)$/, '');
+  let item = null;
+  try {
+    item = findItem(ctx.project, id);
+  } catch {}
+  if (!item || item.kind !== 'jsx') return notFound(res);
+  const b = await bundleScreen(ctx.project, itemPath(ctx.project, item.id));
+  return text(res, isCss ? b.css : b.js, isCss ? 'text/css; charset=utf-8' : JS);
+}
+
+/** GET /vendor/<file>: React, built once from the project's own copy. */
+export async function serveVendor(ctx, req, res, name) {
+  const files = await vendor(ctx.project);
+  if (!files.has(name)) return notFound(res);
+  return text(res, files.get(name), JS, { 'cache-control': 'max-age=3600' });
+}

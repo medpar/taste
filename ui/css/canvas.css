@@ -1,0 +1,336 @@
+/* The canvas. Everything inside .world is in design pixels and scaled as one
+   layer; --iz is the inverse zoom, used to keep labels, pins and outlines the
+   same size on screen at any zoom. */
+.stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--ground);
+  touch-action: none;
+  outline: none;
+}
+.stage.tool-hand,
+.stage.is-space {
+  cursor: grab;
+}
+.stage.is-panning {
+  cursor: grabbing;
+}
+.stage.tool-comment {
+  cursor: crosshair;
+}
+.stage.tool-note {
+  cursor: copy;
+}
+
+.world {
+  --iz: 1;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.item {
+  position: absolute;
+}
+.item-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
+}
+.item.is-selected .item-body {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
+}
+.item-frame .item-body > iframe,
+.item-shot {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.item-shot {
+  object-fit: cover;
+  object-position: top left;
+}
+.item-frame iframe {
+  pointer-events: none;
+  opacity: 0;
+}
+.item-frame.is-ready iframe {
+  opacity: 1;
+}
+.item-frame.is-interactive iframe {
+  pointer-events: auto;
+}
+.item-frame.is-interactive .item-body {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--ink);
+}
+.item-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #9a9fa6;
+  font-size: calc(13px * var(--iz));
+  background: #fafafa;
+}
+
+/* The name above an artboard. */
+.item-label {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px * var(--iz));
+  display: flex;
+  gap: 6px;
+  max-width: calc(var(--w) * 1px / var(--iz));
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  transform: scale(var(--iz));
+  transform-origin: 0 100%;
+}
+.item-label b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.item-label span {
+  color: var(--ink-3);
+}
+.item.is-selected .item-label b {
+  color: var(--select);
+}
+.item-label .is-changed {
+  color: var(--select);
+  font-weight: 600;
+}
+.stage.is-far .item-label {
+  display: none;
+}
+.item-label input {
+  width: 220px;
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  outline: 1.5px solid var(--select);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Resize handles, shown on the one selected item. */
+.handle {
+  position: absolute;
+  display: none;
+  background: var(--field);
+  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--select);
+}
+.item.is-selected.is-single .handle {
+  display: block;
+}
+.handle-e {
+  top: 50%;
+  right: calc(-4px * var(--iz));
+  width: calc(8px * var(--iz));
+  height: calc(32px * var(--iz));
+  margin-top: calc(-16px * var(--iz));
+  border-radius: calc(3px * var(--iz));
+  cursor: ew-resize;
+}
+.handle-se {
+  right: calc(-5px * var(--iz));
+  bottom: calc(-5px * var(--iz));
+  width: calc(10px * var(--iz));
+  height: calc(10px * var(--iz));
+  border-radius: calc(2px * var(--iz));
+  cursor: nwse-resize;
+}
+
+/* Sticky notes and reference images. */
+.item-note .item-body {
+  padding: 14px 16px;
+  background: var(--note, #fff1a8);
+  color: #2a281d;
+  box-shadow: 0 calc(1px * var(--iz)) calc(2px * var(--iz)) rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+.item-note.is-selected .item-body {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select), 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+.note-text {
+  height: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.note-text[contenteditable] {
+  overflow: auto;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.note-text:empty::before {
+  content: "Write a note";
+  color: rgba(42, 40, 29, 0.45);
+}
+.item-image .item-body {
+  background: transparent;
+  box-shadow: none;
+}
+.item-image.is-selected .item-body {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
+}
+.item-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+
+/* Comment pins and element outlines live above the artboard, unclipped. */
+.item-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.outline {
+  position: absolute;
+  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--select);
+  background: color-mix(in srgb, var(--select) 7%, transparent);
+}
+.outline.is-hover {
+  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--open);
+  background: color-mix(in srgb, var(--open) 10%, transparent);
+}
+.pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px 11px 11px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--open);
+  color: var(--on-mark);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1.5px #fff;
+  pointer-events: auto;
+  transform: translate(-3px, calc(-100% + 3px)) scale(var(--iz));
+  transform-origin: 0 100%;
+  transition: scale 140ms var(--ease);
+}
+.pin:hover,
+.pin.is-selected {
+  z-index: 2;
+  scale: 1.18;
+}
+.pin.is-addressed {
+  background: var(--addressed);
+  color: #fff;
+}
+.pin.is-closed {
+  background: var(--closed);
+  color: #fff;
+}
+.stage.is-far .pin {
+  display: none;
+}
+
+.marquee {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--select);
+  background: color-mix(in srgb, var(--select) 10%, transparent);
+  pointer-events: none;
+}
+
+.composer {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 288px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  animation: pop 140ms var(--ease);
+}
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.composer-target {
+  overflow: hidden;
+  padding: 0 2px;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The line under the canvas that says what a mode is and how to leave it. */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 10;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  color: var(--ink-2);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: pop 160ms var(--ease);
+}
+.hint b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.stage-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.stage-empty div {
+  max-width: 400px;
+  color: var(--ink-2);
+  line-height: 1.55;
+  text-align: center;
+}
+.stage-empty b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.stage-empty code {
+  font: 12px var(--mono);
+  color: var(--ink);
+}

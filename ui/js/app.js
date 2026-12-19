@@ -1,0 +1,29 @@
+import { connect, load, publishSelection } from './api.js';
+import { toast } from './dom.js';
+import { on } from './store.js';
+import { initStage } from './canvas/stage.js';
+import { initTools } from './canvas/tools.js';
+import { initKeys } from './keys.js';
+import { initRight } from './panels/right.js';
+import { initSidebar } from './panels/sidebar.js';
+import { initTokens } from './panels/tokens.js';
+import { initToolbar } from './panels/toolbar.js';
+
+/** Starts the canvas: wire the modules, load the project, then follow its files. */
+initStage(document.getElementById('stage'), document.getElementById('world'));
+initTools();
+initToolbar();
+initSidebar();
+initTokens();
+initRight();
+initKeys();
+on('sel', publishSelection);
+
+// The Mac app drags its window by the toolbar, since the title bar is hidden.
+document.getElementById('bar').addEventListener('mousedown', (e) => {
+  if (e.button === 0 && !e.target.closest('button, input, .seg')) window.webkit?.messageHandlers?.taste?.postMessage(e.detail === 2 ? 'zoom' : 'drag');
+});
+
+load()
+  .then(connect)
+  .catch((e) => toast(`Taste could not load this project: ${e.message}`, { error: true }));

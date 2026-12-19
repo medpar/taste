@@ -1,0 +1,68 @@
+import path from 'node:path';
+import { counts, createComment, digest, listComments, replyComment, updateComment } from '../core/comments.js';
+import { resolveItem } from '../core/project.js';
+import { allTokens, listSets } from '../core/tokens/store.js';
+import { TasteError } from '../core/util.js';
+import { running } from '../server/daemon.js';
+import { pagesOf } from '../server/state.js';
+
+/** Operations on the review loop. Each returns text an agent can read as it is. */
+
+export async function status(project) {
+  const pages = pagesOf(project);
+  const comments = listComments(project);
+  const k = counts(comments);
+  const url = await running(project.root);
+  const open = new Map();
+  for (const c of comments) if (c.status === 'open') open.set(c.item, (open.get(c.item) || 0) + 1);
+  const lines = [
+    `${project.name}: ${path.relative(process.cwd(), project.root) || '.'}/  (canvas ${url || 'not open; run `taste open`'})`,
+    `comments: ${k.open} open, ${k.addressed} addressed, ${k.closed} closed    tokens: ${allTokens(project).length} in ${listSets(project).length} set(s)`,
+  ];
+  for (const p of pages) {
+    lines.push('', `${p.slug} (${p.items.length})`);
+    for (const it of p.items) {
+      const size = it.kind === 'note' || it.kind === 'image' ? '' : String(it.w);
+      lines.push(`  ${it.id.padEnd(44)} ${it.kind.padEnd(5)} ${size.padEnd(5)}${open.get(it.id) ? ` ${open.get(it.id)} open` : ''}${it.changed ? ' changed' : ''}`.trimEnd());
+    }
+  }
+  if (!pages.length) lines.push('', 'No pages yet. Create taste/pages/<page>/<screen>.html, or run `taste add live <page> <route>`.');
+  return lines.join('\n');
+}
+
+export function comments(project, { status: st = 'open', page, json } = {}) {
+  const all = listComments(project);
+  const wanted = st === 'todo' ? all.filter((c) => c.status === 'open') : listComments(project, { status: st, page });
+  const list = page ? wanted.filter((c) => c.item?.startsWith(page + '/')) : wanted;
+  if (json) return JSON.stringify(list, null, 2);
+  return digest(project, list, { all });
+}
+
+const each = (ids, fn) => {
+  if (!ids?.length) throw new TasteError('Give at least one comment id, for example c12.');
+  return ids.map(fn);
+};
+
+/** The agent says a comment is done. The person still has to close it. */
+export function address(project, { ids, text }) {
+  if (!text?.trim()) throw new TasteError('Say what you changed: taste address c12 "made the button secondary".');
+  const done = each(ids, (id) => replyComment(project, id, { by: 'agent', text, status: 'addressed' }));
+  return `${done.map((c) => c.id).join(', ')} marked as addressed. Waiting for review.`;
+}
+
+export function reply(project, { id, text, by = 'agent' }) {
+  if (!text?.trim()) throw new TasteError('A reply needs some text.');
+  return `Replied on ${replyComment(project, id, { by, text }).id}.`;
+}
+
+export function setStatus(project, { ids, status: st, text, by = 'you' }) {
+  const done = each(ids, (id) => (text ? replyComment(project, id, { by, text, status: st }) : updateComment(project, id, { status: st })));
+  return `${done.map((c) => c.id).join(', ')}: ${st}.`;
+}
+
+/** A comment written by an agent: a question or a note for the person, pinned to a screen. */
+export function comment(project, { ref, text, selector }) {
+  const item = resolveItem(project, ref);
+  const c = createComment(project, { item: item.id, body: text, author: 'agent', anchor: selector ? { selector } : {} });
+  return `${c.id} added on ${item.id}.`;
+}

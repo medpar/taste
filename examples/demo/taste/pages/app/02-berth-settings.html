@@ -1,0 +1,34 @@
+<!-- taste title="Berth settings" -->
+<div class="shell">
+  <nav class="nav">
+    <div class="brand">Tidewater</div>
+    <a href="#">Departures</a>
+    <a href="#">Berths</a>
+    <a href="#">Crews</a>
+    <a href="#" aria-current="page">Settings</a>
+  </nav>
+  <main class="main">
+    <header class="head">
+      <div>
+        <h1>Berth settings</h1>
+        <p>North 4, deep water</p>
+      </div>
+    </header>
+    <form class="form">
+      <div class="field">
+        <label for="name">Berth name</label>
+        <input id="name" value="North 4">
+      </div>
+      <div class="field">
+        <label for="draft">Maximum draft</label>
+        <input id="draft" value="9.5 m">
+        <span class="hint">Vessels deeper than this are offered East 1 instead.</span>
+      </div>
+      <div class="field">
+        <label for="notice">Pilot notice</label>
+        <select id="notice"><option>2 hours before departure</option></select>
+      </div>
+      <div><button class="btn btn-primary" type="button">Save changes</button></div>
+    </form>
+  </main>
+</div>

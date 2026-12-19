@@ -1,0 +1,90 @@
+/** The text Taste hands to agents: the guide written into a project, and the prompt a person copies. */
+
+export function projectGuide(project) {
+  const sources = Object.entries(project.config.sources || {});
+  const sourceLines = sources.length ? sources.map(([name, s]) => `- \`${name}\`: ${s.url}${s.start ? ` (started with \`${s.start}\`)` : ''}`).join('\n') : '- None yet. Add one to `taste.json` under `sources` to show screens of the running app.';
+  return `# The Taste canvas of ${project.name}
+
+This folder is the project's design canvas. A person looks at it in the Taste
+app and leaves comments; you change the files. Everything is a small text
+file, so read and edit it with your normal file tools. Use the \`taste\`
+command (or the Taste MCP tools, which do the same) only for what files
+cannot do.
+
+## What is in here
+
+| Path | What it is |
+| --- | --- |
+| \`pages/<page>/NN-name.html\` | A draft screen: an HTML fragment that uses the project's own CSS classes. |
+| \`pages/<page>/NN-name.tsx\` | A draft screen as a React component. A default export, or imports followed by one JSX root. |
+| \`pages/<page>/name.live.json\` | A live screen: \`{"source": "app", "path": "/route"}\`, rendered from the running app. |
+| \`pages/<page>/name.note.md\` | A sticky note from the person. Direction, not decoration. |
+| \`pages/<page>/*.png\` (jpg, webp) | A reference image the person pasted. Look at it when it sits near your screen. |
+| \`pages/<page>/layout.json\` | Positions on the canvas. The canvas owns it; leave it alone. |
+| \`kit/\` | Shared components for JSX screens. Import them as \`@kit/Name\`. |
+| \`tokens/*.tokens.json\` | Design tokens. Change them with \`taste tokens set\`, not by hand. |
+| \`comments/cN.json\` | Review comments, one file each. |
+| \`styles/*.css\` | CSS captured from the app. Generated and large: never open it. |
+| \`DESIGN.md\` | The design-system rules. Read it before designing anything. |
+
+## The loop
+
+1. \`taste comments\` lists the open comments. Each gives the screen file, the
+   line, and the element it is attached to.
+2. Make the change in that file. One screen is one file; keep the edit small.
+3. \`taste shot <item>\` writes a PNG. Open it and check your work before
+   moving on.
+4. \`taste address <id> "what you changed"\` marks the comment for review.
+   Never close a comment yourself. The person closes it in review, or reopens
+   it with a note that you will find in \`taste comments\`.
+
+## Rules
+
+- Every colour, size, radius, shadow and duration comes from a token:
+  \`var(--name)\`. \`taste tokens\` lists them and \`taste tokens lint\` finds
+  literals and contrast problems.
+- A new screen is a new file in a page folder; it appears on the canvas by
+  itself. Its first line may set its size and name:
+  \`<!-- taste width=390 title="Home, mobile" -->\`.
+- Start from the real thing. \`taste fork <live item>\` turns a running screen
+  into a draft you can edit, with the app's own class names.
+- \`taste refs\` lists the reference images and notes of a page with their
+  paths. Read the ones next to the screen you are working on.
+- Bringing a design back to the codebase: port the draft using the codebase's
+  components and classes (the draft already uses them), then run
+  \`taste sync\` so the live screens on the canvas show the result.
+
+## Live sources
+
+${sourceLines}
+
+## Commands
+
+\`\`\`
+taste status                      pages, screens, comment counts
+taste comments [--status all]     the comment digest
+taste address <id> "note"         mark a comment as done, with what changed
+taste reply <id> "text"           ask or answer without changing the status
+taste comment <item> "text"       leave a question for the person on a screen
+taste shot <item|page>            screenshot to a PNG, prints the path
+taste sync [page]                 capture live screens again, list what changed
+taste fork <live item>            make an editable draft from a live screen
+taste add page|live|note ...      create a page, a live screen or a note
+taste tokens [set|import|export|lint]
+taste refs [page]                 reference images and notes
+taste selection                   what the person has selected right now
+\`\`\`
+`;
+}
+
+export function agentPrompt(project) {
+  return `Read taste/AGENTS.md, then run \`taste comments\` and address every open comment on the ${project.name} canvas. Check each change with \`taste shot\` before you mark it with \`taste address <id> "what changed"\`.`;
+}
+
+export const ROOT_POINTER = `
+## Design canvas (Taste)
+
+UI designs, review comments and design tokens live in \`taste/\`. Read
+\`taste/AGENTS.md\` before any design work, and run \`taste comments\` to see
+what the reviewer asked for.
+`;

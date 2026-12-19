@@ -46,7 +46,6 @@ function defaultSize(project, item) {
 /**
  * Gives every item of a page a box. Items an agent just created have none, so
  * they are placed in a row after the last one, and the layout is saved.
- * A width stated in the file (meta comment or live.json) wins over the layout.
  */
 export function withLayout(project, page) {
   const layout = readLayout(project, page.slug);
@@ -68,8 +67,10 @@ export function withLayout(project, page) {
       right = b.x + b.w;
       dirty = true;
     }
-    if (it.width && b.w !== it.width) {
+    // A width written in the file applies when it is new or changes; after that a resize on the canvas wins.
+    if (it.width && b.mw !== it.width) {
       b.w = it.width;
+      b.mw = it.width;
       dirty = true;
     }
     Object.assign(it, { x: b.x, y: b.y, w: b.w, h: b.h, color: b.color });

@@ -1,0 +1,193 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { signature } from '../core/capture.js';
+import { findChrome, launch } from '../core/chrome.js';
+import { patchLayout } from '../core/layout.js';
+import { liveTarget } from '../core/project.js';
+import { tokensVersion } from '../core/tokens/store.js';
+import { TasteError, mtime, readJSON, writeFile, writeJSON } from '../core/util.js';
+import { pagesOf, syncFile } from './state.js';
+
+const THUMB_WIDTH = 720;
+const IDLE_MS = 25000;
+
+/**
+ * Keeps a thumbnail of every artboard, so the canvas can show sixty screens
+ * without sixty live documents. One headless Chrome is started when there is
+ * work and closed when there is none.
+ */
+export class Shooter {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.queue = [];
+    this.busy = false;
+    this.browser = null;
+    this.timer = null;
+    this.enabled = !ctx.opts.noShots && !!findChrome();
+  }
+
+  dir() {
+    return path.join(this.ctx.project.root, '.cache', 'shots');
+  }
+  file(id, kind = 'thumb') {
+    return path.join(this.dir(), kind === 'thumb' ? `${id}.webp` : `${id}.${kind}`);
+  }
+  version(id) {
+    return mtime(this.file(id)) || null;
+  }
+
+  items() {
+    return pagesOf(this.ctx.project).flatMap((p) => p.items);
+  }
+
+  /** Queues a thumbnail for every draft whose file, kit or tokens changed since its last one. */
+  refresh() {
+    if (!this.enabled) return;
+    const project = this.ctx.project;
+    const tokens = tokensVersion(project);
+    for (const it of this.items()) {
+      if (it.kind !== 'html' && it.kind !== 'jsx' && it.kind !== 'live') continue;
+      const v = this.version(it.id);
+      if (!v || (it.kind !== 'live' && v < Math.max(it.mtime, tokens))) this.request(it.id);
+    }
+  }
+
+  request(id) {
+    if (!this.enabled || this.queue.includes(id)) return;
+    this.queue.push(id);
+    this.pump();
+  }
+
+  async pump() {
+    if (this.busy) return;
+    this.busy = true;
+    clearTimeout(this.timer);
+    try {
+      while (this.queue.length) {
+        const id = this.queue.shift();
+        const item = this.items().find((i) => i.id === id);
+        if (!item) continue;
+        try {
+          await this.shoot(item);
+        } catch (e) {
+          if (!this.ctx.opts.quiet) console.error(`thumbnail ${id}: ${e.message}`);
+          if (/Chrome/.test(e.message)) this.queue.length = 0;
+        }
+      }
+    } finally {
+      this.busy = false;
+      this.scheduleClose();
+    }
+  }
+
+  scheduleClose() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.close(), IDLE_MS);
+    this.timer.unref?.();
+  }
+
+  async close() {
+    const b = this.browser;
+    this.browser = null;
+    if (b) await (await b).close().catch(() => {});
+  }
+
+  getBrowser() {
+    clearTimeout(this.timer);
+    if (!this.browser) {
+      this.browser = launch();
+      this.browser.catch(() => (this.browser = null));
+    }
+    return this.browser;
+  }
+
+  urlOf(item) {
+    if (item.kind === 'live') {
+      const t = liveTarget(this.ctx.project, item);
+      return t.origin + t.path;
+    }
+    return `http://127.0.0.1:${this.ctx.port}/frame/${encodeURI(item.id)}`;
+  }
+
+  /** Opens an item in a page sized like its artboard. The caller closes the page. */
+  async open(item) {
+    const vp = this.ctx.project.config.viewport;
+    const browser = await this.getBrowser();
+    const page = await browser.newPage({ width: item.w || vp.width, height: item.height || (item.kind === 'live' ? item.h : 0) || vp.height });
+    try {
+      await page.goto(this.urlOf(item), { settle: item.wait ?? (item.kind === 'live' ? 400 : 120) });
+    } catch (e) {
+      await page.close();
+      throw e;
+    }
+    return page;
+  }
+
+  /** Thumbnail of one item. For a draft it also records the content height in the layout. */
+  async shoot(item) {
+    const page = await this.open(item);
+    try {
+      const fullPage = item.kind !== 'live' || item.fullPage;
+      const shot = await page.screenshot({ fullPage, format: 'webp', quality: 82, scale: Math.min(1, THUMB_WIDTH / (item.w || 1440)) });
+      writeFile(this.file(item.id), shot.data);
+      if (fullPage && Math.abs((item.h || 0) - shot.height) > 1) patchLayout(this.ctx.project, item.page, { [item.file]: { h: shot.height } });
+      this.ctx.emit({ type: 'shot', id: item.id, v: this.version(item.id), h: shot.height });
+    } finally {
+      await page.close();
+    }
+  }
+
+  /** A full-resolution PNG for an agent to look at. Returns its path. */
+  async full(item, { scale = 1 } = {}) {
+    const page = await this.open(item);
+    try {
+      const shot = await page.screenshot({ fullPage: item.kind !== 'live' || item.fullPage, format: 'png', scale });
+      const file = this.file(item.id, 'png');
+      writeFile(file, shot.data);
+      return { path: file, width: Math.round(shot.width * scale), height: Math.round(shot.height * scale) };
+    } finally {
+      await page.close();
+      this.scheduleClose();
+    }
+  }
+
+  /**
+   * Captures the live screens again and says which ones changed since the
+   * last sync. The previous thumbnail is kept next to the new one.
+   */
+  async sync({ page: onlyPage, ids } = {}) {
+    if (!findChrome()) throw new TasteError('Sync needs a Chrome-based browser to capture screens. Install Google Chrome, or set TASTE_CHROME.');
+    const project = this.ctx.project;
+    const state = readJSON(syncFile(project), {}) || {};
+    const run = Date.now();
+    const results = [];
+    const live = this.items().filter((i) => i.kind === 'live' && (!onlyPage || i.page === onlyPage) && (!ids || ids.includes(i.id)));
+    for (const item of live) {
+      try {
+        await this.ctx.sources.ensure(item);
+        const page = await this.open(item);
+        let sig;
+        let shot;
+        try {
+          sig = await signature(page);
+          shot = await page.screenshot({ fullPage: item.fullPage, format: 'webp', quality: 82, scale: Math.min(1, THUMB_WIDTH / (item.w || 1440)) });
+        } finally {
+          await page.close();
+        }
+        const prev = state[item.id];
+        const changed = !!prev && prev.sig !== sig;
+        if (changed && fs.existsSync(this.file(item.id))) fs.copyFileSync(this.file(item.id), this.file(item.id, 'prev.webp'));
+        writeFile(this.file(item.id), shot.data);
+        state[item.id] = { sig, at: run, run, changed };
+        results.push({ id: item.id, status: !prev ? 'new' : changed ? 'changed' : 'same' });
+      } catch (e) {
+        results.push({ id: item.id, status: 'error', error: e.message });
+      }
+    }
+    state.$run = run;
+    writeJSON(syncFile(project), state);
+    this.scheduleClose();
+    this.ctx.emit({ type: 'change' });
+    return results;
+  }
+}

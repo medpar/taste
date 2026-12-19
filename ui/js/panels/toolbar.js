@@ -1,0 +1,94 @@
+import { api } from '../api.js';
+import { attempt, h, menu, mount, toast } from '../dom.js';
+import { icon } from '../icons.js';
+import { S, allItems, counts, on, page, setTool } from '../store.js';
+import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
+import { fitAll, fitSelection } from '../canvas/stage.js';
+import { startReview } from './review.js';
+
+const TOOLS = [
+  ['select', 'Select', 'V'],
+  ['comment', 'Comment', 'C'],
+  ['note', 'Note', 'N'],
+  ['hand', 'Pan', 'H'],
+];
+
+let zoomLabel;
+let syncing = false;
+
+export function toggleSide(which) {
+  const app = document.getElementById('app');
+  app.classList.toggle(`no-${which}`);
+  try {
+    localStorage.setItem(`taste.side.${which}`, app.classList.contains(`no-${which}`) ? '0' : '1');
+  } catch {}
+}
+
+export async function sync() {
+  if (syncing) return;
+  if (!allItems().some((i) => i.kind === 'live')) return toast('No live screens yet. Add one with: taste add /route');
+  syncing = true;
+  render();
+  const r = await attempt(() => api('POST', '/api/sync', {}));
+  syncing = false;
+  render();
+  if (!r) return;
+  const changed = r.results.filter((x) => x.status === 'changed').length;
+  const failed = r.results.filter((x) => x.status === 'error');
+  if (failed.length) toast(`${failed.length} of ${r.results.length} screens could not be captured: ${failed[0].error}`, { error: true });
+  else toast(changed ? `${changed} of ${r.results.length} screens changed` : `${r.results.length} screens are up to date`);
+}
+
+function zoomMenu(e) {
+  menu(e.currentTarget, [
+    { label: 'Zoom in', kbd: '⌘+', run: () => zoomBy(1.25) },
+    { label: 'Zoom out', kbd: '⌘−', run: () => zoomBy(0.8) },
+    { label: 'Actual size', kbd: '⌘0', run: () => zoomTo(1) },
+    '-',
+    { label: 'Fit everything', kbd: '⇧1', run: fitAll },
+    { label: 'Fit selection', kbd: '⇧2', run: fitSelection },
+  ]);
+}
+
+function render() {
+  const bar = document.getElementById('bar');
+  const app = document.getElementById('app');
+  const k = counts();
+  zoomLabel = h('button.btn.zoom', { onclick: zoomMenu, title: 'Zoom', 'aria-haspopup': 'menu' }, `${Math.round(cam.z * 100)}%`);
+  mount(
+    bar,
+    h(
+      'div.bar-start',
+      {},
+      h('button.icon-btn', { title: 'Pages  ⌘\\', 'aria-label': 'Toggle pages', 'aria-pressed': String(!app.classList.contains('no-left')), onclick: () => (toggleSide('left'), render()) }, icon('left')),
+      h('div.bar-title', {}, h('b', {}, S.project?.name || 'Taste'), h('span', {}, page()?.title || '')),
+    ),
+    h(
+      'div.seg.seg-icons',
+      { role: 'toolbar', 'aria-label': 'Tools' },
+      TOOLS.map(([id, label, key]) => h('button', { title: `${label}  ${key}`, 'aria-label': label, 'aria-pressed': String(S.tool === id), onclick: () => setTool(id) }, icon(id))),
+    ),
+    h(
+      'div.bar-end',
+      {},
+      h('button.btn', { onclick: sync, disabled: syncing, title: 'Capture the live screens again and flag what changed' }, icon('sync'), syncing ? 'Syncing' : 'Sync'),
+      h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
+      zoomLabel,
+      h('button.icon-btn', { title: 'Panel  ⌘.', 'aria-label': 'Toggle panel', 'aria-pressed': String(!app.classList.contains('no-right')), onclick: () => (toggleSide('right'), render()) }, icon('right')),
+    ),
+  );
+}
+
+export function initToolbar() {
+  const app = document.getElementById('app');
+  for (const which of ['left', 'right']) {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(`taste.side.${which}`);
+    } catch {}
+    if (saved === '0' || (saved === null && innerWidth < 900)) app.classList.add(`no-${which}`);
+  }
+  on('state page tool panel review', render);
+  on('camera', () => zoomLabel && (zoomLabel.textContent = `${Math.round(cam.z * 100)}%`));
+  render();
+}

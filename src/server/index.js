@@ -1,0 +1,130 @@
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { liveTarget, loadProject } from '../core/project.js';
+import { toCss } from '../core/tokens/export.js';
+import { allTokens } from '../core/tokens/store.js';
+import { TasteError, exists, isInside } from '../core/util.js';
+import { handleApi, handleEvents } from './api.js';
+import { register, unregister } from './daemon.js';
+import { serveBundle, serveFrame, serveVendor } from './frames.js';
+import { notFound, send, sendFile, text } from './respond.js';
+import { Shooter } from './shots.js';
+import { Sources } from './sources.js';
+import { watch } from './watch.js';
+
+const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ui');
+const HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const ASSET = /\.(css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico)$/i;
+
+function listen(server, port, strict) {
+  return new Promise((resolve, reject) => {
+    let tries = 0;
+    const attempt = (p) => {
+      server.once('error', (e) => {
+        if (e.code === 'EADDRINUSE' && !strict && p !== 0 && tries++ < 20) attempt(p + 1);
+        else reject(e.code === 'EADDRINUSE' ? new TasteError(`Port ${p} is in use.`) : e);
+      });
+      server.listen(p, '127.0.0.1', () => resolve(server.address().port));
+    };
+    attempt(port);
+  });
+}
+
+async function handle(ctx, req, res) {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const p = decodeURIComponent(url.pathname);
+  // Only this machine may talk to the server, and only pages it served may change anything.
+  if (!HOSTS.has((req.headers.host || '').replace(/:\d+$/, ''))) return send(res, 403, 'Forbidden');
+  const origin = req.headers.origin;
+  if (req.method !== 'GET' && origin && !HOSTS.has(new URL(origin).hostname)) return send(res, 403, 'Forbidden');
+  if (req.method !== 'GET' && origin && new URL(origin).port !== String(ctx.port)) return send(res, 403, 'Forbidden');
+
+  if (p === '/api/events') return handleEvents(ctx, req, res);
+  if (p.startsWith('/api/')) return handleApi(ctx, req, res, url);
+  if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
+
+  if (p === '/') return sendFile(req, res, path.join(UI, 'index.html'));
+  if (p.startsWith('/ui/')) {
+    const abs = path.join(UI, p.slice(4));
+    return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
+  }
+  if (p === '/frame-agent.js') return sendFile(req, res, path.join(UI, 'js/frame/agent.js'), { 'access-control-allow-origin': '*' });
+  if (p === '/tokens.css') return text(res, toCss(allTokens(ctx.project)), 'text/css; charset=utf-8');
+  if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7));
+  if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10));
+  if (p.startsWith('/vendor/')) return serveVendor(ctx, req, res, p.slice(8));
+  if (p.startsWith('/file/')) {
+    const abs = path.join(ctx.project.root, 'pages', p.slice(6));
+    return isInside(path.join(ctx.project.root, 'pages'), abs) ? sendFile(req, res, abs) : notFound(res);
+  }
+  if (p.startsWith('/shot/')) {
+    const abs = path.join(ctx.shooter.dir(), p.slice(6));
+    return isInside(ctx.shooter.dir(), abs) ? sendFile(req, res, abs) : notFound(res);
+  }
+  if (p.startsWith('/repo/')) {
+    // Stylesheets and the assets they point at, from anywhere in the project. Never dotfiles, never code.
+    const abs = path.join(ctx.project.repo, p.slice(6));
+    const ok = isInside(ctx.project.repo, abs) && ASSET.test(abs) && !p.split('/').some((s) => s.startsWith('.'));
+    return ok ? sendFile(req, res, abs) : notFound(res);
+  }
+  // Site-absolute URLs in a draft (/images/logo.svg) resolve against the project's public folders.
+  for (const dir of ctx.project.config.public || []) {
+    const base = path.resolve(ctx.project.root, dir);
+    const abs = path.join(base, p);
+    if (isInside(base, abs) && exists(abs)) return sendFile(req, res, abs);
+  }
+  return notFound(res);
+}
+
+/**
+ * Starts the canvas server for one project.
+ * @param {{project: import('../core/project.js').Project, port?: number, strictPort?: boolean, quiet?: boolean, noShots?: boolean, noWatch?: boolean}} opts
+ */
+export async function startServer(opts) {
+  const ctx = { project: opts.project, opts, clients: new Set(), selection: null, port: 0 };
+  ctx.emit = (evt) => {
+    const line = `data: ${JSON.stringify(evt)}\n\n`;
+    for (const c of ctx.clients) c.write(line);
+  };
+  ctx.reload = () => {
+    try {
+      ctx.project = loadProject(ctx.project.root);
+    } catch (e) {
+      if (!opts.quiet) console.error(e.message);
+    }
+  };
+  ctx.frameUrl = (item) => {
+    if (item.kind !== 'live') return `/frame/${encodeURI(item.id)}`;
+    const t = liveTarget(ctx.project, item);
+    const port = ctx.sources.proxyPort(t.origin);
+    return port ? `http://127.0.0.1:${port}${t.path}` : null;
+  };
+
+  const server = http.createServer((req, res) => {
+    handle(ctx, req, res).catch((e) => {
+      if (!opts.quiet) console.error(e);
+      if (!res.headersSent) send(res, 500, e.message);
+      else res.end();
+    });
+  });
+  ctx.port = await listen(server, opts.port ?? 4600, opts.strictPort);
+  ctx.sources = new Sources(ctx);
+  ctx.shooter = new Shooter(ctx);
+  const watcher = opts.noWatch ? null : watch(ctx);
+  ctx.watchInputs = watcher?.watchInputs;
+  if (!opts.ephemeral) register(ctx.project.root, ctx.port);
+  ctx.shooter.refresh();
+
+  ctx.url = `http://127.0.0.1:${ctx.port}`;
+  ctx.close = async () => {
+    watcher?.close();
+    ctx.sources.close();
+    await ctx.shooter.close();
+    if (!opts.ephemeral) unregister(ctx.project.root);
+    for (const c of ctx.clients) c.end();
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  };
+  return ctx;
+}

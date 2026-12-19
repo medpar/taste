@@ -16,6 +16,6 @@
     "mac": "bash mac/build.sh"
   },
   "dependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.28.0"
   }
 }

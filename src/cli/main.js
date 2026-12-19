@@ -1,0 +1,152 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { init } from '../core/init.js';
+import { loadProject } from '../core/project.js';
+import { TasteError } from '../core/util.js';
+import * as canvas from '../ops/canvas.js';
+import * as review from '../ops/review.js';
+import { tokens } from '../ops/tokens.js';
+
+const HELP = `taste: a design canvas your coding agents can read and write
+
+  taste init [--name <name>]         create taste/ in this project
+  taste open                         open the canvas (starts it if needed)
+  taste serve [--port 4600]          run the canvas server in the foreground
+
+  taste status                       pages, screens and comment counts
+  taste comments [--status open|addressed|closed|all] [--page <p>] [--json]
+  taste address <id...> "note"       mark comments as done, saying what changed
+  taste reply <id> "text"            reply without changing the status
+  taste close <id...>                accept comments (the reviewer's step)
+  taste reopen <id...> ["note"]      send comments back
+  taste comment <item> "text"        leave a note for the reviewer on a screen
+
+  taste shot <item|page> [--scale 2] [--out file.png]
+  taste sync [page]                  capture live screens again, list changes
+  taste fork <live item> [--as name] make an editable draft from a live screen
+  taste add page <title>
+  taste add live <page> <route|url> [--source s] [--width 390] [--name n]
+  taste add note <page> "text"
+  taste discover [--page screens]    a live screen for every Next.js route
+  taste refs [page]                  reference images and notes
+  taste selection                    what is selected on the canvas
+
+  taste tokens [--group color]       list tokens
+  taste tokens set <--name> <value> [--scope ".dark"] [--set s]
+  taste tokens rm <--name>
+  taste tokens import <file|url> [--set s] [--replace]
+  taste tokens export [--format css|tailwind|dtcg|design-md|json] [--write|--out f]
+  taste tokens lint                  contrast, duplicates, literals, unused
+
+  taste guide [--write]              the agent guide for this project
+  taste mcp                          run the MCP server on stdio
+  taste agents [install|print]       register the MCP with your coding agents
+  taste login <url>                  sign in to an app once, for live screens
+
+  Every command accepts --project <dir>. Items are named <page>/<file>;
+  a unique part of the name is enough.`;
+
+const BOOLEAN = new Set(['json', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all']);
+
+/** Splits argv into positionals and --flags. A token name such as --p-chrome is a positional when it follows `set` or `rm`. */
+function parse(argv) {
+  const pos = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const tokenName = (pos[0] === 'tokens' && (pos[1] === 'set' || pos[1] === 'rm') && pos.length === 2) || (pos[0] === 'tokens' && pos[1] === 'set' && pos.length === 3 && a.startsWith('--') && !['--scope', '--set', '--type'].includes(a));
+    if (a.startsWith('--') && a.length > 2 && !tokenName) {
+      const [k, v] = a.slice(2).split(/=(.*)/s);
+      if (v !== undefined) flags[k] = v;
+      else if (BOOLEAN.has(k) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) flags[k] = true;
+      else flags[k] = argv[++i];
+    } else pos.push(a);
+  }
+  return { pos, flags };
+}
+
+const isId = (s) => /^#?c?\d+$/i.test(s);
+
+/** Splits "c1 c2 the note" into ids and the trailing text. */
+function idsAndText(args) {
+  const ids = [];
+  let i = 0;
+  while (i < args.length && isId(args[i])) ids.push(args[i++]);
+  return { ids, text: args.slice(i).join(' ') };
+}
+
+async function run(argv) {
+  const { pos, flags } = parse(argv);
+  const [cmd, ...args] = pos;
+  if (!cmd || cmd === 'help' || flags.help) return HELP;
+  if (cmd === 'version' || cmd === '--version') return JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../package.json'), 'utf8')).version;
+
+  if (cmd === 'init') {
+    const { done } = init(path.resolve(flags.project || '.'), { name: flags.name, pointer: !flags['no-pointer'] });
+    return [...done, '', 'Next: `taste open` to see the canvas, `taste agents install` to connect your agents.'].join('\n');
+  }
+  if (cmd === 'mcp') return (await import('../mcp/server.js')).serve(flags.project);
+  if (cmd === 'agents') return (await import('../agents/install.js')).agents(args[0] || 'print');
+  if (cmd === 'login') return (await import('./serve.js')).login(args[0]);
+
+  const project = loadProject(flags.project);
+  if (cmd === 'serve' || cmd === 'open') return (await import('./serve.js')).serve(project, { ...flags, open: cmd === 'open' && !flags['no-open'] });
+
+  switch (cmd) {
+    case 'status':
+      return review.status(project);
+    case 'comments':
+      return review.comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
+    case 'address':
+      return review.address(project, idsAndText(args));
+    case 'reply':
+      return review.reply(project, { id: args[0], text: args.slice(1).join(' ') });
+    case 'close':
+      return review.setStatus(project, { ...idsAndText(args), status: 'closed' });
+    case 'reopen':
+      return review.setStatus(project, { ...idsAndText(args), status: 'open' });
+    case 'comment':
+      return review.comment(project, { ref: args[0], text: args.slice(1).join(' '), selector: flags.selector });
+    case 'shot':
+      if (!args[0]) throw new TasteError('Usage: taste shot <item|page>');
+      return (await canvas.shot(project, { ref: args[0], scale: flags.scale, out: flags.out })).text;
+    case 'sync':
+      return canvas.sync(project, { page: args[0] });
+    case 'fork':
+      if (!args[0]) throw new TasteError('Usage: taste fork <live item> [--as name]');
+      return canvas.fork(project, { ref: args[0], as: flags.as });
+    case 'add':
+      return canvas.add(project, { what: args[0], page: args[1], value: args[0] === 'page' ? args[1] : args.slice(2).join(' '), source: flags.source, width: flags.width, height: flags.height, name: flags.name, fullPage: flags['full-page'] });
+    case 'discover':
+      return canvas.discover(project, { source: flags.source, page: flags.page });
+    case 'refs':
+      return canvas.refs(project, { page: args[0] });
+    case 'selection':
+      return canvas.selection(project);
+    case 'guide':
+      return canvas.guide(project, { write: flags.write });
+    case 'tokens': {
+      const known = ['list', 'set', 'rm', 'import', 'export', 'lint'];
+      const action = known.includes(args[0]) ? args[0] : 'list';
+      const rest = known.includes(args[0]) ? args.slice(1) : args;
+      return tokens(project, { action, name: rest[0], value: rest.slice(1).join(' ') || undefined, file: rest[0], scope: flags.scope, set: flags.set, type: flags.type, description: flags.description, replace: flags.replace, format: flags.format, out: flags.out, write: flags.write, group: flags.group, filter: action === 'list' ? rest[0] : undefined });
+    }
+    default:
+      throw new TasteError(`Unknown command "${cmd}". Run \`taste help\`.`);
+  }
+}
+
+export async function main(argv) {
+  try {
+    const out = await run(argv);
+    if (typeof out === 'string' && out) console.log(out);
+  } catch (e) {
+    if (e instanceof TasteError) console.error(e.message);
+    else console.error(e.stack || e.message);
+    process.exitCode = 1;
+  }
+}
+
+export { spawn };

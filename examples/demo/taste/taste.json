@@ -1,0 +1,7 @@
+{
+  "name": "Tidewater",
+  "viewport": { "width": 1280, "height": 800 },
+  "sources": {},
+  "styles": ["styles/app.css"],
+  "public": []
+}

@@ -1,0 +1,125 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { listComments } from './comments.js';
+import { patchLayout, readLayout, writeLayout } from './layout.js';
+import { itemPath, kindOf, pagesDir, splitId } from './project.js';
+import { TasteError, exists, mkdirp, slug, writeFile, writeJSON } from './util.js';
+
+/** Creating, renaming and removing the files that make up a page. */
+
+const EXT = { live: '.live.json', note: '.note.md' };
+
+function freeName(dir, base, ext) {
+  let file = `${base}${ext}`;
+  for (let n = 2; exists(path.join(dir, file)); n++) file = `${base}-${n}${ext}`;
+  return file;
+}
+
+export function addPage(project, title) {
+  const name = slug(title);
+  const dir = path.join(pagesDir(project), name);
+  if (exists(dir)) throw new TasteError(`A page named "${name}" already exists.`);
+  mkdirp(dir);
+  if (title && title !== name) writeJSON(path.join(dir, 'page.json'), { title });
+  return name;
+}
+
+const pageDir = (project, page) => {
+  const dir = path.join(pagesDir(project), slug(page));
+  mkdirp(dir);
+  return dir;
+};
+
+const place = (project, page, file, box) => box && Number.isFinite(box.x) && patchLayout(project, slug(page), { [file]: box });
+
+/** A live screen: a pointer to a URL of the running app. */
+export function addLive(project, { page, name, source, route, url, width, height, fullPage, box }) {
+  const dir = pageDir(project, page);
+  const label = name || (url || route || 'screen').replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '') || 'home';
+  const file = freeName(dir, slug(label) || 'home', EXT.live);
+  const body = { ...(source ? { source } : {}), ...(url ? { url } : { path: route || '/' }), ...(width ? { width: +width } : {}), ...(height ? { height: +height } : {}), ...(fullPage ? { fullPage: true } : {}) };
+  writeJSON(path.join(dir, file), body);
+  place(project, page, file, box);
+  return `${slug(page)}/${file}`;
+}
+
+export function addNote(project, { page, text = '', name, box, color }) {
+  const dir = pageDir(project, page);
+  const file = freeName(dir, slug(name || text.split('\n')[0].slice(0, 32) || 'note'), EXT.note);
+  writeFile(path.join(dir, file), text);
+  if (box) patchLayout(project, slug(page), { [file]: { ...box, ...(color ? { color } : {}) } });
+  return `${slug(page)}/${file}`;
+}
+
+export function writeNote(project, id, text) {
+  if (kindOf(splitId(id).file) !== 'note') throw new TasteError(`${id} is not a note.`);
+  writeFile(itemPath(project, id), text);
+}
+
+const IMAGE_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'image/avif': '.avif' };
+
+/** Saves a pasted or dropped reference image into a page. */
+export function addImage(project, { page, name, type, data, box }) {
+  const dir = pageDir(project, page);
+  const ext = IMAGE_EXT[type] || (name && path.extname(name).toLowerCase()) || '.png';
+  if (kindOf('x' + ext) !== 'image') throw new TasteError('Only images can be dropped on the canvas.');
+  const base = slug((name || '').replace(/\.[a-z0-9]+$/i, '')) || `ref-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}`;
+  const file = freeName(dir, base === 'image' ? `ref-${Date.now().toString(36)}` : base, ext);
+  writeFile(path.join(dir, file), data);
+  place(project, page, file, box);
+  return `${slug(page)}/${file}`;
+}
+
+/** Moves every comment and the layout entry of an item to its new id. */
+function retarget(project, from, to) {
+  for (const c of listComments(project, { item: from })) {
+    c.item = to;
+    writeJSON(path.join(project.root, 'comments', `${c.id}.json`), c);
+  }
+}
+
+export function renameItem(project, id, title) {
+  const { page, file } = splitId(id);
+  const kind = kindOf(file);
+  const ext = EXT[kind] || path.extname(file);
+  const prefix = /^(\d+[-_.])/.exec(file)?.[1] || '';
+  const dir = path.join(pagesDir(project), page);
+  const next = `${prefix}${slug(title)}${ext}`;
+  if (next === file) return id;
+  if (exists(path.join(dir, next))) throw new TasteError(`${page}/${next} already exists.`);
+  fs.renameSync(path.join(dir, file), path.join(dir, next));
+  const layout = readLayout(project, page);
+  if (layout[file]) {
+    layout[next] = layout[file];
+    delete layout[file];
+    writeLayout(project, page, layout);
+  }
+  retarget(project, id, `${page}/${next}`);
+  return `${page}/${next}`;
+}
+
+export function duplicateItem(project, id) {
+  const { page, file } = splitId(id);
+  const kind = kindOf(file);
+  const ext = EXT[kind] || path.extname(file);
+  const dir = path.join(pagesDir(project), page);
+  const next = freeName(dir, file.slice(0, -ext.length) + '-copy', ext);
+  fs.copyFileSync(path.join(dir, file), path.join(dir, next));
+  const box = readLayout(project, page)[file];
+  if (box) patchLayout(project, page, { [next]: { ...box, x: box.x + (box.w || 0) + 80 } });
+  return `${page}/${next}`;
+}
+
+/** Removes items from the canvas. The files go to taste/.cache/trash, not away. */
+export function removeItems(project, ids) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  for (const id of ids) {
+    const { page, file } = splitId(id);
+    const src = itemPath(project, id);
+    if (!exists(src)) continue;
+    const dest = path.join(project.root, '.cache', 'trash', stamp, page);
+    mkdirp(dest);
+    fs.renameSync(src, path.join(dest, file));
+    patchLayout(project, page, { [file]: null });
+  }
+}

@@ -1,0 +1,170 @@
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
+import { forkLive } from '../core/fork.js';
+import { agentPrompt } from '../core/guide.js';
+import { addImage, addLive, addNote, addPage, duplicateItem, removeItems, renameItem, writeNote } from '../core/items.js';
+import { patchLayout } from '../core/layout.js';
+import { itemPath, liveTarget, resolveItem } from '../core/project.js';
+import { FORMATS, exportTokens } from '../core/tokens/export.js';
+import { lintTokens } from '../core/tokens/lint.js';
+import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion } from '../core/tokens/store.js';
+import { TasteError, writeFile } from '../core/util.js';
+import { json, readBody, readJson, text } from './respond.js';
+import { buildState, pagesOf } from './state.js';
+
+const EXPORT_FILE = { css: 'tokens/export/tokens.css', tailwind: 'tokens/export/theme.css', dtcg: 'tokens/export/tokens.dtcg.json', json: 'tokens/export/tokens.json', 'design-md': 'DESIGN.md' };
+
+/** Every proxy a state needs has to exist before the state is built, because frame URLs carry its port. */
+async function state(ctx) {
+  const origins = new Set();
+  for (const it of pagesOf(ctx.project).flatMap((p) => p.items)) {
+    if (it.kind !== 'live') continue;
+    try {
+      origins.add(liveTarget(ctx.project, it).origin);
+    } catch {}
+  }
+  await ctx.sources.openProxies([...origins]);
+  return buildState(ctx);
+}
+
+const item = (ctx, id) => {
+  const found = pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === id) || resolveItem(ctx.project, id);
+  return pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === found.id);
+};
+
+const routes = {
+  'GET /api/ping': (ctx) => ({ ok: true, root: ctx.project.root, name: ctx.project.name }),
+  'GET /api/state': (ctx) => state(ctx),
+  'GET /api/prompt': (ctx) => ({ text: agentPrompt(ctx.project) }),
+
+  'PUT /api/layout': async (ctx, req) => {
+    const { page, patch } = await readJson(req);
+    patchLayout(ctx.project, page, patch);
+    // A new width changes how a screen lays out, so its thumbnail is stale.
+    for (const [file, box] of Object.entries(patch)) if (box && Number.isFinite(box.w)) ctx.shooter.request(`${page}/${file}`);
+    return { ok: true };
+  },
+
+  'POST /api/comments': async (ctx, req) => createComment(ctx.project, await readJson(req)),
+  'PATCH /api/comments': async (ctx, req) => {
+    const { ids = [], status, reply, body } = await readJson(req);
+    return ids.map((id) => {
+      if (reply) return replyComment(ctx.project, id, { by: 'you', text: reply, status });
+      return updateComment(ctx.project, id, { status, body });
+    });
+  },
+  'DELETE /api/comments': async (ctx, req) => {
+    for (const id of (await readJson(req)).ids || []) deleteComment(ctx.project, id);
+    return { ok: true };
+  },
+
+  'POST /api/pages': async (ctx, req) => ({ page: addPage(ctx.project, (await readJson(req)).title) }),
+  'POST /api/items': async (ctx, req) => {
+    const b = await readJson(req);
+    if (b.kind === 'note') return { id: addNote(ctx.project, b) };
+    if (b.kind === 'live') return { id: addLive(ctx.project, b) };
+    throw new TasteError('Only notes and live screens are created here. Other items are files in taste/pages.');
+  },
+  'PATCH /api/items': async (ctx, req) => {
+    const b = await readJson(req);
+    if (b.duplicate) return { id: duplicateItem(ctx.project, b.id) };
+    return { id: renameItem(ctx.project, b.id, b.title) };
+  },
+  'DELETE /api/items': async (ctx, req) => {
+    removeItems(ctx.project, (await readJson(req)).ids || []);
+    return { ok: true };
+  },
+  'PUT /api/note': async (ctx, req) => {
+    const { id, text: body } = await readJson(req);
+    writeNote(ctx.project, id, body);
+    return { ok: true };
+  },
+  'POST /api/upload': async (ctx, req, url) => {
+    const q = url.searchParams;
+    const box = q.has('x') ? { x: +q.get('x'), y: +q.get('y'), w: +q.get('w') || 480, h: +q.get('h') || 360 } : null;
+    return { id: addImage(ctx.project, { page: q.get('page'), name: q.get('name') || '', type: req.headers['content-type'], data: await readBody(req), box }) };
+  },
+
+  'GET /api/tokens': (ctx) => {
+    const tokens = allTokens(ctx.project);
+    return { tokens, sets: listSets(ctx.project), version: tokensVersion(ctx.project), findings: lintTokens(ctx.project, tokens), formats: FORMATS };
+  },
+  'PUT /api/tokens': async (ctx, req) => setToken(ctx.project, await readJson(req)),
+  'DELETE /api/tokens': async (ctx, req) => {
+    const { name, set } = await readJson(req);
+    removeToken(ctx.project, name, set);
+    return { ok: true };
+  },
+  'POST /api/tokens/import': async (ctx, req) => {
+    const b = await readJson(req);
+    return importTokens(ctx.project, b.text || '', { set: b.set || 'tokens', mode: b.mode, hint: b.hint || '' });
+  },
+  'GET /api/tokens/export': (ctx, req, url) => {
+    const format = url.searchParams.get('format') || 'css';
+    return { format, text: exportTokens(ctx.project, allTokens(ctx.project), format), file: `taste/${EXPORT_FILE[format]}` };
+  },
+  'POST /api/tokens/export': async (ctx, req) => {
+    const { format } = await readJson(req);
+    const rel = EXPORT_FILE[format];
+    if (!rel) throw new TasteError(`Unknown format "${format}".`);
+    writeFile(path.join(ctx.project.root, rel), exportTokens(ctx.project, allTokens(ctx.project), format));
+    return { file: `taste/${rel}` };
+  },
+
+  'GET /api/selection': (ctx) => ctx.selection || { items: [] },
+  'PUT /api/selection': async (ctx, req) => {
+    ctx.selection = { ...(await readJson(req)), at: Date.now() };
+    return { ok: true };
+  },
+
+  'POST /api/shot': async (ctx, req) => {
+    const b = await readJson(req);
+    const it = item(ctx, b.id);
+    if (!['html', 'jsx', 'live'].includes(it.kind)) return { path: itemPath(ctx.project, it.id), id: it.id };
+    if (it.kind === 'live') await ctx.sources.ensure(it);
+    return { id: it.id, ...(await ctx.shooter.full(it, { scale: b.scale || 1 })) };
+  },
+  'POST /api/sync': async (ctx, req) => ({ results: await ctx.shooter.sync(await readJson(req)) }),
+  'POST /api/fork': async (ctx, req) => {
+    const b = await readJson(req);
+    const it = item(ctx, b.id);
+    await ctx.sources.ensure(it);
+    return forkLive(ctx.project, await ctx.shooter.getBrowser(), it, { as: b.as });
+  },
+
+  'POST /api/reveal': async (ctx, req) => {
+    const { id, edit } = await readJson(req);
+    const file = id ? itemPath(ctx.project, id) : ctx.project.root;
+    const editor = process.env.TASTE_EDITOR;
+    if (edit && editor) spawn(editor, [file], { stdio: 'ignore', detached: true }).unref();
+    else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', process.platform === 'darwin' && !edit ? ['-R', file] : [file], { stdio: 'ignore', detached: true }).unref();
+    return { ok: true };
+  },
+};
+
+export async function handleApi(ctx, req, res, url) {
+  const route = routes[`${req.method} ${url.pathname}`];
+  if (!route) return json(res, { error: 'No such endpoint.' }, 404);
+  try {
+    json(res, await route(ctx, req, url));
+  } catch (e) {
+    const status = e.status || (e instanceof TasteError ? 400 : 500);
+    if (status === 500 && !ctx.opts.quiet) console.error(e);
+    json(res, { error: e.message }, status);
+  }
+}
+
+/** GET /api/events: server-sent events, one line of JSON per change. */
+export function handleEvents(ctx, req, res) {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+  res.write('retry: 1000\n\n');
+  ctx.clients.add(res);
+  const beat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
+  req.on('close', () => {
+    clearInterval(beat);
+    ctx.clients.delete(res);
+  });
+}
+
+export { text };

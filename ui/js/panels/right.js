@@ -1,0 +1,47 @@
+import { h, isTyping, mount } from '../dom.js';
+import { S, counts, on, setPanel } from '../store.js';
+import { renderComments } from './comments.js';
+import { renderInspect } from './inspect.js';
+import { renderReview } from './review.js';
+import { renderTokens } from './tokens.js';
+
+/** The right panel: three tabs, or the review queue while a review is running. */
+
+const TABS = [
+  ['comments', 'Comments'],
+  ['tokens', 'Tokens'],
+  ['inspect', 'Inspect'],
+];
+const RENDER = { comments: renderComments, tokens: renderTokens, inspect: renderInspect };
+
+let right;
+let stale = false;
+
+/** Redraws the panel. A redraw would throw away what is being typed in it, so it waits for the field to lose focus. */
+export function render() {
+  if (isTyping() && right.contains(document.activeElement) && !document.activeElement.dataset.redraw) {
+    stale = true;
+    return;
+  }
+  stale = false;
+  if (S.review) return mount(right, renderReview());
+  const open = counts().open;
+  const body = h('div.panel', { role: 'tabpanel' });
+  mount(
+    right,
+    h(
+      'div.tabs',
+      { role: 'tablist' },
+      TABS.map(([id, label]) => h('button', { role: 'tab', 'aria-selected': String(S.panel === id), onclick: () => setPanel(id) }, label, id === 'comments' && open ? ` ${open}` : '')),
+    ),
+    body,
+  );
+  RENDER[S.panel](body);
+}
+
+export function initRight() {
+  right = document.getElementById('right');
+  right.addEventListener('focusout', () => stale && setTimeout(() => stale && render()));
+  on('state sel panel review tokens', render);
+  render();
+}

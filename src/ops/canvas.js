@@ -1,0 +1,106 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { listComments } from '../core/comments.js';
+import { projectGuide } from '../core/guide.js';
+import { discoverRoutes } from '../core/init.js';
+import { addLive, addNote, addPage } from '../core/items.js';
+import { isFrame, itemPath, resolveItem } from '../core/project.js';
+import { TasteError, writeFile } from '../core/util.js';
+import { running } from '../server/daemon.js';
+import { pagesOf } from '../server/state.js';
+import { call, withServer } from './remote.js';
+
+/** Operations on the canvas itself: screenshots, live screens, references. */
+
+const rel = (p) => path.relative(process.cwd(), p) || p;
+
+/** Screenshots one item, or every screen of a page. Returns `{text, files}`. */
+export async function shot(project, { ref, scale, out }) {
+  const pages = pagesOf(project);
+  const page = pages.find((p) => p.slug === ref);
+  const items = page ? page.items.filter((i) => isFrame(i.kind)) : [resolveItem(project, ref)];
+  if (!items.length) throw new TasteError(`Page "${ref}" has no screens.`);
+  const files = await withServer(project, async (url) => {
+    const res = [];
+    for (const it of items) res.push(await call(url, 'POST', '/api/shot', { id: it.id, scale: scale ? +scale : 1 }));
+    return res;
+  });
+  if (out && files.length === 1) {
+    fs.copyFileSync(files[0].path, path.resolve(out));
+    files[0].path = path.resolve(out);
+  }
+  return { text: files.map((f) => `${rel(f.path)}${f.width ? `  ${f.width}x${f.height}` : ''}`).join('\n'), files: files.map((f) => f.path) };
+}
+
+export async function sync(project, { page } = {}) {
+  const { results } = await withServer(project, (url) => call(url, 'POST', '/api/sync', page ? { page } : {}));
+  if (!results.length) return 'No live screens to sync. Add one with `taste add live <page> <route>`.';
+  const by = (s) => results.filter((r) => r.status === s);
+  const lines = [`${results.length} live screens: ${by('changed').length} changed, ${by('new').length} new, ${by('same').length} unchanged${by('error').length ? `, ${by('error').length} failed` : ''}`];
+  for (const r of results) if (r.status !== 'same') lines.push(`  ${r.status.padEnd(8)} ${r.id}${r.error ? `  ${r.error}` : ''}`);
+  return lines.join('\n');
+}
+
+export async function fork(project, { ref, as }) {
+  const item = resolveItem(project, ref);
+  const r = await withServer(project, (url) => call(url, 'POST', '/api/fork', { id: item.id, as }));
+  return `Draft created: ${r.path}\nIt uses the app's own classes; its CSS is ${r.styles} (generated, do not open it).`;
+}
+
+export function add(project, { what, page, value, source, width, height, name, fullPage }) {
+  if (what === 'page') return `Page ${addPage(project, page)} created.`;
+  if (!page || !value) throw new TasteError('Usage: taste add live <page> <route or url>   |   taste add note <page> "text"');
+  if (what === 'note') return `${addNote(project, { page, text: value, name })} created.`;
+  if (what === 'live') {
+    const isUrl = /^https?:\/\//.test(value);
+    const sources = Object.keys(project.config.sources || {});
+    if (!isUrl && !sources.length) throw new TasteError('taste.json has no sources. Add one, or give a full URL.');
+    return `${addLive(project, { page, name, width, height, fullPage, ...(isUrl ? { url: value } : { source: source || sources[0], route: value }) })} created.`;
+  }
+  throw new TasteError('Usage: taste add page <title> | live <page> <route or url> | note <page> "text"');
+}
+
+/** Creates a live screen for every static route of a Next.js app. */
+export function discover(project, { source, page = 'screens' } = {}) {
+  const sources = Object.keys(project.config.sources || {});
+  if (!sources.length) throw new TasteError('taste.json has no sources. Add the app\'s URL under "sources" first.');
+  const have = new Set(pagesOf(project).flatMap((p) => p.items).filter((i) => i.kind === 'live').map((i) => i.route));
+  const routes = discoverRoutes(project.repo).filter((r) => !have.has(r));
+  for (const route of routes) addLive(project, { page, source: source || sources[0], route });
+  return routes.length ? `Added ${routes.length} live screens to page "${page}":\n${routes.map((r) => '  ' + r).join('\n')}` : 'Every static route already has a live screen.';
+}
+
+/** Reference images and notes, with the paths an agent needs to open them. */
+export function refs(project, { page } = {}) {
+  const lines = [];
+  for (const p of pagesOf(project)) {
+    if (page && p.slug !== page) continue;
+    const items = p.items.filter((i) => i.kind === 'image' || i.kind === 'note');
+    if (!items.length) continue;
+    lines.push(`${p.slug}`);
+    for (const it of items) {
+      if (it.kind === 'image') lines.push(`  image  ${it.path}`);
+      else lines.push(`  note   ${it.path}`, ...fs.readFileSync(itemPath(project, it.id), 'utf8').trim().split('\n').map((l) => '         ' + l));
+      for (const c of listComments(project, { item: it.id })) if (c.status !== 'closed') lines.push(`         ${c.id}: ${c.body.split('\n')[0]}`);
+    }
+  }
+  return lines.length ? lines.join('\n') : 'No reference images or notes yet. The person adds them by pasting onto the canvas.';
+}
+
+export async function selection(project) {
+  const url = await running(project.root);
+  if (!url) return 'The canvas is not open, so nothing is selected.';
+  const sel = await call(url, 'GET', '/api/selection');
+  if (!sel.items?.length && !sel.element) return 'Nothing is selected on the canvas.';
+  const lines = (sel.items || []).map((id) => `item     taste/pages/${id}`);
+  if (sel.element) lines.push(`element  ${sel.element.describe || sel.element.selector}${sel.element.line ? `  (line ${sel.element.line})` : ''}`);
+  if (sel.comment) lines.push(`comment  ${sel.comment}`);
+  return lines.join('\n');
+}
+
+export function guide(project, { write } = {}) {
+  const text = projectGuide(project);
+  if (!write) return text;
+  writeFile(path.join(project.root, 'AGENTS.md'), text);
+  return 'Wrote taste/AGENTS.md.';
+}

@@ -1,0 +1,84 @@
+/** One shared state object and a few events. No framework: modules read `S` and listen. */
+
+export const S = {
+  project: null,
+  pages: [],
+  comments: [],
+  sources: {},
+  chrome: true,
+  page: null, // slug of the page on screen
+  tool: 'select', // select | comment | note | hand
+  sel: [], // selected item ids
+  comment: null, // selected comment id
+  element: null, // the picked element: {item, anchor, rect, styles}
+  interact: null, // id of the frame the pointer goes into
+  panel: 'comments', // comments | tokens | inspect
+  filter: 'open', // comment list filter
+  review: null, // {queue: [ids], i} while reviewing
+};
+
+const subs = new Map();
+
+export function on(events, fn) {
+  for (const e of events.split(' ')) {
+    if (!subs.has(e)) subs.set(e, new Set());
+    subs.get(e).add(fn);
+  }
+}
+
+export function emit(event, data) {
+  for (const fn of subs.get(event) || []) fn(data);
+}
+
+export const page = () => S.pages.find((p) => p.slug === S.page) || null;
+export const items = () => page()?.items || [];
+export const allItems = () => S.pages.flatMap((p) => p.items);
+export const item = (id) => allItems().find((i) => i.id === id) || null;
+export const isFrame = (it) => it.kind === 'html' || it.kind === 'jsx' || it.kind === 'live';
+export const commentsOf = (id) => S.comments.filter((c) => c.item === id);
+export const comment = (id) => S.comments.find((c) => c.id === id) || null;
+
+export const counts = (list = S.comments) => {
+  const out = { open: 0, addressed: 0, closed: 0 };
+  for (const c of list) out[c.status]++;
+  return out;
+};
+
+export function setTool(tool) {
+  if (S.tool === tool) return;
+  S.tool = tool;
+  emit('tool');
+}
+
+export function select(ids, { comment: c = null, element = null } = {}) {
+  S.sel = ids;
+  S.comment = c;
+  S.element = element;
+  emit('sel');
+}
+
+export function setPage(slug) {
+  if (S.page === slug) return;
+  S.page = slug;
+  S.sel = [];
+  S.element = null;
+  S.interact = null;
+  try {
+    localStorage.setItem(`taste.page.${S.project?.root}`, slug);
+  } catch {}
+  emit('page');
+  emit('sel');
+}
+
+export function setPanel(panel) {
+  S.panel = panel;
+  document.getElementById('app').classList.remove('no-right');
+  emit('panel');
+}
+
+/** How an anchor reads in one line. */
+export function describe(a) {
+  if (!a || !a.tag) return '';
+  const text = a.text ? ` “${a.text.length > 36 ? a.text.slice(0, 36) + '…' : a.text}”` : '';
+  return `${a.component ? a.component.split(' < ')[0] : a.tag}${text}`;
+}
