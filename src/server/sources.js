@@ -88,6 +88,12 @@ export class Sources {
     throw new TasteError(`Started "${this.ctx.project.config.sources[name].start}" but ${origin} did not come up.`);
   }
 
+  /** Forgets which apps answered, so the next `ensure` asks again: a sync after the app was restarted or stopped. */
+  recheck() {
+    this.checked.clear();
+    this.down.clear();
+  }
+
   close() {
     for (const p of this.proxies.values()) p.close?.();
     for (const c of this.children.values()) c.kill();

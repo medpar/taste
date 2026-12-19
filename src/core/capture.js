@@ -1,18 +1,32 @@
 import { sha1 } from './util.js';
 
-/** What a page looks like and says, reduced to a hash. Two captures with the same hash are the same screen. */
+/**
+ * What a page looks like and says, reduced to a hash. Two captures with the
+ * same hash are the same screen. Besides the tree and the text it takes each
+ * element's box and the styles people see, so a change made only in CSS (a
+ * gap, a colour, a size) counts as a change too.
+ */
 const SIGNATURE = `(() => {
+  const SEEN = ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily', 'letterSpacing', 'lineHeight', 'fontVariantNumeric', 'borderRadius', 'borderTopColor', 'borderTopWidth', 'boxShadow', 'opacity', 'textTransform'];
   const walk = (el, depth) => {
     if (depth > 40 || !el) return '';
     const cls = typeof el.className === 'string' ? el.className : '';
-    let s = '<' + el.tagName + (cls ? '.' + cls : '') + '>';
+    let s = '<' + el.tagName + (cls ? '.' + cls : '');
+    // An element still animating (a spinner, a pulse) looks different at every capture: only its place in the tree counts.
+    if (!el.getAnimations().length) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      s += ' ' + [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(',') + ' ' + SEEN.map((k) => cs[k]).join('|');
+    }
+    s += '>';
     for (const c of el.children) s += walk(c, depth + 1);
     return s;
   };
   return walk(document.body, 0) + '\\n' + (document.body.innerText || '');
 })()`;
 
-export const signature = async (page) => sha1(await page.eval(SIGNATURE));
+export const SIG = '2:'; // the version of the signature; a hash from another version is not compared
+export const signature = async (page) => SIG + sha1(await page.eval(SIGNATURE));
 
 /**
  * Serialises the rendered page into static HTML and CSS: scripts dropped,

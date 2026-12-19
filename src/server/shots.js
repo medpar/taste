@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { signature } from '../core/capture.js';
+import { SIG, signature } from '../core/capture.js';
 import { findChrome, launch } from '../core/chrome.js';
 import { patchLayout } from '../core/layout.js';
 import { liveTarget } from '../core/project.js';
@@ -209,6 +209,7 @@ export class Shooter {
   async sync({ page: onlyPage, ids } = {}) {
     if (!findChrome()) throw new TasteError('Sync needs a Chrome-based browser to capture screens. Install Google Chrome, or set TASTE_CHROME.');
     const project = this.ctx.project;
+    this.ctx.sources.recheck();
     const state = readJSON(syncFile(project), {}) || {};
     const run = Date.now();
     const live = this.items().filter((i) => i.kind === 'live' && (!onlyPage || i.page === onlyPage) && (!ids || ids.includes(i.id)));
@@ -225,7 +226,7 @@ export class Shooter {
           await page.close();
         }
         const prev = state[item.id];
-        const changed = !!prev && prev.sig !== sig;
+        const changed = !!prev && String(prev.sig).startsWith(SIG) && prev.sig !== sig;
         if (changed && fs.existsSync(this.file(item.id))) fs.copyFileSync(this.file(item.id), this.file(item.id, 'prev.webp'));
         writeFile(this.file(item.id), shot.data);
         if (item.fullPage && Math.abs((item.h || 0) - shot.height) > 1) patchLayout(project, item.page, { [item.file]: { h: shot.height } });
