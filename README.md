@@ -74,6 +74,9 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 
 ## What else it does
 
+- **Back to your code.** Change a screen on the canvas, then ask your agent
+  to bring it into the code: `taste changes` shows it every edit since the
+  last commit, line by line.
 - **Live screens.** Put your running app's routes on the canvas.
   `taste sync` captures them again and tells you which changed.
 - **Fork to redesign.** `taste fork` turns a live screen into an editable
@@ -137,12 +140,13 @@ The CLI and the MCP server cover what a file cannot do.
 ```
 taste comments                 open comments with file, line and element
 taste address c3 "what changed"
+taste changes [--since ref]    design edits since a commit, with a diff of each screen
 taste shot <screen>            render a screen to a PNG and look at it
 taste inspect <screen> [sel]   the layer tree, or one element's styles and tokens
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|import|export|lint]
-taste tools                    the 46 MCP tools: read, write, pages, export, kit, review
+taste tools                    the 47 MCP tools: read, write, pages, export, kit, review
 ```
 
 The MCP covers every tool of Paper's MCP, mapped onto files: read a screen as

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { counts, createComment, describeAnchor, digest, getComment, listComments, replyComment, updateComment } from '../core/comments.js';
 import { resolveItem } from '../core/project.js';
+import { designChanges } from '../core/changes.js';
 import { allTokens, listSets } from '../core/tokens/store.js';
 import { TasteError } from '../core/util.js';
 import { running } from '../server/daemon.js';
@@ -105,4 +106,25 @@ export function comment(project, { ref, text, selector }) {
   const item = resolveItem(project, ref);
   const c = createComment(project, { item: item.id, body: text, author: 'agent', anchor: selector ? { selector } : {} });
   return `${c.id} added on ${item.id}.`;
+}
+
+/**
+ * What the person changed in the designs since a commit: the edits an agent
+ * brings into the codebase, read next to the open comments.
+ */
+export function changes(project, { since, item, json } = {}) {
+  const r = designChanges(project, { since, item });
+  if (json) return JSON.stringify(r, null, 2);
+  if (!r.files.length) return `Nothing changed in taste/ since ${r.head}.`;
+  const what = (f) => (f.id ? `${f.kind === 'jsx' ? 'JSX' : f.kind === 'html' ? 'HTML' : f.kind} ${f.kind === 'note' || f.kind === 'image' ? '' : 'screen'}`.trim() : f.kind === 'page' ? 'page settings' : f.kind);
+  const out = [`Since ${r.head}: ${r.files.length} file${r.files.length === 1 ? '' : 's'} changed in taste/`];
+  for (const f of r.files) {
+    const name = f.id || f.file;
+    if (f.note) out.push('', `${name}  ${f.status}: ${f.note}`);
+    else if (f.status !== 'changed') out.push('', `${name}  ${f.status}  (${what(f)})${f.status === 'added' && f.id ? ': a new screen, read the file.' : ''}`);
+    else out.push('', `${name}  changed  (${what(f)})`, ...f.diff.map((l) => '  ' + l));
+  }
+  const open = listComments(project, { status: 'open' }).filter((c) => !item || c.item === item).length;
+  if (open) out.push('', `Also ${open} open comment${open === 1 ? '' : 's'}: read ${open === 1 ? 'it' : 'them'} with taste_comments.`);
+  return out.join('\n');
 }

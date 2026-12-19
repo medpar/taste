@@ -79,11 +79,15 @@ ${design}
   into a draft you can edit, with the app's own class names.
 - \`taste refs\` lists the reference images and notes of a page with their
   paths. Read the ones next to the screen you are working on.
-- Bringing a design back to the codebase: read exact values with
-  \`taste_code\` and \`taste_styles\` (never from a screenshot), port the
-  draft using the codebase's components and classes (a kit component may be
-  linked to its source with \`taste_component_link\`), then run
-  \`taste sync\` so the live screens on the canvas show the result.
+- Bringing a design back to the codebase: \`taste changes\` lists what the
+  person changed in the designs since the last commit, with a diff of each
+  screen, and \`taste comments\` what they asked for in words. Read exact
+  values with \`taste_code\` and \`taste_styles\` (never from a
+  screenshot), port the change using the codebase's components and classes
+  (a kit component may be linked to its source with
+  \`taste_component_link\`), then run \`taste sync\` so the live screens on
+  the canvas show the result. Commit the designs with the code they match,
+  so the next \`taste changes\` starts from there.
 
 ## Live sources
 
@@ -94,6 +98,7 @@ ${sourceLines}
 \`\`\`
 taste status                      pages, screens, comment counts
 taste comments [--status all]     the comment digest
+taste changes [--since ref]       design edits since a commit, with diffs
 taste address <id> "note"         mark a comment as done, with what changed
 taste reply <id> "text"           ask or answer without changing the status
 taste comment <item> "text"       leave a question for the person on a screen

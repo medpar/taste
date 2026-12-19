@@ -38,6 +38,12 @@ export const REVIEW = [
       a.action === 'address' ? review.address(p, a) : a.action === 'reopen' ? review.setStatus(p, { ids: a.ids, status: 'open', text: a.text, by: 'agent' }) : each(a.ids, (id) => review.reply(p, { id, text: a.text })),
   },
   {
+    name: 'taste_changes',
+    description: 'What the person changed in the designs since a commit (the last one by default): screens, components, tokens and styles added, changed or removed, with a short diff of each. Read it with taste_comments before bringing design edits into the codebase.',
+    inputSchema: obj({ since: str('A git revision, such as HEAD~3 or main. Default HEAD.'), item: ITEM }),
+    run: (p, a) => review.changes(p, a),
+  },
+  {
     name: 'taste_tokens',
     description: 'Design tokens. action list (filter by name with * wildcards, groups such as color or space, format css|tailwind|dtcg|json|design-md), import (file or text), export (format, write=true saves it), lint (contrast, duplicates, literals, unused).',
     inputSchema: obj(

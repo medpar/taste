@@ -92,6 +92,7 @@ works too.
 | Tool | What it is for |
 | --- | --- |
 | `taste_comments`, `taste_comment` | Comments with filters, search and paging; one whole thread. |
+| `taste_changes` | What you changed in the designs since a commit, with a diff of each screen. |
 | `taste_comment_update` | Mark comments addressed with what changed, reply or reopen. Never close. |
 | `taste_tokens` | List (with patterns and formats), import, export and lint tokens. |
 | `taste_set_tokens` | Create, change, rename and delete tokens in one call. |
@@ -112,6 +113,21 @@ you press <kbd>⇧R</kbd>.
 To start from what you are looking at, select something on the canvas and
 say "change what I selected": `taste_selection` tells the agent which screen
 and element you mean.
+
+## From the canvas to your code
+
+Edit a screen on the canvas (a gap, a size, a line of text), leave comments
+for what is easier to say in words, then ask:
+
+> **You:** Bring my Taste changes into the code.
+
+The agent calls `taste_changes`, which lists every screen you changed since
+the last commit with the lines that differ, and `taste_comments`. It finds
+the component or stylesheet each change belongs to, makes it there, restarts
+the app if it needs to and runs `taste_sync`: the live screens it changed
+come back flagged, so you see the result next to your draft. Commit the
+designs with the code, and the next `taste changes` starts from that commit.
+`--since main` compares with a branch instead.
 
 ## The rules agents follow
 

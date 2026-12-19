@@ -17,6 +17,8 @@ const HELP = `taste: a design canvas your coding agents can read and write
 
   taste status                       pages, screens and comment counts
   taste comments [--status open|addressed|closed|all] [--page <p>] [--json]
+  taste changes [item] [--since ref] what changed in the designs since a commit
+                                     (HEAD by default), with a diff of each screen
   taste address <id...> "note"       mark comments as done, saying what changed
   taste reply <id> "text"            reply without changing the status
   taste close <id...>                accept comments (the reviewer's step)
@@ -114,6 +116,8 @@ async function run(argv) {
       return review.status(project);
     case 'comments':
       return review.comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
+    case 'changes':
+      return review.changes(project, { since: flags.since, item: args[0], json: flags.json });
     case 'address':
       return review.address(project, idsAndText(args));
     case 'reply':
