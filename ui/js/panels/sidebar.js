@@ -21,11 +21,12 @@ let renaming = null; // slug of the page whose name is being edited
 
 /** The name field for a new page, or for renaming one. */
 function pageInput(p) {
-  const input = h('input.input', { placeholder: 'Page name', value: p?.title || '', 'aria-label': 'Page name', spellcheck: false });
+  const input = h('input.input.side-name', { placeholder: 'Page name', value: p?.title || '', 'aria-label': 'Page name', spellcheck: false });
   let done = false;
   const finish = async (save) => {
     if (done) return;
     done = true;
+    input.blur();
     adding = false;
     renaming = null;
     const title = input.value.trim();
@@ -150,6 +151,8 @@ function sideTabs() {
 
 function render() {
   const left = document.getElementById('left');
+  // A name being typed is not redrawn away: the field would lose its text and the focus.
+  if (left.contains(document.activeElement) && document.activeElement.matches('.side-name')) return;
   const open = (list) => list.filter((c) => c.status === 'open').length;
   // Keep the scroll position of the item list across redraws.
   const scrollTop = left.querySelector('.side-scroll')?.scrollTop || 0;

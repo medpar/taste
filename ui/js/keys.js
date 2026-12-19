@@ -10,11 +10,13 @@ import { itemMenu } from './canvas/menus.js';
 import { setSpace } from './canvas/pointer.js';
 import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge } from './canvas/view.js';
 import { closeComposer } from './canvas/tools.js';
+import { setMeasure } from './canvas/stage.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
 import { compareKey, openCompare } from './canvas/compare.js';
 import { variationsDialog } from './canvas/variants.js';
 import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
 import { setSide } from './panels/sidebar.js';
+import { showShortcuts } from './panels/shortcuts.js';
 
 /** Every shortcut in one place. Single letters pick tools; the rest follow the usual canvas conventions. */
 
@@ -36,6 +38,7 @@ function escape() {
 const textSelected = () => !!getSelection()?.toString();
 
 function down(e) {
+  if (e.key === 'Alt' && !isTyping()) setMeasure(true);
   if (e.key === ' ' && !isTyping()) {
     e.preventDefault();
     return setSpace(true);
@@ -87,6 +90,7 @@ function down(e) {
   if (e.shiftKey && (e.code === 'Digit1' || e.code === 'Digit2')) return e.code === 'Digit1' ? fitAll() : fitSelection();
   if (reviewKey(e)) return e.preventDefault();
 
+  if (e.key === '?') return showShortcuts();
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
@@ -122,6 +126,9 @@ function down(e) {
 
 export function initKeys() {
   addEventListener('keydown', down);
-  addEventListener('keyup', (e) => e.key === ' ' && setSpace(false));
-  addEventListener('blur', () => setSpace(false));
+  addEventListener('keyup', (e) => {
+    if (e.key === ' ') setSpace(false);
+    if (e.key === 'Alt') setMeasure(false);
+  });
+  addEventListener('blur', () => (setSpace(false), setMeasure(false)));
 }

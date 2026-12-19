@@ -11,8 +11,8 @@ export const WHO = { you: 'You', agent: 'Agent' };
 export const patch = (ids, body) => attempt(() => api('PATCH', '/api/comments', { ids, ...body })).then((r) => r && load().catch(() => {}));
 export const removeComments = (ids) => attempt(() => api('DELETE', '/api/comments', { ids })).then((r) => r && load().catch(() => {}));
 
-/** A comment's number, shaped like its pin; a dot when it waits for your review. */
-export const num = (c) => h('span.c-num', { class: `is-${c.status}`, title: STATUS[c.status] }, String(c.n), c.status === 'addressed' ? h('i.pin-dot') : null);
+/** A comment's number, shaped and tinted like its pin. */
+export const num = (c) => h('span.c-num', { class: `is-${c.status}`, title: STATUS[c.status] }, String(c.n));
 
 export const where = (c) => {
   const it = item(c.item);

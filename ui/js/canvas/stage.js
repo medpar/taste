@@ -5,7 +5,7 @@ import { reviewTo, stopReview } from '../panels/review.js';
 import { apply, bounds, cam, fit, initCamera, restore, viewRect } from './camera.js';
 import { localEdits, refreshElement } from './edit.js';
 import * as frames from './frames.js';
-import { createEl, renderMarks, updateEl } from './items.js';
+import { createEl, renderMarks, setMeasuring, updateEl } from './items.js';
 import { initPointer } from './pointer.js';
 import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
 import { themeFrame } from './theme.js';
@@ -211,6 +211,15 @@ function markOne(id) {
 
 function marks() {
   for (const id of els.keys()) markOne(id);
+}
+
+/** Option held or let go: the picked element shows its distances, or stops. */
+let measured = false;
+export function setMeasure(on) {
+  if (measured === on) return;
+  measured = on;
+  setMeasuring(on);
+  if (S.element) markOne(S.element.item);
 }
 
 export function setHover(next) {

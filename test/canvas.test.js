@@ -73,5 +73,11 @@ test('notes, duplicates and removal are plain file operations', (t) => {
   assert.ok(fs.existsSync(path.join(project.root, 'pages', copy)));
   removeItems(project, [copy, note]);
   assert.equal(scan(project)[0].items.length, 1);
+  // A screen that names itself in its first line keeps that name in step with a rename.
+  const titled = path.join(project.root, 'pages/app/home.html');
+  fs.writeFileSync(titled, '<!-- taste width=390 title="Home" -->\n<main></main>');
+  const renamed = renameItem(project, 'app/home.html', 'Start, phone');
+  assert.equal(renamed, 'app/start-phone.html');
+  assert.match(fs.readFileSync(path.join(project.root, 'pages', renamed), 'utf8'), /^<!-- taste width=390 title="Start, phone" -->\n<main>/);
   assert.ok(fs.existsSync(path.join(project.root, '.cache/trash')), 'removed files are kept in the trash');
 });

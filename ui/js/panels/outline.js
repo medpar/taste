@@ -3,6 +3,7 @@ import { attempt, h } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, commentsOf, isFrame, items, select } from '../store.js';
 import { itemMenu } from '../canvas/menus.js';
+import { renameTo } from '../canvas/actions.js';
 import { fitAll, reveal } from '../canvas/view.js';
 import { hasLayers, layersOf, layersShown, toggleLayers } from './layers.js';
 
@@ -34,6 +35,35 @@ export function sectionHead(id, label, redraw, ...extra) {
   );
 }
 
+let renaming = null;
+
+/** The screen's name as a field, from a double-click on its row. Enter keeps it, Escape leaves it. */
+function nameField(it, redraw) {
+  const input = h('input.row-input.side-name', { value: it.title, 'aria-label': 'Screen name', spellcheck: false });
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    renaming = null;
+    input.blur();
+    const title = input.value.trim();
+    if (save && title && title !== it.title) {
+      const id = await renameTo(it, title);
+      await load().catch(() => {});
+      if (id) select([id]);
+    }
+    redraw();
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+  requestAnimationFrame(() => (input.focus(), input.select()));
+  return input;
+}
+
 async function tidyUp() {
   const r = await attempt(() => api('POST', '/api/tidy', { page: S.page }));
   if (!r) return;
@@ -41,7 +71,7 @@ async function tidyUp() {
   fitAll();
 }
 
-function screenRow(it) {
+function screenRow(it, redraw) {
   const n = commentsOf(it.id).filter((c) => c.status === 'open').length;
   const open = layersShown(it);
   return [
@@ -59,16 +89,21 @@ function screenRow(it) {
         ? h('button.twisty', { class: open ? 'is-open' : '', 'aria-expanded': String(open), 'aria-label': open ? 'Hide layers' : 'Show layers', title: open ? 'Hide layers' : 'Show layers', onclick: () => toggleLayers(it) }, icon('chevron', 12))
         : h('span.twisty'),
       h(
-        'button.row-main',
+        renaming === it.id ? 'div.row-main' : 'button.row-main',
         {
-          title: `taste/pages/${it.id}`,
+          title: renaming === it.id ? null : `${it.title}: taste/pages/${it.id}. Double-click to rename.`,
           onclick: (e) => {
             select(e.shiftKey ? [...new Set([...S.sel, it.id])] : [it.id]);
             reveal([it.id]);
           },
+          ondblclick: () => {
+            if (it.kind === 'note') return;
+            renaming = it.id;
+            redraw();
+          },
         },
         h('span.row-glyph', {}, icon(GLYPH[it.kind] || 'html', 14)),
-        h('span.row-name', {}, it.title),
+        renaming === it.id ? nameField(it, redraw) : h('span.row-name', {}, it.title),
         it.changed ? h('span.row-dot', { title: 'Changed since the last sync' }) : null,
         n ? h('span.row-count.has-open', { title: `${n} open comment${n > 1 ? 's' : ''}` }, String(n)) : null,
       ),
@@ -85,6 +120,6 @@ export function screensSection(redraw) {
     sectionHead('screens', 'On this page', redraw, tidy),
     folded.has('screens')
       ? null
-      : h('div.side-scroll', {}, list.length ? h('div.rows', { role: 'list', 'aria-label': 'On this page' }, list.map(screenRow)) : h('div.empty', {}, 'Nothing here yet. Press F to draw a screen, or paste an image.')),
+      : h('div.side-scroll', {}, list.length ? h('div.rows', { role: 'list', 'aria-label': 'On this page' }, list.map((it) => screenRow(it, redraw))) : h('div.empty', {}, 'Nothing here yet. Press F to draw a screen, or paste an image.')),
   ];
 }

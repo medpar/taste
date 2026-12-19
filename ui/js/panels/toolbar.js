@@ -5,6 +5,7 @@ import { S, allItems, counts, emit, on, page, setTool } from '../store.js';
 import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
 import { fitAll, fitSelection } from '../canvas/view.js';
 import { startReview } from './review.js';
+import { showShortcuts } from './shortcuts.js';
 
 // Grouped as a design tool groups them: moving around, making things, talking about them.
 const TOOLS = [
@@ -77,6 +78,7 @@ function projectMenu(e) {
     { label: 'Your designs', kbd: native() ? '⇧⌘H' : '', run: goHome },
     { label: native() || navigator.platform.startsWith('Mac') ? 'Show in Finder' : 'Show folder', run: () => attempt(() => api('POST', '/api/reveal', {})) },
     '-',
+    { label: 'Keyboard shortcuts', kbd: '?', run: showShortcuts },
     { label: 'Documentation', run: () => open('https://medpar.github.io/taste/docs', '_blank', 'noopener') },
   ]);
 }

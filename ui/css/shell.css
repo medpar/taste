@@ -236,6 +236,21 @@ button.row > .row-glyph {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A screen's name while it is renamed, in the row's own place and size. */
+.row-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--select);
+  outline: 0;
+}
 .row-glyph {
   display: grid;
   flex: none;

@@ -42,6 +42,48 @@ export function updateEl(el, it) {
   if (it.kind === 'image' && el._img.getAttribute('src') !== it.src) el._img.src = it.src;
 }
 
+/** Whether Option is held: the picked element then shows its distances. */
+let measuring = false;
+export const setMeasuring = (on) => (measuring = on);
+
+/**
+ * The distances between two rectangles, as lines: from the inner one to the
+ * edges of the one around it, or across the gap between two apart.
+ */
+export function distances(a, b) {
+  const box = (r) => ({ l: r[0], t: r[1], r: r[0] + r[2], b: r[1] + r[3], cx: r[0] + r[2] / 2, cy: r[1] + r[3] / 2 });
+  const A = box(a);
+  const B = box(b);
+  const inside = (i, o) => i.l >= o.l && i.r <= o.r && i.t >= o.t && i.b <= o.b;
+  const out = [];
+  const hline = (x1, x2, y) => x2 - x1 >= 0.5 && out.push({ x: x1, y, w: x2 - x1, h: 0, d: x2 - x1 });
+  const vline = (y1, y2, x) => y2 - y1 >= 0.5 && out.push({ x, y: y1, w: 0, h: y2 - y1, d: y2 - y1 });
+  const [i, o] = inside(A, B) ? [A, B] : inside(B, A) ? [B, A] : [null, null];
+  if (i) {
+    hline(o.l, i.l, i.cy);
+    hline(i.r, o.r, i.cy);
+    vline(o.t, i.t, i.cx);
+    vline(i.b, o.b, i.cx);
+    return out;
+  }
+  const midY = Math.max(A.t, B.t) < Math.min(A.b, B.b) ? (Math.max(A.t, B.t) + Math.min(A.b, B.b)) / 2 : A.cy;
+  const midX = Math.max(A.l, B.l) < Math.min(A.r, B.r) ? (Math.max(A.l, B.l) + Math.min(A.r, B.r)) / 2 : A.cx;
+  if (A.r <= B.l) hline(A.r, B.l, midY);
+  if (B.r <= A.l) hline(B.r, A.l, midY);
+  if (A.b <= B.t) vline(A.b, B.t, midX);
+  if (B.b <= A.t) vline(B.b, A.t, midX);
+  return out;
+}
+
+function measureMarks(from, to) {
+  const marks = [h('div.outline.is-measure', { style: { left: `${to[0]}px`, top: `${to[1]}px`, width: `${to[2]}px`, height: `${to[3]}px` } })];
+  for (const l of distances(from, to)) {
+    marks.push(h(`div.measure.${l.w ? 'is-h' : 'is-v'}`, { style: { left: `${l.x}px`, top: `${l.y}px`, width: `${l.w}px`, height: `${l.h}px` } }));
+    marks.push(h('div.measure-label', { style: { left: `${l.x + l.w / 2}px`, top: `${l.y + l.h / 2}px` } }, String(Math.round(l.d * 10) / 10)));
+  }
+  return marks;
+}
+
 /** Where a comment's pin goes inside its item: the top-right corner of the element, a point, or the item's corner. */
 export function pinPoint(c, it, rect) {
   const r = rect || c.anchor?.rect;
@@ -58,8 +100,11 @@ export function pinPoint(c, it, rect) {
 export function renderMarks(el, it, { rects, hover, onPin }) {
   const out = [];
   const box = (r, cls) => h(`div.outline${cls}`, { style: { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` } });
-  if (hover?.rect) out.push(box(hover.rect, hover.peek ? '.is-peek' : '.is-hover'));
-  if (S.element?.item === it.id && S.element.rect) {
+  const picked = S.element?.item === it.id && S.element.rect ? S.element.rect : null;
+  // Option held: distances from the picked element to the one under the pointer, or to its parent.
+  if (measuring && picked) out.push(...measureMarks(picked, hover?.peek && hover.rect ? hover.rect : S.element.node?.prect?.[2] ? S.element.node.prect : [0, 0, it.w, it.h]));
+  else if (hover?.rect) out.push(box(hover.rect, hover.peek ? '.is-peek' : '.is-hover'));
+  if (picked) {
     const r = S.element.rect;
     const p = S.element.node?.prect;
     // The parent in dots, as Paper draws it, so the element's place in the flow can be seen.
@@ -83,7 +128,7 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
         {
           class: `is-${c.status}${selected ? ' is-selected' : ''}${clear ? ' is-clear' : ''}`,
           style: { left: `${x}px`, top: `${y}px` },
-          'aria-label': `Comment ${c.n}${c.status === 'addressed' ? ', addressed' : ''}: ${c.body}`,
+          'aria-label': `Comment ${c.n}${c.status === 'addressed' ? ', to review' : c.status === 'closed' ? ', closed' : ''}: ${c.body}`,
           'aria-expanded': String(selected),
           'data-comment': c.id,
           onclick: (e) => {
@@ -92,7 +137,6 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
           },
         },
         String(c.n),
-        c.status === 'addressed' ? h('i.pin-dot') : null,
       ),
     );
   }

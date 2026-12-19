@@ -254,21 +254,37 @@
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--pin-ink);
-  background: var(--pin);
+  color: var(--pi);
+  background: var(--pb);
   box-shadow: var(--pin-shadow);
   pointer-events: auto;
   cursor: pointer;
   transform: translateY(-100%) scale(var(--iz));
   transform-origin: 0 100%;
-  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+/* Each state has its tint; the pin and the comment's number in the list share it. */
+.pin,
+.c-num {
+  --pb: var(--pin-open);
+  --pi: var(--pin-open-ink);
+}
+.pin.is-addressed,
+.c-num.is-addressed {
+  --pb: var(--pin-addressed);
+  --pi: var(--pin-addressed-ink);
+}
+.pin.is-closed,
+.c-num.is-closed {
+  --pb: var(--pin-closed);
+  --pi: var(--pin-closed-ink);
 }
 .pin.is-clear {
   transform: translate(calc(5px * var(--iz)), calc(-100% - 5px * var(--iz))) scale(var(--iz));
 }
 .pin:hover {
   z-index: 3;
-  background: var(--pin-hover);
+  background: color-mix(in srgb, var(--pb) 86%, var(--pi));
 }
 .pin:focus-visible {
   outline: 2px solid var(--select);
@@ -276,25 +292,9 @@
 }
 .pin.is-selected {
   z-index: 4;
-  color: #fff;
-  background: var(--select);
-}
-.pin.is-closed {
-  color: var(--ink-3);
-}
-/* An addressed comment waits for you: a dot on its pin and its number. */
-.pin-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--addressed);
-  box-shadow: 0 0 0 1.5px var(--pin);
-}
-.pin.is-selected .pin-dot {
-  box-shadow: 0 0 0 1.5px var(--select);
+  --pb: var(--pin-active);
+  --pi: var(--pin-active-ink);
+  box-shadow: 0 0 0 1.5px var(--select), 0 2px 8px color-mix(in srgb, var(--select) 30%, transparent);
 }
 .stage.is-far .pin {
   display: none;
@@ -507,6 +507,34 @@
 .handle.is-se {
   left: 100%;
   top: 100%;
+}
+/* Distances from the picked element, while Option is held. */
+.outline.is-measure {
+  box-shadow: 0 0 0 calc(1px * var(--iz)) var(--measure);
+  background: none;
+}
+.measure {
+  position: absolute;
+  pointer-events: none;
+}
+.measure.is-h {
+  border-top: calc(1px * var(--iz)) solid var(--measure);
+}
+.measure.is-v {
+  border-left: calc(1px * var(--iz)) solid var(--measure);
+}
+.measure-label {
+  position: absolute;
+  padding: 0 4px;
+  border-radius: 3px;
+  font: 500 11px/16px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--measure);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: scale(var(--iz)) translate(-50%, -50%);
+  transform-origin: 0 0;
 }
 .el-name,
 .el-size {

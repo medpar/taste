@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { attempt, copy, h, toast } from '../dom.js';
+import { icon } from '../icons.js';
 import { S } from '../store.js';
 import { ago } from '../threads.js';
 
@@ -34,13 +35,14 @@ const when = (iso) => (ago(iso) === 'now' ? 'just now' : `${ago(iso)} ago`);
 const comments = (n) => `${n} comment${n === 1 ? '' : 's'}`;
 const recent = (t) => t && Date.now() - Date.parse(t.at) < 3600e3;
 
-/** One line on what the agent is doing with the comments. */
+/** One line on what the agent is doing with the comments, and how to get one listening. */
 function status() {
   const a = S.agent || {};
-  if (a.pending) return h('p.ho-status.is-waiting', {}, `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}. `, a.listening ? 'Your agent is picking it up.' : ['Waiting for your agent to run ', h('code', {}, 'taste wait'), '.']);
-  if (a.listening) return h('p.ho-status.is-live', {}, recent(a.taken) ? `Your agent is listening. It took ${comments(a.taken.ids.length)} ${when(a.taken.at)}.` : 'Your agent is listening.');
-  if (recent(a.taken)) return h('p.ho-status', {}, `Your agent took ${comments(a.taken.ids.length)} ${when(a.taken.at)} and is working on ${a.taken.ids.length === 1 ? 'it' : 'them'}.`);
-  return h('p.ho-status', {}, 'No agent is listening. Ask yours to run ', h('code', {}, 'taste wait'), ', or copy a prompt.');
+  const line = (cls, text, tip) => h('p.ho-status', { class: cls, title: tip }, text);
+  if (a.pending) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, a.listening ? 'Your agent is picking it up.' : 'It goes to your agent when it runs taste wait.');
+  if (a.listening) return line('is-live', recent(a.taken) ? `Agent listening · took ${comments(a.taken.ids.length)} ${when(a.taken.at)}` : 'Agent listening', 'Send hands your agent the open comments at once.');
+  if (recent(a.taken)) return line('is-working', `Agent working on ${comments(a.taken.ids.length)}`, `Taken ${when(a.taken.at)}.`);
+  return line('', 'No agent listening', 'Ask your agent to run taste wait, then Send hands it the open comments. Or copy a prompt into any agent.');
 }
 
 async function copyPrompt() {
@@ -48,24 +50,31 @@ async function copyPrompt() {
   if (r) copy(r.text, 'Prompt copied. Paste it into your agent.');
 }
 
-/** The foot: status, an optional note, Send, and the prompt as a fallback. `ids` are the open comments in view. */
+/** The foot: status, a note, Send, and the prompt as a fallback. `ids` are the open comments in view. */
 export function handoff(ids) {
-  const note = h('input.input', { placeholder: 'Note for your agent (optional)', 'aria-label': 'Note for your agent', spellcheck: true, value: draft, oninput: (e) => (draft = e.target.value) });
+  const note = h('textarea.ho-note', { rows: 1, placeholder: 'Add a note for your agent', 'aria-label': 'Note for your agent', spellcheck: true, value: draft });
+  const grow = () => {
+    note.style.height = 'auto';
+    note.style.height = `${Math.min(note.scrollHeight, 96)}px`;
+  };
+  note.addEventListener('input', () => ((draft = note.value), grow()));
+  requestAnimationFrame(grow);
   const n = ids.length;
   const send = async () => {
     if (!n && !note.value.trim()) return note.focus();
     const text = note.value;
     note.value = draft = '';
+    grow();
     // Safari keeps the focus in the field after a click on the button, and the panel waits for it to leave before it redraws.
     note.blur();
     if (!(await sendComments(ids, text))) {
       draft = text;
-      if (note.isConnected) note.value = text;
+      if (note.isConnected) (note.value = text), grow();
     }
   };
   note.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') send();
+    if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), send());
     if (e.key === 'Escape') note.blur();
   });
   const auto = h('input', {
@@ -77,12 +86,21 @@ export function handoff(ids) {
       } catch {}
     },
   });
+  const can = n || S.agent?.listening;
   return h(
     'div.panel-foot.ho',
     {},
-    status(),
-    note,
-    h('button.btn.btn-solid', { onclick: send, disabled: !n && !S.agent?.listening, title: 'Send the open comments in this list' }, n ? `Send ${n} comment${n > 1 ? 's' : ''} to your agent` : 'Send a note to your agent'),
-    h('div.ho-more', {}, h('label.ho-auto', { title: 'Each comment you add goes to your agent at once' }, auto, 'Send as I comment'), h('button.link', { onclick: copyPrompt }, 'Copy prompt')),
+    h('div.ho-head', {}, status(), h('button.ho-link', { onclick: copyPrompt, title: 'Copy a prompt with the open comments, for any agent' }, 'Copy prompt')),
+    h(
+      'div.ho-box',
+      { onclick: (e) => e.target === e.currentTarget && note.focus() },
+      note,
+      h(
+        'div.ho-row',
+        {},
+        h('label.ho-auto', { title: 'Each comment you add goes to your agent at once' }, auto, 'Send as I comment'),
+        h('button.btn.btn-solid.ho-send', { onclick: send, disabled: !can, title: n ? 'Send the open comments in this list  ↵' : 'Send the note  ↵' }, n ? `Send ${n}` : 'Send', icon('send', 13)),
+      ),
+    ),
   );
 }

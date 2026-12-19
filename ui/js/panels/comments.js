@@ -2,7 +2,7 @@ import { add, h, menu } from '../dom.js';
 import { handoff } from './handoff.js';
 import { icon } from '../icons.js';
 import { S, counts, describe, emit, item, select } from '../store.js';
-import { STATUS, agentSaid, ago, focusComment, num, ordered } from '../threads.js';
+import { STATUS, agentSaid, ago, focusComment, num, ordered, patch } from '../threads.js';
 
 /**
  * The inbox: every comment, filtered by status, place and text, grouped by
@@ -31,16 +31,32 @@ function row(c) {
   const said = agentSaid(c);
   const taken = c.status === 'open' && S.agent?.taken?.ids.includes(c.id) && Date.now() - Date.parse(S.agent.taken.at) < 3600e3;
   const replies = c.thread.length;
+  // Close or reopen without opening the thread, as Paper's resolve button does.
+  const closed = c.status === 'closed';
+  const quick = h(
+    'button.icon-btn.c-quick',
+    {
+      title: closed ? 'Reopen' : c.status === 'addressed' ? 'Close: the change is right' : 'Close',
+      'aria-label': `${closed ? 'Reopen' : 'Close'} comment ${c.n}`,
+      onclick: (e) => (e.stopPropagation(), patch([c.id], { status: closed ? 'open' : 'closed' })),
+    },
+    icon(closed ? 'rotate' : 'check', 14),
+  );
   return h(
-    'button.c-row',
-    { class: S.comment === c.id ? 'is-selected' : '', title: c.body, onclick: () => (S.comment === c.id ? select(S.sel) : focusComment(c)) },
-    num(c),
+    'div.c-item',
+    { class: S.comment === c.id ? 'is-selected' : '' },
     h(
-      'div',
-      {},
-      h('div.c-body', {}, c.body),
-      h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ' · with your agent' : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
+      'button.c-row',
+      { class: S.comment === c.id ? 'is-selected' : '', title: c.body, onclick: () => (S.comment === c.id ? select(S.sel) : focusComment(c)) },
+      num(c),
+      h(
+        'div',
+        {},
+        h('div.c-body', {}, c.body),
+        h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ' · with your agent' : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
+      ),
     ),
+    quick,
   );
 }
 

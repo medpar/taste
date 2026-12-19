@@ -78,6 +78,18 @@ function retarget(project, from, to) {
   }
 }
 
+/** A screen that names itself in its first-line comment keeps that name in step with a rename. */
+function retitle(file, title) {
+  if (!/\.(html?|jsx|tsx)$/.test(file) || !exists(file)) return;
+  const text = fs.readFileSync(file, 'utf8');
+  const nl = text.indexOf('\n');
+  const head = nl < 0 ? text : text.slice(0, nl);
+  if (!/(?:<!--|\/\/|\/\*)\s*taste\b/.test(head)) return;
+  const safe = title.replace(/"/g, "'");
+  const next = head.replace(/\btitle=(?:"[^"]*"|'[^']*'|[^\s>*]+)/, () => `title="${safe}"`);
+  if (next !== head) fs.writeFileSync(file, next + (nl < 0 ? '' : text.slice(nl)));
+}
+
 export function renameItem(project, id, title) {
   const { page, file } = splitId(id);
   const kind = kindOf(file);
@@ -85,8 +97,9 @@ export function renameItem(project, id, title) {
   const prefix = /^(\d+[-_.])/.exec(file)?.[1] || '';
   const dir = path.join(pagesDir(project), page);
   const next = `${prefix}${slug(title)}${ext}`;
+  if (next !== file && exists(path.join(dir, next))) throw new TasteError(`${page}/${next} already exists.`);
+  retitle(path.join(dir, file), title);
   if (next === file) return id;
-  if (exists(path.join(dir, next))) throw new TasteError(`${page}/${next} already exists.`);
   fs.renameSync(path.join(dir, file), path.join(dir, next));
   const layout = readLayout(project, page);
   if (layout[file]) {
