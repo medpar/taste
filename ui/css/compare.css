@@ -1,4 +1,4 @@
-/* Before and after: an earlier version of a screen beside it or over it, and its bar. */
+/* Exploring: an earlier version of a screen beside it or over it, and variations. */
 
 .compare-ghost {
   position: absolute;
@@ -168,4 +168,40 @@
   .compare-bar {
     animation: none;
   }
+}
+
+/* Variations: the dialog's list of directions, and the inspector's line for a variant. */
+.var-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.var-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.var-row span {
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.var-list + .btn {
+  align-self: start;
+  margin-left: 24px;
+}
+.i-variant {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+.i-variant p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.i-variant .btn {
+  align-self: start;
 }

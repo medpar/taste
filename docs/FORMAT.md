@@ -83,6 +83,11 @@ ships different CSS, so a later fork never changes how an earlier draft looks.
 `from=` records the live screen a fork came from. In JSX the same comment is
 written `{/* taste width=390 */}` or `// taste width=390`.
 
+A variation of a screen is a file beside it, `01-home.v2.html` by
+convention, with `variant-of="01-home.html"` (the original's file name, in
+the same page) and `label="Quieter header"` (what it tries, shown as its
+name). Keeping one writes it over the original without those two keys.
+
 Give a group a readable name with `data-layer="Row"` (or `layer-name` in
 JSX); comments quote it.
 

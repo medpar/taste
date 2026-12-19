@@ -62,6 +62,18 @@ ${design}
    way, then wait again. While you wait, the canvas shows that you are
    listening.
 
+## Variations and history
+
+- When the person asks for variations ("try these directions, one in each
+  copy below"), the copies already exist: files such as \`01-home.v2.html\`
+  whose first line says \`variant-of="01-home.html" label="..."\`. Change each
+  copy toward its label and leave the original alone. To make some yourself:
+  \`taste variant <item> "label" ...\`. The person keeps one; do not keep one
+  yourself unless they ask (\`taste keep <variant>\`).
+- \`taste history <item>\` lists earlier versions of a screen, kept each time
+  it changes while the canvas is open. \`taste history <item> <version>\`
+  prints one, for "go back to how it was".
+
 ## Rules
 
 - Every colour, size, radius, shadow and duration comes from a token:

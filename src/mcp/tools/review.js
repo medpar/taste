@@ -3,6 +3,7 @@ import * as review from '../../ops/review.js';
 import { tokens } from '../../ops/tokens.js';
 import * as handoff from '../../ops/handoff.js';
 import { history } from '../../ops/history.js';
+import { keep, variants } from '../../ops/variants.js';
 import { ITEM, PAGE, bool, list, num, obj, str, strs } from './shared.js';
 
 const each = (ids, fn) => ids.map(fn).join('\n');
@@ -31,6 +32,18 @@ export const REVIEW = [
     description: 'Listens for the person: returns the comments they send from the canvas with its Send button, with any note, as soon as they send them (or at once if they sent some while you were busy). Make the changes, mark each comment addressed, then call taste_wait again to keep listening. Returns after timeout seconds if nothing was sent.',
     inputSchema: obj({ timeout: num('Seconds to wait, 10 to 3600. Default 600.') }),
     run: (p, a, { signal } = {}) => handoff.wait(p, { timeout: Math.min(3600, Math.max(10, a.timeout || 600)), mcp: true, signal }),
+  },
+  {
+    name: 'taste_variants',
+    description: 'Makes variants of a screen to explore several directions side by side: one per label (such as ["Quieter header", "Table first"]) or count copies, in a row below the original. Each starts as a copy; then change each toward its label and check it with taste_screenshot. Leave the original alone: the person keeps one.',
+    inputSchema: obj({ item: ITEM, labels: strs('What each variant tries, in a few words.'), count: num('How many, when there are no labels. 1 to 6.') }, ['item']),
+    run: (p, a) => variants(p, a),
+  },
+  {
+    name: 'taste_keep_variant',
+    description: 'Keeps one variant when the person asks you to: it replaces the original (which stays in taste_history) and every variant of that screen goes to the trash.',
+    inputSchema: obj({ item: ITEM }, ['item']),
+    run: (p, a) => keep(p, a),
   },
   {
     name: 'taste_history',

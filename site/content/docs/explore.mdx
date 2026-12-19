@@ -1,0 +1,55 @@
+---
+title: Explore and compare
+description: Try several directions side by side, keep one, and see any screen as it was before.
+---
+
+## Variations
+
+Select a screen and press <kbd>⇧V</kbd>, or pick **Variations** in the
+inspector. Say what each variation should try in a few words, such as
+"Quieter header" and "Table first", and choose:
+
+- **Ask your agent.** Taste makes one copy per direction in a row below the
+  screen, and sends your agent a comment that asks for them. You watch the
+  copies change as it works.
+- **Just make copies.** The same copies, for you to change on the canvas.
+
+A variation is a screen file next to the original, such as
+`01-home.v2.html`, whose first line names the original and what it tries:
+
+```html
+<!-- taste variant-of="01-home.html" label="Quieter header" -->
+```
+
+Select one and press **Keep this one** in the inspector, or use the screen's
+menu. It replaces the original, which stays in its history, and the other
+variations go to the trash. <kbd>⌘Z</kbd> brings everything back.
+
+Your agent can make variations too:
+
+```bash
+taste variant 01-home "Quieter header" "Table first"
+taste keep 01-home.v2      # only when you ask it to
+```
+
+## History
+
+Taste keeps a version of a screen each time it changes while the canvas is
+open: yours, your agent's, or a restore. Edits less than 30 seconds apart
+count as one, so an agent's ten small writes leave one version. Versions live
+in `taste/.cache/history/` on your machine and never go into git; the last
+commit is on the list too.
+
+Select a screen and press <kbd>⇧H</kbd>, or pick **History** in the
+inspector, to compare it with an earlier version:
+
+| Mode | Key | Shows |
+| --- | --- | --- |
+| Side by side | <kbd>S</kbd> | The version to the left of the screen. |
+| Swipe | <kbd>W</kbd> | The version over the screen; drag the divider. |
+| Flip | <kbd>F</kbd> | One or the other; <kbd>F</kbd> again switches. |
+
+<kbd>←</kbd> and <kbd>→</kbd> step through older and newer versions.
+**Restore** puts the version back, and <kbd>⌘Z</kbd> undoes it. On a
+comment your agent addressed, **Before and after** opens the screen as it was
+when you asked.

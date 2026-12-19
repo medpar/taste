@@ -12,6 +12,7 @@ import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge } from '
 import { closeComposer } from './canvas/tools.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
 import { compareKey, openCompare } from './canvas/compare.js';
+import { variationsDialog } from './canvas/variants.js';
 import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
 import { setSide } from './panels/sidebar.js';
 
@@ -89,6 +90,7 @@ function down(e) {
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
   if (k === 'h' && e.shiftKey && S.sel.length === 1) return openCompare(S.sel[0]);
+  if (k === 'v' && e.shiftKey && S.sel.length === 1) return variationsDialog(S.sel[0]);
   if (k === 'i') return setPanel('inspect');
   if (k === 't' && e.shiftKey) return setSide('tokens');
   if (k === 'Tab' && S.element) return e.preventDefault(), navigate(e.shiftKey ? 'prev' : 'next');

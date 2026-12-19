@@ -10,6 +10,7 @@ import * as review from '../ops/review.js';
 import { tokens } from '../ops/tokens.js';
 import * as handoff from '../ops/handoff.js';
 import { history } from '../ops/history.js';
+import { keep, variants } from '../ops/variants.js';
 
 const HELP = `taste: a design canvas your coding agents can read and write
 
@@ -21,6 +22,10 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste comments [--status open|addressed|closed|all] [--page <p>] [--json]
   taste changes [item] [--since ref] what changed in the designs since a commit
                                      (HEAD by default), with a diff of each screen
+  taste variant <item> ["label"...] [--count n]
+                                     variants of a screen, in a row below it, one
+                                     per label: each tries one direction
+  taste keep <variant>               keep one: it replaces the original
   taste history <item> [version] [--restore]
                                      earlier versions of a screen; print or restore one
   taste address <id...> "note"       mark comments as done, saying what changed
@@ -127,6 +132,11 @@ async function run(argv) {
       return review.comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
     case 'changes':
       return review.changes(project, { since: flags.since, item: args[0], json: flags.json });
+    case 'variant':
+    case 'variants':
+      return variants(project, { item: args[0], labels: args.slice(1), count: flags.count });
+    case 'keep':
+      return keep(project, { item: args[0] });
     case 'history':
       return history(project, { item: args[0], version: args[1], restore: !!flags.restore });
     case 'address':

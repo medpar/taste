@@ -33,7 +33,7 @@ export function updateEl(el, it) {
   place(el, it);
   if (!el._label.querySelector('input')) el._name.textContent = it.title;
   if (isFrame(it)) {
-    el._meta.replaceChildren(String(it.w), it.kind === 'live' ? ' live' : '', it.changed ? h('span.is-changed', {}, ' changed') : '');
+    el._meta.replaceChildren(String(it.w), it.kind === 'live' ? ' live' : '', it.variantOf ? ' variant' : '', it.changed ? h('span.is-changed', {}, ' changed') : '');
   }
   if (it.kind === 'note') {
     el.style.setProperty('--note', NOTE_COLORS[it.color] || NOTE_COLORS.yellow);

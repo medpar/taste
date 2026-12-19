@@ -1,5 +1,6 @@
 import { api, load } from '../api.js';
 import { openCompare } from '../canvas/compare.js';
+import { keepVariant, showVariants, variantsOf, variationsDialog } from '../canvas/variants.js';
 import { add, attempt, copy, h, menu } from '../dom.js';
 import { icon } from '../icons.js';
 import { record } from '../history.js';
@@ -45,6 +46,7 @@ function itemBlock(it) {
     name,
     h('button.i-path.mono', { title: 'Copy path', onclick: () => copy(path, 'Path copied') }, path),
     line('Kind', KIND[it.kind]),
+    variantLine(it),
     it.kind === 'live' ? line('Shows', it.url || `${it.source ? it.source + ' ' : ''}${it.route || '/'}`) : null,
     isFrame(it)
       ? [
@@ -77,6 +79,7 @@ function itemBlock(it) {
       it.kind === 'live' && tall && Math.abs(tall - it.h) > 8 ? h('button.btn.btn-line', { onclick: () => layout(it, { h: tall }) }, 'Fit height') : null,
       h('button.btn.btn-line', { onclick: () => duplicate([it.id]) }, 'Duplicate'),
       it.kind === 'html' || it.kind === 'jsx' ? h('button.btn.btn-line', { onclick: () => openCompare(it.id), title: 'Compare with earlier versions  ⇧H' }, 'History') : null,
+      it.kind === 'html' || it.kind === 'jsx' ? h('button.btn.btn-line', { onclick: () => variationsDialog(it.id), title: 'Try other directions side by side  ⇧V' }, 'Variations') : null,
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => copyPng(it.id), title: 'Copy as PNG  ⇧⌘C' }, 'Copy PNG') : null,
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => exportItems([it.id]), title: 'Save a PNG in ~/Downloads/Taste  ⇧⌘E' }, 'Export') : null,
       h('button.btn.btn-line', { onclick: () => attempt(() => api('POST', '/api/reveal', { id: it.id })) }, 'Show in Finder'),
@@ -97,6 +100,22 @@ function screenLine(it) {
 }
 
 /** Where the comment box of the picked element is, so a menu or a key can put the cursor in it. */
+
+/** Where a variant comes from, with Keep; or how many variants a screen has. */
+function variantLine(it) {
+  if (it.variantOf) {
+    const of = item(it.variantOf);
+    return h(
+      'div.i-variant',
+      {},
+      h('p', {}, 'A variant of ', h('button.link', { onclick: () => showVariants(it.variantOf) }, of?.title || it.variantOf), '.'),
+      h('button.btn.btn-solid', { onclick: () => keepVariant(it.id), title: 'It replaces the original; the other variants go to the trash' }, 'Keep this one'),
+    );
+  }
+  const n = variantsOf(it.id).length;
+  return n ? h('div.i-line', {}, h('span', {}, 'Variants'), h('button.link', { onclick: () => showVariants(it.id) }, `${n}, below it`)) : null;
+}
+
 export function focusComment() {
   setPanel('inspect');
   requestAnimationFrame(() => document.querySelector('.i-comment')?.focus());

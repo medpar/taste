@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
 import { sendToAgent } from '../core/handoff.js';
 import { listVersions, restoreVersion } from '../core/versions.js';
+import { keepVariant, makeVariants } from '../core/variants.js';
 import { forkLive } from '../core/fork.js';
 import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
@@ -83,6 +84,11 @@ const routes = {
       return updateComment(ctx.project, id, { status, body });
     });
   },
+  'POST /api/variants': async (ctx, req) => {
+    const b = await readJson(req);
+    return { made: makeVariants(ctx.project, resolveItem(ctx.project, b.item || '').id, { labels: b.labels || [], count: b.count }) };
+  },
+  'POST /api/variants/keep': async (ctx, req) => keepVariant(ctx.project, resolveItem(ctx.project, (await readJson(req)).item || '').id),
   'GET /api/versions': (ctx, req, url) => ({ versions: listVersions(ctx.project, resolveItem(ctx.project, url.searchParams.get('item') || '').id) }),
   'POST /api/versions/restore': async (ctx, req) => {
     const { item, v } = await readJson(req);

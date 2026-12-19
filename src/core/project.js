@@ -92,6 +92,11 @@ function readItem(project, page, file) {
     if (meta.width) item.width = +meta.width;
     if (meta.height) item.height = +meta.height;
     if (meta.from) item.from = meta.from;
+    if (meta['variant-of']) {
+      item.variantOf = `${page}/${meta['variant-of']}`;
+      item.label = meta.label || null;
+      if (!meta.title && meta.label) item.title = meta.label;
+    }
   }
   return item;
 }

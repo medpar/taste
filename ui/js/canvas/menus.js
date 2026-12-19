@@ -9,6 +9,7 @@ import { checkLive, forkLive, pasteFromClipboard } from './commands.js';
 import { duplicatePicked, movePicked, removePicked } from './structure.js';
 import { fitAll, interact, rename } from './view.js';
 import { openCompare } from './compare.js';
+import { keepVariant, variationsDialog } from './variants.js';
 
 /** The right-click menus: on the canvas, on items, and on an element picked inside a screen. */
 
@@ -76,6 +77,8 @@ export function itemMenu(e) {
     frames.length && { label: frames.length > 1 ? `Export ${frames.length} screens as PNG` : 'Export as PNG', kbd: '⇧⌘E', run: () => exportItems(frames.map((f) => f.id)) },
     frames.length && { label: frames.length > 1 ? 'Export as one PDF' : 'Export as PDF', run: () => exportItems(frames.map((f) => f.id), { format: 'pdf' }) },
     '-',
+    one?.variantOf && { label: 'Keep this variant', run: () => keepVariant(one.id) },
+    (one?.kind === 'html' || one?.kind === 'jsx') && { label: 'Variations…', kbd: '⇧V', run: () => variationsDialog(one.id) },
     (one?.kind === 'html' || one?.kind === 'jsx') && { label: 'Compare with earlier versions', kbd: '⇧H', run: () => openCompare(one.id) },
     one?.kind === 'live' && { label: 'Fork to draft', run: () => forkLive(one) },
     one?.kind === 'live' && { label: 'Check for changes', run: () => checkLive(one) },
