@@ -69,7 +69,7 @@ export function itemMenu(e) {
   const frames = list.filter(isFrame);
   const ids = list.map((i) => i.id);
   menu(e.clientX != null ? at(e) : e, [
-    one && isFrame(one) && { label: 'Use screen', kbd: '↵', run: () => interact(one.id) },
+    one && isFrame(one) && { label: 'Preview', kbd: 'P', run: () => interact(one.id) },
     one && { label: 'Rename', run: () => rename(one) },
     { label: 'Duplicate', kbd: '⌘D', run: () => duplicate(ids) },
     { label: 'Copy', kbd: '⌘C', run: () => copyItems(ids) },

@@ -40,6 +40,13 @@ export const items = () => page()?.items || [];
 export const allItems = () => S.pages.flatMap((p) => p.items);
 export const item = (id) => allItems().find((i) => i.id === id) || null;
 export const isFrame = (it) => it.kind === 'html' || it.kind === 'jsx' || it.kind === 'live';
+/** A page of the running app: it has screens, and every one is a live screen. */
+export const isLivePage = (p) => {
+  const frames = p.items.filter(isFrame);
+  return frames.length > 0 && frames.every((i) => i.kind === 'live');
+};
+/** In a list of live pages, the ", live" a page's name may end with says nothing new. */
+export const shortTitle = (p, live = isLivePage(p)) => (live ? p.title.replace(/[,\s–-]+live$/i, '') || p.title : p.title);
 export const commentsOf = (id) => S.comments.filter((c) => c.item === id);
 export const comment = (id) => S.comments.find((c) => c.id === id) || null;
 

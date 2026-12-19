@@ -3,7 +3,7 @@ import { redo, undo } from './history.js';
 import { S, isFrame, item, items, select, setPanel, setTool } from './store.js';
 import { align, arrange, copyItems, distribute, duplicate, remove } from './canvas/actions.js';
 import { zoomBy, zoomTo } from './canvas/camera.js';
-import { copyHtml, editPickedText, pickParent, setStyle } from './canvas/edit.js';
+import { copyHtml, editPickedText, pickLayer, pickParent, setStyle } from './canvas/edit.js';
 import { duplicatePicked, movePicked, navigate, removePicked } from './canvas/structure.js';
 import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
@@ -17,6 +17,7 @@ import { variationsDialog } from './canvas/variants.js';
 import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
 import { setSide } from './panels/sidebar.js';
 import { showShortcuts } from './panels/shortcuts.js';
+import { stepTab } from './panels/tabs.js';
 
 /** Every shortcut in one place. Single letters pick tools; the rest follow the usual canvas conventions. */
 
@@ -48,6 +49,8 @@ function down(e) {
   if (document.querySelector('.scrim')) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
 
+  // ⌃Tab and ⌃⇧Tab move between the tabs at the top (a browser keeps them for its own tabs).
+  if (e.ctrlKey && !e.metaKey && k === 'Tab') return e.preventDefault(), stepTab(e.shiftKey ? -1 : 1);
   if (mod) {
     const frame = S.sel.length === 1 && isFrame(item(S.sel[0])) ? S.sel[0] : null;
     if (k === 'z' && !e.shiftKey) undo();
@@ -91,6 +94,7 @@ function down(e) {
   if (reviewKey(e)) return e.preventDefault();
 
   if (e.key === '?') return showShortcuts();
+  if (k === 'p' && !e.shiftKey && S.sel.length === 1 && isFrame(item(S.sel[0]))) return interact(S.sel[0]);
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
@@ -106,7 +110,8 @@ function down(e) {
     e.preventDefault();
     if (S.element) return editPickedText() || navigate('child');
     const it = item(S.sel[0]);
-    if (it && isFrame(it)) interact(it.id);
+    // Into the screen: its outermost element, as Enter goes into an element's children.
+    if (it && isFrame(it)) pickLayer(it.id, 0);
     else if (it?.kind === 'note') editNote(it);
     return;
   }

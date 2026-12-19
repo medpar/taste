@@ -42,6 +42,12 @@ folder it was built in. A server started for a window
 leaves 30 seconds after the last window stops listening, and takes its
 Chrome with it.
 
+The app has one window. Your designs and every canvas are pages of their
+own servers, so moving between projects loads another page in that window:
+the tab row (kept in `~/.taste/tabs.json`, served by every canvas at
+`/api/home/tabs`) asks the app to show a project, and the app finds or
+starts its canvas. In a browser the same tab goes to that canvas's address.
+
 ## How a screen gets on the canvas
 
 ```

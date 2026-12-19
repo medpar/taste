@@ -61,3 +61,38 @@ test('the dashboard server answers only this machine and its own pages', async (
   // Covers come only from designs on the list, and only from their thumbnails.
   assert.equal((await fetch(`${ctx.url}/home/cover?repo=${encodeURIComponent(a.repo)}&id=../../taste.json`)).status, 404);
 });
+
+test('keeps one row of tabs for every canvas, across projects', async (t) => {
+  const tabs = await import('../src/core/tabs.js');
+  const a = tempProject(t);
+  const b = tempProject(t, { 'pages/moodboard/page.json': '{"title":"Moodboard"}', 'pages/moodboard/note.md': 'Calm' });
+  home.remember(a.repo);
+  home.remember(b.repo);
+  const ctx = await startHome({ port: 0 });
+  t.after(() => ctx.close());
+  const put = (body) => fetch(`${ctx.url}/api/home/tabs`, { method: 'PUT', headers: { 'content-type': 'application/json', origin: ctx.url }, body: JSON.stringify(body) });
+
+  // The same tab twice is kept once, and a page name cannot climb out of its project.
+  assert.equal((await put({ tabs: [{ repo: a.repo, page: 'app' }, { repo: b.repo, page: 'moodboard' }, { repo: a.repo, page: 'app' }, { repo: a.repo, page: '../x' }], active: { repo: b.repo, page: 'moodboard' } })).status, 200);
+  const row = await (await fetch(`${ctx.url}/api/home/tabs`)).json();
+  assert.deepEqual(
+    row.tabs.map((x) => [x.repo, x.page, x.title]),
+    [
+      [a.repo, 'app', 'App'],
+      [b.repo, 'moodboard', 'Moodboard'],
+    ],
+  );
+  assert.deepEqual(row.active, { repo: b.repo, page: 'moodboard' });
+
+  // A page that went away is marked, so the row can drop it.
+  fs.rmSync(path.join(b.root, 'pages', 'moodboard'), { recursive: true });
+  assert.ok(tabs.describeTabs().tabs[1].missing);
+
+  // The + menu lists another project's pages, only for projects on the list.
+  const pages = await (await fetch(`${ctx.url}/api/home/pages?repo=${encodeURIComponent(a.repo)}`)).json();
+  assert.deepEqual(
+    pages.pages.find((p) => p.slug === 'app'),
+    { slug: 'app', title: 'App', icon: null, live: false },
+  );
+  assert.equal((await fetch(`${ctx.url}/api/home/pages?repo=${encodeURIComponent(os.tmpdir())}`)).status, 400);
+});

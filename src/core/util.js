@@ -14,6 +14,15 @@ export const exists = (p) => {
   }
 };
 
+/** The path with its symlinks resolved, so /tmp and /private/tmp name one folder. A path that does not exist stays as it is. */
+export const real = (p) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
 export const mkdirp = (dir) => fs.mkdirSync(dir, { recursive: true });
 
 export const mtime = (p) => {

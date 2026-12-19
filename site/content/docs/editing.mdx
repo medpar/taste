@@ -6,7 +6,8 @@ description: Pick any element, change it in the design panel, and draw into the 
 <Shot name="edit" alt="An element picked inside a screen, with its outline, name and size on the canvas, the layer tree on the left and the design panel on the right" />
 
 Click a screen to select it, then click again to pick the element under the
-pointer. Before you click, the element under the pointer is outlined, so a
+pointer; a double-click does both at once, and <kbd>Enter</kbd> on a
+selected screen picks its first element. Before you click, the element under the pointer is outlined, so a
 click picks what it promises. The picked element shows its name, its corner
 handles and its size with the way it sizes ("Fill 640 × 21"); its parent is
 drawn in dashes. The layer tree on the left follows it.
@@ -69,6 +70,9 @@ and a panel laid out the way Paper lays it out:
 - **Export**: the element as PNG, JPG, WebP, SVG or PDF at 0.5× to 4×, in
   `~/Downloads/Taste`.
 
+Click a section's title to fold it, and again to open it. The panel
+remembers which sections you keep folded.
+
 Drag a field's label left or right to scrub its value (<kbd>Shift</kbd> for
 steps of 10), or use <kbd>↑</kbd> <kbd>↓</kbd> in the field. A colour that
 comes from a token shows the token's name; the unlink button writes the
@@ -92,3 +96,9 @@ elements drawn inside a kit component, are left to your agent (change the
 component's props in the screen, or the component in `taste/kit`). Live
 screens show your running app: fork one with `taste fork <screen>` to get a
 draft you can change.
+
+For an element that cannot be edited, the panel says why first, then shows
+the styles the browser computed, grouped into Layout, Typography, Fill and
+border, and Effects. Defaults that say nothing (static position, no
+padding, full opacity) are left out, colours show a swatch, and a click on
+a row copies it as CSS.

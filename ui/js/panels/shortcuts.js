@@ -22,7 +22,9 @@ const GROUPS = [
       ['Fit the selection', '⇧2'],
       ['Actual size', '⌘0'],
       ['Zoom in, out', '⌘+ ⌘−'],
-      ['Use a screen', '↵', 'or double-click'],
+      ['Preview a screen', 'P', 'scroll and click through it'],
+      ['Next tab, previous tab', '⌃Tab ⌃⇧Tab', 'in the Mac app'],
+      ['Close the tab', '⌘W', 'in the Mac app'],
       ['Left panel, right panel', '⌘\\ ⇧⌘\\'],
       ['Hide the interface', '⌘.'],
       ['Design, components, tokens', '⌥1 ⌥2 ⌥3'],
@@ -47,7 +49,8 @@ const GROUPS = [
   [
     'Elements in a screen',
     [
-      ['Pick an element', 'Click', 'a selected screen'],
+      ['Pick an element', 'Click', 'a selected screen, or double-click'],
+      ['Into the selected screen', '↵'],
       ['Next, previous', 'Tab ⇧Tab'],
       ['Into it, or edit its text', '↵'],
       ['Out to its parent', '⇧↵ Esc'],

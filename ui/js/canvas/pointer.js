@@ -8,7 +8,7 @@ import { place, updateEl } from './items.js';
 import { openMenu } from './menus.js';
 import { clear as clearGuides, snap } from './snap.js';
 import { elOf } from './stage.js';
-import { editNote, interact, leaveInteract, rename } from './view.js';
+import { editNote, leaveInteract, rename } from './view.js';
 
 /** What the pointer does on the canvas: pan, zoom, move, resize, marquee, pick an element. */
 
@@ -64,7 +64,7 @@ function track(e, { move, up }) {
 }
 
 function down(e) {
-  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, input, [contenteditable="true"]')) return;
+  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, input, [contenteditable="true"]')) return;
   const active = document.activeElement;
   // A click on the canvas ends typing anywhere, in the panels too.
   if (active && active !== stage && (stage.contains(active) || isTyping(active))) active.blur();
@@ -225,7 +225,10 @@ function dbl(e) {
   if (target.closest('.item-label')) return rename(it);
   if (it.kind === 'note') return editNote(it);
   if (it.kind === 'image') return fit(it, { max: 2 });
-  // On a draft, a double-click on text retypes it in place; anywhere else it lets the pointer into the screen.
-  if ((it.kind === 'html' || it.kind === 'jsx') && S.sel.length === 1 && S.sel[0] === it.id) return editText(it, e).then((ok) => ok || interact(it.id));
-  interact(it.id);
+  if (!isFrame(it) || S.interact === it.id) return;
+  // As in other design tools, a double-click goes into the screen: it picks the element under the pointer,
+  // and on a draft it retypes text in place. Preview (P) is how you scroll and click through a screen.
+  if (S.sel.length !== 1 || S.sel[0] !== it.id) select([it.id]);
+  if (it.kind === 'html' || it.kind === 'jsx') return editText(it, e).then((ok) => ok || pickElement(it, e));
+  pickElement(it, e);
 }

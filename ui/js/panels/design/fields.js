@@ -1,4 +1,4 @@
-import { h } from '../../dom.js';
+import { add as append, h } from '../../dom.js';
 import { icon } from '../../icons.js';
 import { setStyle } from '../../canvas/edit.js';
 
@@ -149,14 +149,26 @@ export function colorRow(prop, computed, own, { apply = (v) => setStyle(prop, v)
 }
 
 /** A titled section, with an add (+) or remove (−) button and any icons of its own in the header. */
+/** Sections folded away, by title, kept across elements and visits. */
+const FOLD_KEY = 'taste.dp.folded';
+const folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'));
+
+/** A section of the panel. One with something in it folds from its title, as the left panel's sections do. */
 export function section(title, body, { add, remove, tools = [], open = true } = {}) {
-  const head = h(
-    'div.dp-head',
-    {},
-    h('span', {}, title),
-    h('span.dp-tools', {}, ...tools, add ? iconButton('plus', `Add ${title.toLowerCase()}`, add) : null, remove ? iconButton('minus', `Remove ${title.toLowerCase()}`, remove) : null),
-  );
-  return h('section.dp-sec', { class: open && body ? '' : 'is-empty' }, head, open ? body : null);
+  const full = open && body;
+  const sec = h('section.dp-sec', { class: full ? (folded.has(title) ? 'is-folded' : '') : 'is-empty' });
+  const fold = (e) => {
+    const shut = sec.classList.toggle('is-folded');
+    shut ? folded.add(title) : folded.delete(title);
+    localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
+    e.currentTarget.setAttribute('aria-expanded', String(!shut));
+    e.currentTarget.firstChild.classList.toggle('is-open', !shut);
+  };
+  const name = full
+    ? h('button.dp-title', { 'aria-expanded': String(!folded.has(title)), title: `Show or hide ${title.toLowerCase()}`, onclick: fold }, h('span.twisty', { class: folded.has(title) ? '' : 'is-open' }, icon('chevron', 12)), title)
+    : h('span', {}, title);
+  const head = h('div.dp-head', {}, name, h('span.dp-tools', {}, ...tools, add ? iconButton('plus', `Add ${title.toLowerCase()}`, add) : null, remove ? iconButton('minus', `Remove ${title.toLowerCase()}`, remove) : null));
+  return append(sec, head, full ? h('div.dp-body', {}, body) : null);
 }
 
 /** A checkbox with its shortcut, as Paper shows Absolute position ⌥P. */

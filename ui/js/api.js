@@ -16,11 +16,14 @@ export async function load() {
   const d = await api('GET', '/api/state');
   Object.assign(S, { project: d.project, pages: d.pages, comments: d.comments, sources: d.sources, chrome: d.chrome, tokenInfo: d.tokens, syncedAt: d.syncedAt, components: d.components || [], working: d.working || [], agent: d.agent || null });
   if (!page()) {
+    // A tab of another project opens this canvas on its page with ?page=.
+    const asked = new URLSearchParams(location.search).get('page');
+    if (asked) history.replaceState(null, '', location.pathname + location.hash);
     let saved = null;
     try {
       saved = localStorage.getItem(`taste.page.${d.project.root}`);
     } catch {}
-    S.page = d.pages.find((p) => p.slug === saved)?.slug || d.pages[0]?.slug || null;
+    S.page = [asked, saved].map((s) => d.pages.find((p) => p.slug === s)?.slug).find(Boolean) || d.pages[0]?.slug || null;
   }
   S.sel = S.sel.filter((id) => d.pages.some((p) => p.items.some((i) => i.id === id)));
   if (S.comment && !d.comments.some((c) => c.id === S.comment)) S.comment = null;

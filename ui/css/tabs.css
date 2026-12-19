@@ -1,0 +1,149 @@
+/* Tabs across the top of the canvas and of Your designs: home, then the pages that are open. */
+.tabs {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 8px;
+  background: var(--chrome-2);
+  border-bottom: 1px solid var(--line);
+}
+.tab-home,
+.tab-add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.tab-home {
+  margin-right: 4px;
+}
+.tab-home:hover,
+.tab-add:hover {
+  color: var(--ink);
+  background: var(--chrome-3);
+}
+.tab-home:focus-visible,
+.tab-add:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.tab-list {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-list::-webkit-scrollbar {
+  display: none;
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  width: 200px;
+  min-width: 96px;
+  height: 30px;
+  border-radius: 7px 7px 0 0;
+  color: var(--ink-2);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.tab:hover {
+  color: var(--ink);
+  background: var(--chrome-3);
+}
+/* The page on screen joins the toolbar below it. */
+.tab.is-active {
+  color: var(--ink);
+  background: var(--chrome);
+  box-shadow: 0 0 0 1px var(--line);
+  clip-path: inset(-1px -1px 0 -1px);
+  margin-bottom: -1px;
+  height: 31px;
+}
+.tab-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  border-radius: inherit;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  text-align: left;
+}
+.tab.is-active .tab-main {
+  font-weight: 500;
+}
+.tab-main:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.tab-glyph {
+  display: grid;
+  flex: none;
+  color: var(--ink-3);
+}
+.tab-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 5px;
+  border-radius: 4px;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 120ms var(--ease), background-color 120ms var(--ease);
+}
+.tab:hover .tab-close,
+.tab.is-active .tab-close,
+.tab-close:focus-visible {
+  opacity: 1;
+}
+.tab-close:hover {
+  color: var(--ink);
+  background: var(--chrome-3);
+}
+.tab-close:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+/* With several projects open, each tab names its project first. */
+.tab-project {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-3);
+}
+.tab-home.is-active {
+  color: var(--ink);
+  background: var(--chrome);
+  box-shadow: 0 0 0 1px var(--line);
+}
+/* In the Mac app the tab row is the title bar: the window controls sit at its start. */
+html.native .tabs {
+  padding-left: 78px;
+}
+html.native.fullscreen .tabs {
+  padding-left: 8px;
+}

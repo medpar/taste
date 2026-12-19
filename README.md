@@ -99,6 +99,9 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 - **Your designs.** The Mac app opens on every project you worked on, with
   thumbnails. Open one, archive it, or move its `taste/` folder to the
   Trash. In a browser, run `taste home`.
+- **Tabs across projects.** Every page you open gets a tab, from any
+  project, in one window: move between a redesign and the live app, or
+  between two projects, with a click.
 - **Local and light.** One Node process, one dependency, no account.
 
 ## Quick start
@@ -135,7 +138,9 @@ To work on Taste itself, clone the repository and run
 | `V` `H` | Move, hand |
 | `F` `R` `T` | Draw a screen, a rectangle, a line of text |
 | `C` `N` | Comment, sticky note |
-| Click a selected screen | Pick an element inside it |
+| Click a selected screen, or double-click | Pick an element inside it |
+| `P` | Preview a screen: scroll and click through it |
+| `⌃Tab` `⌘W` | Next tab, close the tab (Mac app) |
 | `Tab` `⇧Tab` `Enter` `⇧Enter` | Next, previous, into, out of the element |
 | `⌘D` `⌫` `↑` `↓` | Duplicate, delete, reorder the element |
 | `⌘Z` `⇧⌘Z` | Undo, redo |

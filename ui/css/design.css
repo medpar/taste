@@ -18,6 +18,41 @@
   font-weight: 600;
   color: var(--ink);
 }
+/* A section's title folds it; the body keeps the section's own spacing. */
+.dp-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 6px 0 0;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  transition: color 140ms var(--ease);
+}
+.dp-title .twisty {
+  color: var(--ink-3);
+}
+.dp-title:hover .twisty {
+  color: var(--ink);
+}
+.dp-title:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}
+.dp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dp-sec.is-folded {
+  padding-bottom: 10px;
+}
+.dp-sec.is-folded > .dp-body {
+  display: none;
+}
 .dp-sec.is-empty .dp-head {
   color: var(--ink-2);
   font-weight: 500;
@@ -410,6 +445,14 @@ body.is-scrubbing * {
 }
 .dp > .st-note {
   padding: 10px 12px;
+}
+.dp > .st-note.is-lead {
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
+}
+.st-note b {
+  font-weight: 600;
+  color: var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .dp-field,

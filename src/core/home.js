@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { init } from './init.js';
 import { CONFIG, DIR, HOME, isFrame, kindOf, loadProject, scan } from './project.js';
-import { TasteError, exists, mtime, readJSON, writeJSON } from './util.js';
+import { TasteError, exists, mtime, readJSON, real, writeJSON } from './util.js';
 
 /**
  * The designs this machine knows: every project whose canvas was opened here,
@@ -12,12 +12,20 @@ import { TasteError, exists, mtime, readJSON, writeJSON } from './util.js';
  */
 
 const file = () => path.join(HOME, 'projects.json');
-const read = () => readJSON(file(), {}) || {};
+/** The list, with two paths to one folder (/tmp and /private/tmp) merged into one design. */
+function read() {
+  const out = {};
+  for (const [repo, entry] of Object.entries(readJSON(file(), {}) || {})) {
+    const key = real(repo);
+    if (!out[key] || String(entry?.opened || '') > String(out[key].opened || '')) out[key] = entry;
+  }
+  return out;
+}
 const now = () => new Date().toISOString();
 
 /** The project folder (the one that holds taste/) for a path to it or to its taste/ folder. */
 export function repoOf(dir) {
-  const abs = path.resolve(dir);
+  const abs = real(path.resolve(dir));
   return path.basename(abs) === DIR && exists(path.join(abs, CONFIG)) ? path.dirname(abs) : abs;
 }
 
@@ -90,6 +98,9 @@ export function coverFile(repo, id) {
   const file = path.join(repo, DIR, 'pages', id);
   return kindOf(file) === 'image' && exists(file) ? file : null;
 }
+
+/** Whether the dashboard lists this project. */
+export const knows = (repo) => !!read()[repoOf(repo)];
 
 function known(repo) {
   const all = read();

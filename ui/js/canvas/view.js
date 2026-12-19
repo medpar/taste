@@ -26,7 +26,7 @@ export function interact(id) {
   select([id]);
   lod();
   paint();
-  setHint('Using ', h('b', {}, it.title), '. Press Esc to return to the canvas.');
+  setHint('Previewing ', h('b', {}, it.title), ': scroll, hover and click as in a browser. ', h('button.hint-stop', { onclick: leaveInteract }, 'Stop'), h('kbd', {}, 'Esc'));
 }
 
 export function leaveInteract() {

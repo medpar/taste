@@ -12,6 +12,34 @@ its import), and the screens that use it; **Tokens** (<kbd>⌥3</kbd> or <kbd>�
 tokens and shows the screens in light or dark. The right panel has comments
 and the inspector.
 
+## Pages and tabs
+
+The Design tab lists your pages in two parts. **Pages** are your designs:
+drafts you and your agent change. **Live app** holds the pages whose
+screens all come from your running app ([live screens](/docs/live-screens)),
+with a globe on each and its own sync button; they are what the app looks
+like now, and change only when you sync. Click a heading to fold its list.
+
+Each page you open gets a tab along the top, as in a browser, and the tabs
+can come from different projects: one row holds everything you are working
+on, and a tab names its project once more than one is open. The grid at the
+start of the row goes to [your designs](/docs/designs). **+** lists this
+project's pages that have no tab yet, then your other projects, each with
+its pages. Close a tab with its × or a middle click; closing the last one
+goes back to your designs.
+
+The row is kept for this computer in `~/.taste/tabs.json`, so every canvas
+shows the same tabs. A tab of another project loads that project's canvas
+in the same window, starting it if it is not running.
+
+In the Mac app everything happens in one window: opening a design replaces
+your designs with its canvas, and the grid brings them back. The tab row is
+the title bar (drag it to move the window). <kbd>⌘W</kbd> closes the tab,
+<kbd>⇧⌘W</kbd> the window, and <kbd>⌃Tab</kbd> <kbd>⌃⇧Tab</kbd> move between
+tabs; a browser keeps those keys for its own tabs.
+
+## Menus and names
+
 The project's name at the top left opens a menu: **Your designs** goes back
 to [the list of your projects](/docs/designs), and **Show in Finder** shows
 the project's `taste/` folder, and **Keyboard shortcuts** lists every key
@@ -26,7 +54,7 @@ its label says "agent working" until the agent calls `taste_finish`.
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| Move | <kbd>V</kbd> | Select, move and resize. Click a selected screen to pick an element inside it. |
+| Move | <kbd>V</kbd> | Select, move and resize. Click a selected screen, or double-click any screen, to pick the element under the pointer. |
 | Hand | <kbd>H</kbd> | Pan. Hold <kbd>Space</kbd> with any tool for the same. |
 | Screen | <kbd>F</kbd> | Drag out a new screen, or click for a default one. It is a new HTML file. |
 | Rectangle | <kbd>R</kbd> | Drag inside a screen to draw a box into its file. |
@@ -42,13 +70,18 @@ its label says "agent working" until the agent calls `taste_finish`.
 | Zoom | Pinch, <kbd>⌘</kbd> and scroll, <kbd>⌘+</kbd> <kbd>⌘−</kbd> |
 | Actual size | <kbd>⌘0</kbd> |
 | Fit everything, fit the selection | <kbd>⇧1</kbd>, <kbd>⇧2</kbd> |
-| Use a screen: scroll, hover, click through states | Double-click it, or <kbd>Enter</kbd> |
+| Preview a screen: scroll, hover, click through states | <kbd>P</kbd>, or **Preview** in the inspector; <kbd>Esc</kbd> stops |
 | Change a screen's width | Drag its right edge |
 | Hide the panels | <kbd>⌘\\</kbd> left, <kbd>⇧⌘\\</kbd> right, <kbd>⌘.</kbd> both |
 
 The zoom percentage in the toolbar opens a menu with the same choices.
 
-Animations in a screen hold still on the canvas and play while you use the screen. A running
+A screen on the canvas does not take your clicks: they select and pick its
+elements. To try it as in a browser (scroll it, open a menu, hover a
+button) preview it; a bar at the foot says which screen you are previewing,
+with a **Stop** button.
+
+Animations in a screen hold still on the canvas and play while you preview the screen. A running
 animation would make Safari and the Mac app draw the canvas at low resolution when zoomed in.
 
 ## Arranging items

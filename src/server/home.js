@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as home from '../core/home.js';
+import { describeTabs, projectPages, writeTabs } from '../core/tabs.js';
 import { HOME, loadProject } from '../core/project.js';
 import { TasteError, isInside } from '../core/util.js';
 import { agentList, connectAgent } from '../agents/install.js';
@@ -35,6 +36,16 @@ async function api(req, url) {
     const project = loadProject(path.join(home.repoOf(body.repo), 'taste'));
     home.remember(project.repo);
     return { url: (await running(project.root)) || (await background(project)) };
+  }
+  // The tab row every canvas shows: the pages open across projects.
+  if (p === '/api/home/tabs') {
+    if (req.method === 'PUT') return writeTabs(body), { ok: true };
+    return describeTabs();
+  }
+  if (p === '/api/home/pages' && req.method === 'GET') {
+    const repo = home.repoOf(url.searchParams.get('repo') || '');
+    if (!home.knows(repo)) throw new TasteError(`Taste does not know ${repo}.`);
+    return projectPages(repo);
   }
   if (p === '/api/home/reveal' && req.method === 'POST') {
     if (process.platform !== 'darwin') throw new TasteError('Showing a folder works on macOS only.');

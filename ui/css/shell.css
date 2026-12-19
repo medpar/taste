@@ -4,7 +4,7 @@
   --right: 320px;
   display: grid;
   grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
-  grid-template-rows: 44px minmax(0, 1fr);
+  grid-template-rows: 36px 44px minmax(0, 1fr);
   height: 100vh;
   transition: grid-template-columns 180ms var(--ease);
 }
@@ -25,16 +25,11 @@
   border-bottom: 1px solid var(--line);
   background: var(--chrome);
 }
-/* In the Mac app the window controls sit over the toolbar, which takes the height of the title bar. */
+/* In the Mac app the tab row is the title bar (see tabs.css). */
 html.native .app {
-  grid-template-rows: 38px minmax(0, 1fr);
+  grid-template-rows: 38px 44px minmax(0, 1fr);
 }
-html.native .bar {
-  padding-left: 78px;
-}
-html.native.fullscreen .bar {
-  padding-left: 8px;
-}
+
 .bar-start,
 .bar-end {
   display: flex;
@@ -312,8 +307,9 @@ button.row > .row-glyph {
 /* ⌘. shows the canvas alone. */
 .app.no-ui {
   grid-template-columns: 0 minmax(0, 1fr) 0;
-  grid-template-rows: 0 minmax(0, 1fr);
+  grid-template-rows: 0 0 minmax(0, 1fr);
 }
+.app.no-ui > .tabs,
 .app.no-ui > .bar,
 .app.no-ui > .side {
   visibility: hidden;

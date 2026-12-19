@@ -1,11 +1,12 @@
 import { api } from '../api.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, allItems, counts, emit, on, page, setTool } from '../store.js';
+import { S, allItems, counts, emit, on, setTool } from '../store.js';
 import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
 import { fitAll, fitSelection } from '../canvas/view.js';
 import { startReview } from './review.js';
 import { showShortcuts } from './shortcuts.js';
+import { goHome } from '../tabbar.js';
 
 // Grouped as a design tool groups them: moving around, making things, talking about them.
 const TOOLS = [
@@ -67,12 +68,6 @@ function zoomMenu(e) {
 
 const native = () => document.documentElement.classList.contains('native') && window.webkit?.messageHandlers?.taste;
 
-/** Your designs: the app opens its home window; a browser goes to the dashboard this server also serves. */
-export function goHome() {
-  if (native()) window.webkit.messageHandlers.taste.postMessage('home');
-  else location.assign('/home');
-}
-
 function projectMenu(e) {
   menu(e.currentTarget, [
     { label: 'Your designs', kbd: native() ? '⇧⌘H' : '', run: goHome },
@@ -94,7 +89,7 @@ function render() {
       'div.bar-start',
       {},
       h('button.icon-btn', { title: 'Pages  ⌘\\', 'aria-label': 'Toggle pages', 'aria-pressed': String(!app.classList.contains('no-left')), onclick: () => (toggleSide('left'), render()) }, icon('left')),
-      h('button.bar-title', { title: 'Project', 'aria-haspopup': 'menu', onclick: projectMenu }, h('b', {}, S.project?.name || 'Taste'), icon('down', 12), h('span', {}, page()?.title || '')),
+      h('button.bar-title', { title: 'Project', 'aria-haspopup': 'menu', onclick: projectMenu }, h('b', {}, S.project?.name || 'Taste'), icon('down', 12)),
     ),
     h(
       'div.seg.seg-icons',

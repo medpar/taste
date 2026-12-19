@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TasteError, exists, mtime, parseMeta, readHead, readJSON, titleFromFile } from './util.js';
+import { TasteError, exists, mtime, parseMeta, readHead, readJSON, real, titleFromFile } from './util.js';
 
 export const DIR = 'taste';
 export const CONFIG = 'taste.json';
@@ -38,7 +38,9 @@ export function findRoot(start = process.cwd()) {
 
 /** @returns {Project} */
 export function loadProject(start) {
-  const root = findRoot(start || process.env.TASTE_PROJECT || process.cwd());
+  const found = findRoot(start || process.env.TASTE_PROJECT || process.cwd());
+  // One project has one path, however it was reached (the Mac app says /tmp where node says /private/tmp).
+  const root = found && real(found);
   if (!root) throw new TasteError('No taste/ folder found here. Run `taste init` in your project first.');
   const raw = readJSON(path.join(root, CONFIG)) || {};
   const config = { ...DEFAULTS, ...raw, viewport: { ...DEFAULTS.viewport, ...raw.viewport }, jsx: { ...DEFAULTS.jsx, ...raw.jsx } };

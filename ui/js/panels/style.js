@@ -7,6 +7,7 @@ import { GROUP, parseStyle, section, setNamed } from './design/fields.js';
 import { flexSection, layoutSection, positionChecks } from './design/layout.js';
 import { blendingSection, borderSection, fillSection, filtersSection, outlineSection, radiusSection, shadowSections } from './design/paint.js';
 import { exportSection, selectionColors, typographySection } from './design/text.js';
+import { computedSections } from './design/computed.js';
 
 /**
  * The design panel of a picked element, laid out the way Paper lays it out:
@@ -42,11 +43,14 @@ export function styleBlock(it, el) {
     .then((all) => frames.colors(it.id, el.i, all.filter((t) => t.group === 'color').map((t) => t.name)))
     .then((r) => r?.colors || []);
   setNamed(colors.then((list) => new Map(list.filter((c) => c.tokens.length).map((c) => [c.value, c.tokens[0]]))));
+  const textual = el.node?.text != null || TEXT_TAGS.test(el.anchor?.tag || '');
   if (!editable) {
+    // Why it is read-only comes first, then its styles, grouped and without the values every element has.
+    const by = el.node?.component?.split(' < ')[0];
     add(
       block,
-      section('Styles', h('dl.i-styles.mono', {}, Object.entries(st).flatMap(([k, v]) => [h('dt', {}, k), h('dd', { title: v }, v)]))),
-      h('p.st-note', {}, it.kind === 'live' ? 'This is the running app. Fork it to a draft to edit styles here.' : el.node?.component ? `Drawn by the ${el.node.component.split(' < ')[0]} component. Change its props in the screen file, or the component in taste/kit.` : 'This element is not written in the screen file.'),
+      h('p.st-note.is-lead', {}, it.kind === 'live' ? 'The running app, read only. Fork the screen to a draft to change it here.' : by ? ['Drawn by ', h('b', {}, by), '. Change its props in the screen file, or the component in ', h('span.mono', {}, `taste/kit/${by}`), '.'] : 'Not written in the screen file, so read only.'),
+      ...computedSections(st, { textual }),
       section('Selection colours', selectionColors(it, el, colors)),
       exportSection(it, el),
     );
@@ -54,7 +58,6 @@ export function styleBlock(it, el) {
   }
   // Toggles inside a section (per side, per corner) draw the panel again.
   const rerender = () => emit('element');
-  const textual = el.node?.text != null || TEXT_TAGS.test(el.anchor?.tag || '');
   add(
     block,
     layoutSection(el, st, own),

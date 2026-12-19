@@ -1,8 +1,16 @@
-/* The dashboard: your designs on the right, where to look on the left. */
+/* The dashboard: the tab row on top, your designs on the right, where to look on the left. */
+.home-shell {
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr);
+  height: 100%;
+}
+html.native .home-shell {
+  grid-template-rows: 38px minmax(0, 1fr);
+}
 .home {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  height: 100%;
+  min-height: 0;
 }
 
 /* The left column. */
@@ -14,18 +22,6 @@
   padding: 10px 8px;
   border-right: 1px solid var(--line);
   background: var(--chrome);
-}
-/* In the app the window buttons sit at the top of the left column, level with the header. */
-html.native .home-side {
-  padding-top: 52px;
-}
-/* The strip above the left column moves the window, as a title bar does. */
-.home-drag {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 232px;
-  height: 52px;
 }
 .home-brand {
   display: flex;

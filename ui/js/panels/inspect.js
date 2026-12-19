@@ -73,7 +73,7 @@ function itemBlock(it) {
     h(
       'div.i-actions',
       {},
-      isFrame(it) ? h('button.btn.btn-line', { onclick: () => interact(it.id), title: 'Scroll and click inside the screen  Enter' }, 'Use screen') : null,
+      isFrame(it) ? h('button.btn.btn-line', { onclick: () => interact(it.id), title: 'Scroll, hover and click through the screen as in a browser  P' }, 'Preview') : null,
       it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => forkLive(it), title: 'Copy this screen into an editable HTML draft' }, 'Fork to draft') : null,
       it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => checkLive(it) }, 'Check for changes') : null,
       it.kind === 'live' && tall && Math.abs(tall - it.h) > 8 ? h('button.btn.btn-line', { onclick: () => layout(it, { h: tall }) }, 'Fit height') : null,

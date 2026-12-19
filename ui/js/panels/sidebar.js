@@ -2,10 +2,11 @@ import { api, load } from '../api.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
-import { S, emit, on, setPage } from '../store.js';
+import { S, emit, isLivePage, on, setPage, shortTitle } from '../store.js';
 import { renderKit } from './kit.js';
 import { isFolded, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
+import { sync } from './toolbar.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
 
@@ -96,7 +97,11 @@ function pageMenu(e, p) {
 
 let dragging = null;
 
-function pageRow(p) {
+/** Rows of pages, with a separator above a page that asks for one, except at the top of its list. */
+const pageRows = (list, label, live) =>
+  h('div.rows', { role: 'list', 'aria-label': label }, list.map((p, i) => [p.divider && i > 0 ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p, live)]));
+
+function pageRow(p, live = false) {
   if (renaming === p.slug) return pageInput(p);
   const open = S.comments.filter((c) => c.status === 'open' && c.item.startsWith(p.slug + '/')).length;
   return h(
@@ -130,8 +135,8 @@ function pageRow(p) {
       ondragend: () => (dragging = null),
     },
     h('span.twisty'),
-    h('span.row-glyph', {}, icon(p.icon || 'page', 14)),
-    h('span.row-name', {}, p.title),
+    h('span.row-glyph', {}, icon(p.icon || (live ? 'live' : 'page'), 14)),
+    h('span.row-name', { title: p.title }, shortTitle(p, live)),
     open ? h('span.row-count.has-open', { title: `${open} open comments` }, String(open)) : h('span.row-count', {}, String(p.items.length)),
     h('span.row-check', {}, p.slug === S.page ? icon('check', 14) : null),
   );
@@ -164,13 +169,19 @@ function render() {
     if (typing != null) left.querySelector('.tk-search')?.focus(), left.querySelector('.tk-search')?.setSelectionRange(typing, typing);
     return;
   }
-  const pagesOpen = !isFolded('pages');
+  // Designs first; pages of live screens, which show the running app, in a section of their own.
+  const live = S.pages.filter(isLivePage);
+  const designs = S.pages.filter((p) => !live.includes(p));
+  const syncBtn = h('button.icon-btn', { title: 'Sync live screens  ⇧S', 'aria-label': 'Sync live screens', onclick: () => sync() }, icon('rotate'));
   mount(
     left,
     sideTabs(),
     sectionHead('pages', 'Pages', render, h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
-    pagesOpen ? h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map((p) => [p.divider ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p)])) : null,
+    !isFolded('pages') ? pageRows(designs, 'Pages', false) : null,
     adding ? pageInput(null) : null,
+    live.length ? h('div.side-rule') : null,
+    live.length ? sectionHead('live', 'Live app', render, syncBtn) : null,
+    live.length && !isFolded('live') ? pageRows(live, 'Live app', true) : null,
     h('div.side-rule'),
     ...screensSection(render),
   );

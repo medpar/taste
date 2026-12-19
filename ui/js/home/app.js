@@ -4,6 +4,7 @@ import { initTips } from '../tips.js';
 import { api, cards, openDesign, rows } from './designs.js';
 import { isNative, post } from './native.js';
 import { settings } from './settings.js';
+import { initTabBar, loadTabs, renderTabs } from '../tabbar.js';
 
 /**
  * The dashboard: every design opened on this computer, the archive, and
@@ -65,8 +66,7 @@ function side() {
     },
   });
   return [
-    isNative() ? h('div.home-drag', { onmousedown: (e) => e.button === 0 && post(e.detail === 2 ? 'zoom' : 'drag') }) : null,
-    isNative() ? null : h('div.home-brand', {}, h('img', { src: '/ui/icon.svg', alt: '' }), 'Taste'),
+    h('div.home-brand', {}, h('img', { src: '/ui/icon.svg', alt: '' }), 'Taste'),
     h('button.home-account', { 'aria-haspopup': 'menu', title: 'Account', onclick: accountMenu }, h('span.home-avatar', {}, icon('user', 14)), h('span', {}, h('b', {}, 'Working locally'), h('small', {}, 'Not signed in')), icon('down', 14)),
     h('div.home-search', {}, icon('search', 14), search),
     nav('recents', 'Recents', 'clock', live.length),
@@ -87,7 +87,7 @@ function head(title, withTools) {
   );
   return h(
     'header.home-head',
-    { onmousedown: (e) => isNative() && e.button === 0 && (e.target === e.currentTarget || e.target.tagName === 'H1') && post(e.detail === 2 ? 'zoom' : 'drag') },
+    {},
     h('h1', {}, title),
     withTools === 'view' ? seg : withTools ? [seg, h('button.btn.btn-line', { title: isNative() ? 'Open a project  ⌘O' : 'Open a project', onclick: openProject }, 'Open…'), h('button.btn.btn-solid', { title: isNative() ? 'New design  ⌘N' : 'New design', onclick: newDesign }, icon('plus', 14), 'New design')] : null,
   );
@@ -123,6 +123,8 @@ function render() {
 addEventListener('hashchange', render);
 addEventListener('taste-home-reload', load);
 // Coming back to the window (from a canvas, say) shows what changed meanwhile.
-addEventListener('focus', () => state.loaded && load());
+addEventListener('focus', () => state.loaded && (load(), loadTabs().then(renderTabs)));
+initTabBar(document.getElementById('tabs'), { here: () => null });
+loadTabs().then(renderTabs);
 initTips();
 load().catch((e) => toast(e.message, { error: true }));

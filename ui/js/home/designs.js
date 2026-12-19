@@ -1,6 +1,7 @@
 import { attempt, dialog, h, menu, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { isNative, post } from './native.js';
+import { openProject } from '../tabbar.js';
 
 /** The designs as cards or rows, and what can be done to one. */
 
@@ -23,11 +24,10 @@ export const api = (method, url, body) =>
     return out;
   });
 
+/** Opens a design on its tab, in this window. */
 export async function openDesign(d) {
   if (d.missing) return toast(`${home(d.repo)} has no taste folder any more.`, { error: true });
-  if (isNative()) return post({ type: 'open', repo: d.repo });
-  const r = await attempt(() => api('POST', '/api/home/open', { repo: d.repo }));
-  if (r?.url) location.assign(r.url);
+  return openProject(d.repo);
 }
 
 function confirmDelete(d, done) {
