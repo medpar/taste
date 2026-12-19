@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if let existing = windows.first(where: { $0.project == dir }) {
             existing.window.makeKeyAndOrderFront(nil)
+            existing.revive()
             return
         }
         guard hasTaste(dir.path) else {

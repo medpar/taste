@@ -6,7 +6,7 @@ final class CanvasWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WK
     let project: URL
     let window: NSWindow
     private let web: WKWebView
-    private let server = Server()
+    private var server = Server()
     private let status = NSTextField(labelWithString: "")
     var onClose: ((CanvasWindow) -> Void)?
 
@@ -67,10 +67,22 @@ final class CanvasWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WK
         window.setFrameAutosaveName("taste." + project.path)
         window.makeKeyAndOrderFront(nil)
 
-        // The first time, macOS asks whether Taste may read the folder the project is in, and the server waits for the answer.
+        connect()
+    }
+
+    /// Shows the canvas that runs for this project, starting one when there is none.
+    private func connect() {
+        server.stop()
+        server = Server()
+        web.isHidden = true
+        status.isHidden = false
+        status.stringValue = "Opening \(project.lastPathComponent)"
+        let name = project.lastPathComponent
+
+        // Starting the server from the app reads the project folder, and the first time macOS asks about that.
         let waiting = DispatchWorkItem { [weak self] in
             guard let self, self.web.isHidden else { return }
-            self.status.stringValue = "Opening \(project.lastPathComponent)\n\nIf macOS asks whether Taste may access this folder, choose Allow."
+            self.status.stringValue = "Opening \(name)\n\nIf macOS asks whether Taste may access this folder, choose Allow."
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: waiting)
 
@@ -85,13 +97,29 @@ final class CanvasWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WK
                 self.status.isHidden = false
                 let denied = failure.message.contains("EPERM") || failure.message.localizedCaseInsensitiveContains("operation not permitted")
                 self.status.stringValue = denied
-                    ? "Taste is not allowed to read \(project.lastPathComponent).\n\nTurn it on in System Settings, Privacy & Security, Files and Folders, then open the project again."
+                    ? "Taste is not allowed to read \(name).\n\nTurn it on in System Settings, Privacy & Security, Files and Folders, or run taste open in the project."
                     : failure.message
             }
         }
     }
 
-    func reload() { web.reload() }
+    /// Reloads the canvas, or finds it again when the server the window showed is gone.
+    func reload() { refresh(reloading: true) }
+
+    /// Called when the project is opened again while its window is up.
+    func revive() { refresh(reloading: false) }
+
+    private func refresh(reloading: Bool) {
+        Server.running(project: project) { [weak self] url in
+            guard let self else { return }
+            guard let url else { return self.connect() }
+            if self.web.url?.port != url.port {
+                self.web.load(URLRequest(url: url))
+            } else if reloading {
+                self.web.reload()
+            }
+        }
+    }
 
     func close() {
         server.stop()

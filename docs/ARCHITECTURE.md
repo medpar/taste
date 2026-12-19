@@ -32,6 +32,14 @@ the MCP server call the same functions; the Mac app is a window around the
 same page. One runtime dependency (esbuild, used only for JSX screens), no
 build step, no framework in the UI.
 
+Running canvases are listed in `~/.taste/servers.json`. `taste open` starts
+the server from the terminal (`serve --exit-when-idle`) and then opens the
+app, which looks the project up in that list and shows the canvas it finds;
+it starts a server of its own (`serve --exit-with-parent`) only when there is
+none, as when it is opened from the Dock. A server started for a window
+leaves 30 seconds after the last window stops listening, and takes its
+Chrome with it.
+
 ## How a screen gets on the canvas
 
 ```

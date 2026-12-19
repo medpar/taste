@@ -1,11 +1,36 @@
 import Foundation
 
-/// One `taste serve` process for one project. Reports the canvas URL once the server prints it.
+/// The canvas server of one project: the one that already runs for it, or a `taste serve` process of its own.
+/// Reports the canvas URL once it is known.
 final class Server {
-    private let process = Process()
+    private var process: Process?
     private let input = Pipe()
     private var buffer = Data()
     private var reported = false
+
+    /// Where the command-line tool lists the canvases that are running now.
+    private static var registry: URL {
+        let home = ProcessInfo.processInfo.environment["TASTE_HOME"] ?? NSHomeDirectory() + "/.taste"
+        return URL(fileURLWithPath: home).appendingPathComponent("servers.json")
+    }
+
+    /// The canvas that already runs for this project, if one does. `taste open` starts one before it opens the app,
+    /// so the app has nothing to read from the project folder itself.
+    static func running(project: URL, done: @escaping (URL?) -> Void) {
+        let wanted = [project.appendingPathComponent("taste"), project].map { $0.resolvingSymlinksInPath().path }
+        guard let data = try? Data(contentsOf: registry),
+              let all = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]],
+              let (root, entry) = all.first(where: { wanted.contains(URL(fileURLWithPath: $0.key).resolvingSymlinksInPath().path) }),
+              let port = entry["port"] as? Int, let pid = entry["pid"] as? Int, kill(pid_t(pid), 0) == 0,
+              let url = URL(string: "http://127.0.0.1:\(port)")
+        else { return done(nil) }
+        var request = URLRequest(url: url.appendingPathComponent("api/ping"))
+        request.timeoutInterval = 1.5
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            DispatchQueue.main.async { done(body?["root"] as? String == root ? url : nil) }
+        }.resume()
+    }
 
     /// Where node and the Taste CLI live. Written into Info.plist when the app is built.
     static var node: String {
@@ -25,9 +50,18 @@ final class Server {
                 done(result)
             }
         }
+        Server.running(project: project) { [weak self] url in
+            if let url { return finish(.success(url)) }
+            self?.launch(project: project, finish: finish)
+        }
+    }
+
+    private func launch(project: URL, finish: @escaping (Result<URL, Failure>) -> Void) {
         guard FileManager.default.fileExists(atPath: Server.cli) else {
             return finish(.failure(Failure("Taste cannot find its command-line tool at \(Server.cli). Build the app again from the Taste folder: npm run mac")))
         }
+        let process = Process()
+        self.process = process
         let output = Pipe()
         let errors = Pipe()
         process.executableURL = URL(fileURLWithPath: Server.node)
@@ -62,8 +96,10 @@ final class Server {
         }
     }
 
-    /// Closing stdin tells the server to shut down cleanly; terminate covers the case where it does not.
+    /// Closing stdin tells a server of our own to shut down cleanly; terminate covers the case where it does not.
+    /// A canvas somebody else started is left alone: it stops by itself once no window shows it.
     func stop() {
+        guard let process else { return }
         try? input.fileHandleForWriting.close()
         if process.isRunning { process.terminate() }
     }

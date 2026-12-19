@@ -27,6 +27,12 @@ export function findChrome() {
   return CANDIDATES.concat(CANDIDATES.slice(0, 5).map((p) => path.join(os.homedir(), p))).find(exists) || null;
 }
 
+/** Every Chrome this process started and that still runs. None outlives it, however the process ends. */
+const started = new Set();
+process.on('exit', () => {
+  for (const proc of started) proc.kill();
+});
+
 function start(bin, dir, headless) {
   mkdirp(dir);
   const args = [
@@ -44,6 +50,8 @@ function start(bin, dir, headless) {
     'about:blank',
   ].filter(Boolean);
   const proc = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  started.add(proc);
+  proc.once('exit', () => started.delete(proc));
   const ready = new Promise((resolve, reject) => {
     let buf = '';
     const timer = setTimeout(() => reject(new TasteError('Chrome did not start within 15 seconds.')), 15000);
@@ -186,11 +194,16 @@ export async function launch({ headless = true } = {}) {
     newPage,
     process: proc,
     async close() {
+      const gone = new Promise((resolve) => (proc.exitCode !== null || proc.signalCode ? resolve() : proc.once('exit', resolve)));
       await send('Browser.close').catch(() => {});
       try {
         ws.close();
       } catch {}
       proc.kill();
+      // Chrome gets a moment to put its profile away; one that will not leave is ended.
+      const force = setTimeout(() => proc.kill('SIGKILL'), 3000);
+      await gone;
+      clearTimeout(force);
       if (scratch) fs.rm(scratch, { recursive: true, force: true }, () => {});
     },
   };

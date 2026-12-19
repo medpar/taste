@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../src/server/index.js';
@@ -50,4 +53,37 @@ test('speaks MCP over stdio', async (t) => {
   assert.ok(JSON.stringify(tools).length < 6000, 'tool definitions stay cheap to load');
   send({ id: 3, method: 'tools/call', params: { name: 'taste_status', arguments: {} } });
   assert.match((await next()).result.content[0].text, /app\/home\.html/);
+});
+
+test('a canvas started for a window lists itself, then leaves once no window shows it', async (t) => {
+  const project = tempProject(t);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/taste.js', import.meta.url)), 'serve', '--project', project.repo, '--port', '0', '--exit-when-idle'], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, TASTE_HOME: home, TASTE_IDLE_MS: '400' },
+  });
+  t.after(() => child.kill());
+  const url = await new Promise((resolve) => {
+    let out = '';
+    child.stdout.on('data', (d) => {
+      out += d;
+      const m = out.match(/TASTE_URL (\S+)/);
+      if (m) resolve(m[1]);
+    });
+  });
+  const listed = JSON.parse(fs.readFileSync(path.join(home, 'servers.json'), 'utf8'));
+  assert.equal(`http://127.0.0.1:${listed[project.root].port}`, url);
+
+  // A connected canvas keeps it up well past the idle time.
+  const events = new AbortController();
+  const stream = await fetch(`${url}/api/events`, { signal: events.signal });
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.equal((await (await fetch(`${url}/api/ping`)).json()).ok, true);
+
+  events.abort();
+  await stream.body?.cancel().catch(() => {});
+  const code = await new Promise((resolve) => child.on('exit', resolve));
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'servers.json'), 'utf8')), {});
 });
