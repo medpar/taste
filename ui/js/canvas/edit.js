@@ -56,12 +56,22 @@ export function pickAfterReload(id, at, edit = false) {
   next = at == null ? null : { item: id, at, edit };
 }
 
+/** Picks a node in a screen that has just loaded. A JSX screen says it is ready before it has drawn, so this tries a few times. */
+async function pickSoon(id, q, still = () => true) {
+  let r = null;
+  for (let n = 0; n < 6 && !r && still(); n++) {
+    if (n) await new Promise((ok) => setTimeout(ok, 120));
+    r = await frames.pickNode(id, q);
+  }
+  return r;
+}
+
 /** After a screen reloads, finds the picked element again in the new document. */
 export async function refreshElement(id) {
   if (next?.item === id) {
     const want = next;
     next = null;
-    const r = await frames.pickNode(id, { at: want.at });
+    const r = await pickSoon(id, { at: want.at });
     if (!r) return;
     setElement(id, r);
     setPanel('inspect');
@@ -70,8 +80,8 @@ export async function refreshElement(id) {
   }
   const el = S.element;
   if (!el || el.item !== id) return;
-  const r = await frames.pickNode(id, { anchor: el.anchor });
-  if (r && S.element?.item === id) {
+  const r = await pickSoon(id, { anchor: el.anchor }, () => S.element === el);
+  if (r && S.element === el) {
     Object.assign(S.element, { i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node });
     emit('element');
   }
@@ -96,6 +106,11 @@ export async function write(it, node, edit, label) {
       const u = await api('PUT', '/api/file', { id: it.id, ...back });
       back = { content: u.previous, expect: u.version };
     },
+  });
+  // The panel reads the element again, so it shows what was written; the next edit then builds on this version.
+  refreshElement(it.id).then(() => {
+    const n = S.element?.item === it.id ? S.element.node : null;
+    if (n?.src?.at === node.src.at && r.version) n.version = r.version;
   });
   return r;
 }
