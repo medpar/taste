@@ -1,0 +1,74 @@
+---
+title: Agents
+description: How Claude Code, Codex, Gemini and others read and change your designs.
+---
+
+An agent works on Taste the way it works on the rest of your code: it reads
+and edits files. The `taste` command and the MCP server are only for what a
+file cannot do, such as a screenshot, the list of comments or a sync of live
+screens.
+
+## Connect them
+
+```bash
+taste agents install
+```
+
+| Agent | How Taste registers itself |
+| --- | --- |
+| Claude Code | `claude mcp add taste`, for your user |
+| Codex | A `[mcp_servers.taste]` table in `~/.codex/config.toml` |
+| Gemini CLI | `mcpServers.taste` in `~/.gemini/settings.json` |
+| Antigravity | `mcpServers.taste` in `~/.gemini/antigravity/mcp_config.json` |
+| Cursor | `mcpServers.taste` in `~/.cursor/mcp.json` |
+
+The server is started with absolute paths, because desktop agents do not get
+your shell's `PATH`. Run `taste agents print` to see each command without
+changing anything. Any other agent with a shell can use the `taste` command
+directly.
+
+`taste init` writes the guide to `taste/AGENTS.md` and adds a one-line
+pointer to it in your project's `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, so an
+agent that never loads the MCP still knows the rules. `taste guide --write`
+brings that guide up to date after you update Taste.
+
+## MCP tools
+
+| Tool | What it is for |
+| --- | --- |
+| `taste_status` | Pages, screens with their file paths, comment counts. Called first. |
+| `taste_guide` | How the `taste/` folder works and how to edit designs in it. |
+| `taste_comments` | Open comments, each with the screen file, line and element. |
+| `taste_comment_update` | Mark comments addressed with what changed, or reply. Never close. |
+| `taste_screenshot` | Render a screen, or one element of it, to check the work. |
+| `taste_inspect` | The layer tree of a screen, or one element's computed styles and matching tokens. |
+| `taste_sync` | Capture live screens again and list what changed. |
+| `taste_fork` | Turn a live screen into an editable draft. |
+| `taste_tokens` | List, set, import, export and check tokens. |
+| `taste_references` | The reference images and notes on the canvas. |
+| `taste_selection` | What you have selected on the canvas right now. |
+
+## What a session looks like
+
+> **You:** Read the Taste comments and fix them.
+
+The agent calls `taste_status` and `taste_comments`, opens
+`taste/pages/app/01-departures.html` at the line each comment names, edits
+it, renders the screen with `taste_screenshot` to check, and calls
+`taste_comment_update` with `address` and a sentence on what changed. Then
+you press <kbd>⇧R</kbd>.
+
+To start from what you are looking at, select something on the canvas and
+say "change what I selected": `taste_selection` tells the agent which screen
+and element you mean.
+
+## The rules agents follow
+
+The guide (`taste guide`) asks agents to:
+
+- read a screen file again before changing it, since you may have edited it
+  on the canvas;
+- use the project's tokens and classes, and fold inline styles you added
+  into them when they touch that element;
+- check every change with a screenshot or `taste inspect`;
+- mark comments addressed, and leave closing them to you.

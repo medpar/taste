@@ -1,0 +1,43 @@
+---
+title: Live screens
+description: Your running app on the canvas, and what changed since you last looked.
+---
+
+A live screen is a route of your running app, shown on the canvas at a fixed
+width. It is a small `.live.json` file that says where the app is, so the
+canvas always shows the real thing.
+
+```bash
+taste add live app /settings              # one route
+taste add live app /orders --width 390    # a phone width
+taste discover                            # every Next.js route at once
+```
+
+## Sync
+
+```bash
+taste sync
+```
+
+Sync captures every live screen again and flags the ones that look
+different from the last capture, on the canvas and in the output. The
+**Sync** button in the toolbar does the same, and <kbd>⇧S</kbd> too.
+
+## Fork a screen to redesign it
+
+```bash
+taste fork app/settings --as settings-v2
+```
+
+Forking saves the running page as an HTML draft, with your app's own class
+names and stylesheets, next to the live one. Change it on the canvas or ask
+your agent to, and port it back to your code when you are happy.
+
+## Apps behind a sign-in
+
+```bash
+taste login http://localhost:3000
+```
+
+This opens a browser window where you sign in once. Taste keeps that
+browser profile on your machine for its captures.

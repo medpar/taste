@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 250" width="960" height="250">
+  <rect x="20" y="30" width="260" height="120" rx="14" fill="#ffffff" stroke="rgba(20,22,26,0.16)" stroke-width="1.2"/>
+  <circle cx="54" cy="66" r="13" fill="#eda30f"/>
+  <text x="54" y="71" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17181b" text-anchor="middle">1</text>
+  <text x="78" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="650" fill="#17181b" text-anchor="start">You comment</text>
+  <text x="44" y="106" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#5b6068" text-anchor="start">on an element of a screen</text>
+  <text x="44" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#5b6068" text-anchor="start">Status: open</text>
+  <defs><marker id="a28685344" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6068"/></marker></defs>
+  <line x1="286" y1="85" x2="344" y2="85" stroke="#5b6068" stroke-width="1.5" marker-end="url(#a28685344)"/>
+  <rect x="350" y="30" width="260" height="120" rx="14" fill="#ffffff" stroke="rgba(20,22,26,0.16)" stroke-width="1.2"/>
+  <circle cx="384" cy="66" r="13" fill="#1f9d59"/>
+  <text x="384" y="71" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17181b" text-anchor="middle">2</text>
+  <text x="408" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="650" fill="#17181b" text-anchor="start">Your agent edits</text>
+  <text x="374" y="106" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#5b6068" text-anchor="start">the file and says what changed</text>
+  <text x="374" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#5b6068" text-anchor="start">Status: addressed</text>
+  <defs><marker id="a61685674" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6068"/></marker></defs>
+  <line x1="616" y1="85" x2="674" y2="85" stroke="#5b6068" stroke-width="1.5" marker-end="url(#a61685674)"/>
+  <rect x="680" y="30" width="260" height="120" rx="14" fill="#ffffff" stroke="rgba(20,22,26,0.16)" stroke-width="1.2"/>
+  <circle cx="714" cy="66" r="13" fill="#9aa0a6"/>
+  <text x="714" y="71" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17181b" text-anchor="middle">3</text>
+  <text x="738" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="650" fill="#17181b" text-anchor="start">You review</text>
+  <text x="704" y="106" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#5b6068" text-anchor="start">and close it, in one pass</text>
+  <text x="704" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#5b6068" text-anchor="start">Status: closed</text>
+  
+  <defs><marker id="back" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6068"/></marker></defs>
+  <path d="M810 156 V200 H150 V160" fill="none" stroke="#5b6068" stroke-width="1.5" stroke-dasharray="5 5" marker-end="url(#back)"/>
+  <text x="480" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#5b6068" text-anchor="middle">Reopen with a note when it is not right yet</text>
+</svg>

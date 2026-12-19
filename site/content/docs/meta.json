@@ -1,0 +1,19 @@
+{
+  "title": "Docs",
+  "pages": [
+    "---Start---",
+    "index",
+    "quickstart",
+    "---Use the canvas---",
+    "canvas",
+    "editing",
+    "comments",
+    "live-screens",
+    "tokens",
+    "---With your agent---",
+    "agents",
+    "cli",
+    "format",
+    "mac-app"
+  ]
+}

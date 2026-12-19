@@ -1,0 +1,55 @@
+---
+title: Design tokens
+description: Import, edit, check and export your design system.
+---
+
+<Shot name="tokens" alt="The tokens panel listing colour, type and spacing tokens with their values, and checks for contrast and duplicates" />
+
+Tokens live in `taste/tokens/` as DTCG files, and every screen on the canvas
+gets them as CSS custom properties, so a change shows everywhere at once.
+
+## Import
+
+```bash
+taste tokens import src/styles/globals.css
+taste tokens import tokens.json            # DTCG or Tokens Studio
+taste tokens import https://example.com/tokens.json
+```
+
+`taste init` already reads the custom properties of your global stylesheet.
+A value set again under another selector, such as `.dark`, comes in as a
+scope of the same token.
+
+## Edit
+
+In the Tokens tab (<kbd>⇧T</kbd>) click a value to change it, or add a new
+token with <kbd>+</kbd>. From the terminal:
+
+```bash
+taste tokens set --accent "#0b5f6a"
+taste tokens set --surface "#111315" --scope ".dark"
+taste tokens rm --old-blue
+```
+
+## Check
+
+```bash
+taste tokens lint
+```
+
+Lint reports text and surface pairs below WCAG contrast, tokens that share a
+value, colours so close they should be one, colours written out in your
+screens that a token already holds, spacing off a 2 px grid, too many corner
+radii, colours missing from the other theme, and tokens nothing uses. The
+same checks show at the bottom of the Tokens tab.
+
+## Export
+
+```bash
+taste tokens export --format css
+taste tokens export --format tailwind      # a Tailwind v4 @theme block
+taste tokens export --format dtcg
+taste tokens export --format design-md     # DESIGN.md for agents
+```
+
+Add `--write` to write the file into your project, or `--out <file>`.

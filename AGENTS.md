@@ -45,6 +45,8 @@ decide most questions:
 | `mac/` | The macOS shell: a small Swift app around the same canvas. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |
 | `test/` | `node --test` suites: tokens, canvas files, the server and the MCP. |
+| `site/` | The website and docs (Fumadocs on Next.js, a static export). Its own `package.json`; nothing in Taste depends on it. `content/docs/` holds the pages; `format.md` is generated from `docs/FORMAT.md`. `npm run shots` and `npm run diagrams` redraw the images the README uses too. |
+| `.github/workflows/site.yml` | Builds `site/` and publishes it to GitHub Pages on every push to `main`. |
 
 ## How to work here
 
@@ -65,6 +67,9 @@ decide most questions:
   at the canvas in a browser; do not ship a UI change you have not seen.
 - Write for the person using it: sentence case, plain verbs, no marketing copy
   in the interface.
+- When a change alters what a person sees or types (a tool, a shortcut, a
+  command, a panel), update the page in `site/content/docs/` that describes
+  it, and the README if it lists it.
 
 ## UI rules
 
@@ -90,6 +95,7 @@ npm test             # core tests
 npm run demo         # the sample project on http://127.0.0.1:4600
 npm run mac          # build mac/build/Taste.app
 node bin/taste.js help
+cd site && npm install && npm run dev   # the website, on Node 22.18 or newer
 ```
 
 The installed app carries a copy of `bin/`, `src/` and `ui/`. `taste open`

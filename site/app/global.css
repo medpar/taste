@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* Taste's own palette: cool greys like the canvas, and the icon's blue for what is active. */
+@theme inline {
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+:root {
+  --color-fd-background: #f6f7f9;
+  --color-fd-foreground: #17181b;
+  --color-fd-muted: #eceef1;
+  --color-fd-muted-foreground: #5b6068;
+  --color-fd-popover: #ffffff;
+  --color-fd-card: #ffffff;
+  --color-fd-border: rgba(20, 22, 26, 0.1);
+  --color-fd-primary: #2a66e0;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #eceef1;
+  --color-fd-accent: rgba(20, 22, 26, 0.06);
+  --color-fd-ring: #3d7bf7;
+  --taste-ground: #e6e8eb;
+  --taste-line: rgba(20, 22, 26, 0.12);
+  --taste-pin: #eda30f;
+}
+
+.dark {
+  --color-fd-background: #141517;
+  --color-fd-foreground: #ececee;
+  --color-fd-muted: #1d1e21;
+  --color-fd-muted-foreground: #a2a7ae;
+  --color-fd-popover: #1b1c1f;
+  --color-fd-card: #1b1c1f;
+  --color-fd-border: rgba(255, 255, 255, 0.09);
+  --color-fd-primary: #7ba5ff;
+  --color-fd-primary-foreground: #0d1526;
+  --color-fd-secondary: #1d1e21;
+  --color-fd-accent: rgba(255, 255, 255, 0.07);
+  --color-fd-ring: #5a92ff;
+  --taste-ground: #0e0f10;
+  --taste-line: rgba(255, 255, 255, 0.1);
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* A screenshot pair: the one that matches the theme shows. */
+.dark .shot-light,
+html:not(.dark) .shot-dark {
+  display: none;
+}

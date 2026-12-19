@@ -1,103 +1,157 @@
-# Taste
+<p align="center">
+  <img src="ui/icon.svg" width="72" height="72" alt="">
+</p>
 
-A design canvas your coding agents can read and write.
+<h1 align="center">Taste</h1>
 
-Your screens are small files in a `taste/` folder inside your project. You
-look at them on an infinite canvas, click an element and say what should
-change, paste references next to it, and edit design tokens. Your agent
-(Claude Code, Codex, Gemini, Cursor, anything with a shell) edits the same
-files, then you review what it did in one pass.
+<p align="center">
+  <strong>The design canvas your coding agent can use.</strong><br>
+  Your screens live as small files in your repo. Comment on any element, and
+  Claude Code, Codex or Gemini edits the file.
+</p>
 
-- **Real DOM, not drawings.** Drafts use your project's own CSS and
-  components, so a finished design is ported, not translated.
-- **Your running app on the canvas.** Live screens render real routes;
-  `taste sync` tells you which ones changed.
-- **Comments attached to elements.** The agent gets the file, the line and
-  the element for each one.
-- **Design tokens** imported from CSS, DTCG or Tokens Studio; exported to
-  CSS, Tailwind v4, DTCG and `DESIGN.md`; checked for contrast and drift.
-- **Local and small.** One Node process, one dependency, no account.
+<p align="center">
+  <a href="https://medpar.github.io/taste/docs/quickstart/">Quick start</a> ·
+  <a href="https://medpar.github.io/taste/docs/">Documentation</a> ·
+  <a href="https://medpar.github.io/taste/">Website</a>
+</p>
 
-## Install
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/shots/canvas-dark.webp">
+  <img src="site/public/shots/canvas-light.webp" alt="The Taste canvas: a screen of a harbour app with comment pins, the page list and the open comments">
+</picture>
 
-Needs Node 22 or newer and, for thumbnails and screenshots, a Chrome-based
-browser.
+## Why Taste
+
+Design tools keep your screens in their own cloud, in their own format. Your
+coding agent can't open them, so every design goes through a hand-off and gets
+rebuilt by hand.
+
+Taste keeps each design as a small file in a `taste/` folder in your project:
+a screen is HTML or JSX that uses your own CSS, a comment is a JSON file, your
+tokens are DTCG. You see and edit them on an infinite canvas. Your agent edits
+the same files with the tools it already has. Nothing is translated, nothing
+is metered, and `git diff` shows every change.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/diagrams/how-it-fits-dark.svg">
+  <img src="site/public/diagrams/how-it-fits-light.svg" alt="You use the canvas and your agent uses files, the CLI or MCP; both work on the taste folder in your repository, which also renders your running app">
+</picture>
+
+## From a comment to a change in the code
+
+Point at what is wrong and say why. Your agent gets the file, the line and
+the element, changes it, checks it with a screenshot and says what it did.
+You look once and close it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/diagrams/review-loop-dark.svg">
+  <img src="site/public/diagrams/review-loop-light.svg" alt="A comment goes from open, when you write it, to addressed, when your agent has changed the file, to closed, when you accept it; reopening sends it back">
+</picture>
+
+```
+$ taste comments
+2 open, 0 addressed (waiting for review), 0 closed
+
+c1 [open] taste/pages/app/01-departures.html:16  <button.btn.btn-primary> "Schedule a departure"
+  Too loud next to the title. Try the secondary style.
+
+c2 [open] taste/pages/app/01-departures.html:20  <div.stat> "3 waiting for a pilot"
+  This is the number dispatch acts on. Make it stand out.
+```
+
+## Edit it like a design tool
+
+The canvas renders real browser DOM, and every edit lands in the screen file.
+Pick any element, walk the tree with Tab and Enter, and change its size,
+layout, spacing, radius, fill, border, shadow and type. Draw screens,
+rectangles and text; duplicate, reorder and delete; undo anything.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/shots/edit-dark.webp">
+  <img src="site/public/shots/edit-light.webp" alt="An element picked inside a screen with its name and size, the layer tree on the left and the design panel on the right">
+</picture>
+
+## What else it does
+
+- **Live screens.** Put your running app's routes on the canvas.
+  `taste sync` captures them again and tells you which changed.
+- **Fork to redesign.** `taste fork` turns a live screen into an editable
+  draft with your app's own class names.
+- **Design tokens.** Import from CSS, DTCG or Tokens Studio. Export CSS,
+  Tailwind v4, DTCG and a `DESIGN.md`. Check contrast and drift.
+- **Moodboards.** Paste images and notes next to the screens they are about;
+  your agent reads them with `taste refs`.
+- **Local and light.** One Node process, one dependency, no account.
+
+## Quick start
+
+You need Node 22 or newer. Thumbnails, screenshots and live screens use a
+Chrome-based browser, which Taste finds on its own.
 
 ```bash
-git clone git@github.com:medpar/taste.git && cd taste && npm install && npm link
+npm install -g github:medpar/taste
 ```
 
 ```bash
 taste agents install
 ```
 
-The second command registers the MCP server with Claude Code, Codex, Gemini
-CLI, Antigravity and Cursor. The Mac app is optional:
-
-```bash
-bash mac/build.sh --install
-```
-
-`taste open` starts the canvas from your terminal and shows it in the app, so
-nothing asks for permission, and the canvas stops by itself half a minute
-after you close the window.
-
-Opened from the Dock or Finder instead, the app starts the canvas itself from
-the copy of Taste it carries. A folder you open through Finder or File, Open
-is readable without a question. macOS asks about Documents or Desktop once
-when the app reopens a project there on its own, or when a project reads
-outside its own folder (a `node_modules` linked from another checkout, say).
-Rebuild the app after changing Taste's source, since it carries a copy.
-
-## Use it in a project
-
 ```bash
 cd your-project && taste init && taste open
 ```
 
-`taste init` creates `taste/`, reads your tokens from the global stylesheet
-and adds a pointer to your `AGENTS.md`. Then:
+`taste agents install` registers the Taste MCP server with Claude Code,
+Codex, Gemini CLI, Antigravity and Cursor. `taste init` creates `taste/`
+with a guide for agents and reads your tokens from your global stylesheet.
+Then ask your agent for a screen, or run `taste discover` to put your
+Next.js routes on the canvas.
 
-| You want | Do |
-| --- | --- |
-| Your current screens on the canvas | `taste discover` (Next.js routes) or `taste add live <page> /route` |
-| A draft to redesign an existing screen | `taste fork <live screen>` |
-| A new screen | Ask your agent; it writes `taste/pages/<page>/name.html` |
-| Changes | Press `C`, click the element, type, Enter |
-| The agent to act | "Read the Taste comments and fix them" (or the Copy prompt button) |
-| To review | Press `R`: Enter accepts, `R` sends back with a note |
-| The design in your codebase | Ask the agent to port the draft, then `taste sync` |
+To work on Taste itself, clone the repository and run
+`npm install && npm link` in it. The optional Mac app builds with
+`bash mac/build.sh --install`.
 
 ## On the canvas
 
 | Key | Action |
 | --- | --- |
-| `V` `C` `N` `H` | Select, comment, note, hand |
-| Space + drag, scroll | Pan |
-| Pinch, ⌘ scroll, ⌘+ ⌘− | Zoom |
-| ⇧1, ⇧2 | Fit everything, fit the selection |
-| Click a selected screen | Pick an element: its file, line and styles |
-| Double-click a screen | Use it: scroll, hover, click through states |
-| ⌘V or drop | Paste an image as a reference, text as a note |
-| `R` | Review the comments |
-| `I` `T` | Inspect, tokens |
-| ⇧S | Sync the live screens |
+| `V` `H` | Move, hand |
+| `F` `R` `T` | Draw a screen, a rectangle, a line of text |
+| `C` `N` | Comment, sticky note |
+| Click a selected screen | Pick an element inside it |
+| `Tab` `⇧Tab` `Enter` `⇧Enter` | Next, previous, into, out of the element |
+| `⌘D` `⌫` `↑` `↓` | Duplicate, delete, reorder the element |
+| `⌘Z` `⇧⌘Z` | Undo, redo |
+| `⇧1` `⇧2` `⌘0` | Fit everything, fit the selection, actual size |
+| `⇧R` | Review what your agent addressed |
+| `I` `⇧T` | Inspect, tokens |
+| `⇧S` | Sync the live screens |
 
-## Commands
+The full list is in the [canvas docs](https://medpar.github.io/taste/docs/canvas/).
 
-`taste help` lists them all. The ones an agent uses most:
+## For agents
+
+An agent works on Taste the way it works on code: it reads and edits files.
+The CLI and the MCP server cover what a file cannot do.
 
 ```
 taste comments                 open comments with file, line and element
 taste address c3 "what changed"
-taste shot <screen>            render a screen to a PNG
+taste shot <screen>            render a screen to a PNG and look at it
+taste inspect <screen> [sel]   the layer tree, or one element's styles and tokens
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|import|export|lint]
 ```
 
+See [Agents](https://medpar.github.io/taste/docs/agents/) and the
+[command reference](https://medpar.github.io/taste/docs/cli/).
+
 ## More
 
-- [AGENTS.md](AGENTS.md): how this repository is organised.
+- [Documentation](https://medpar.github.io/taste/docs/)
+- [docs/FORMAT.md](docs/FORMAT.md): the `taste/` folder, file by file. Other
+  projects commit these files, so it is a stable contract.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): why it is built this way.
-- [docs/FORMAT.md](docs/FORMAT.md): the `taste/` folder, file by file.
+- [AGENTS.md](AGENTS.md): how this repository is organised, for people and
+  agents working on Taste.

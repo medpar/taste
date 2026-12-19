@@ -1,0 +1,80 @@
+---
+title: Quick start
+description: Install Taste, open your project on the canvas and connect your agent.
+---
+
+You need Node 22 or newer. Thumbnails, screenshots and live screens use a
+Chrome-based browser (Chrome, Brave, Edge, Arc or Chromium), which Taste
+finds on its own.
+
+<Steps>
+<Step>
+
+### Install
+
+```bash
+npm install -g github:medpar/taste
+```
+
+This puts the `taste` command on your path. To work on Taste itself, clone
+the repository instead and run `npm install && npm link` in it.
+
+</Step>
+<Step>
+
+### Connect your agents
+
+```bash
+taste agents install
+```
+
+This registers the Taste MCP server with every agent it finds: Claude Code,
+Codex, Gemini CLI, Antigravity and Cursor. `taste agents print` shows the
+commands instead, if you would rather add them yourself.
+
+</Step>
+<Step>
+
+### Open a project
+
+```bash
+cd your-project
+taste init
+taste open
+```
+
+`taste init` creates `taste/` with a guide for agents in
+`taste/AGENTS.md`, reads your tokens from your global stylesheet, and points
+your own `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` at the guide, so every agent
+knows the folder is there. `taste open` starts the canvas and opens it in the Mac app if you
+have it, or in your browser.
+
+</Step>
+<Step>
+
+### Put your screens on the canvas
+
+```bash
+taste discover            # a live screen for every Next.js route
+taste add live app /settings
+```
+
+Or ask your agent for a new screen. It writes
+`taste/pages/<page>/<name>.html` and the screen appears on the canvas by
+itself.
+
+</Step>
+<Step>
+
+### Ask for a change
+
+Press <kbd>C</kbd>, click the element, type what should change and press
+Enter. Then tell your agent:
+
+> Read the Taste comments and fix them.
+
+The **Copy prompt for your agent** button in the comments panel copies that
+for you. When the agent is done, press <kbd>⇧R</kbd> to review.
+
+</Step>
+</Steps>

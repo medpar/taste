@@ -1,0 +1,55 @@
+---
+title: Introduction
+description: Taste is a design canvas that lives in your repository, so your coding agent can read and change every screen.
+---
+
+<Shot name="canvas" alt="The Taste canvas with three screens of a sample app, comment pins on them, and the comments panel open" />
+
+Taste keeps your designs as small files in a `taste/` folder inside your
+project. You see them on an infinite canvas, comment on any element, paste
+references next to them and edit your design tokens. Your coding agent edits
+the same files with the tools it already has, then you review what it did in
+one pass.
+
+## Why it works this way
+
+**Files are the design.** A screen is an HTML or JSX file, a comment is a
+small JSON file, a token set is a DTCG file. There is no database and no
+hidden state, so an agent can read any of it in one call and `git diff` shows
+every change.
+
+**The canvas renders real browser DOM.** Drafts use your project's own CSS
+and components. When a design is done, bringing it back to the codebase is a
+copy, not a translation.
+
+**It is light.** One Node process on your machine, one dependency, no
+account and nothing in the cloud.
+
+<Diagram name="how-it-fits" alt="You use the canvas and your agent uses files, the CLI or MCP; both work on the taste folder in your repository, which also renders your running app" />
+
+## What you can do
+
+<Cards>
+  <Card title="Draw and edit" href="/docs/editing">
+    Pick any element, change its text, layout, colours and order, and draw
+    rectangles and text. Everything is undoable and lands in the file.
+  </Card>
+  <Card title="Comment and review" href="/docs/comments">
+    Pin a comment to an element. Your agent gets the file, the line and the
+    element, fixes it, and you close it with one key.
+  </Card>
+  <Card title="Keep live screens current" href="/docs/live-screens">
+    Put your running app's routes on the canvas and see which ones changed
+    since you last looked.
+  </Card>
+  <Card title="Own your design tokens" href="/docs/tokens">
+    Import from CSS, DTCG or Tokens Studio, export to CSS, Tailwind v4, DTCG
+    and `DESIGN.md`, and check contrast.
+  </Card>
+</Cards>
+
+## Works with your agent
+
+Taste registers an MCP server with Claude Code, Codex, Gemini CLI,
+Antigravity and Cursor, and every agent with a shell can use the `taste`
+command. See [Agents](/docs/agents).

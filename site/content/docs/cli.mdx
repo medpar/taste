@@ -1,0 +1,66 @@
+---
+title: Command reference
+description: Every taste command. Agents use the same ones.
+---
+
+Every command accepts `--project <dir>`; without it, Taste looks for
+`taste/` in the current folder and its parents. Screens and other items are
+named `<page>/<file>`, and a unique part of the name is enough:
+`taste shot departures` finds `app/01-departures.html`.
+
+## The canvas
+
+| Command | What it does |
+| --- | --- |
+| `taste init [--name <name>]` | Create `taste/` in this project. |
+| `taste open [--browser]` | Open the canvas: the Mac app if installed, else a browser tab. |
+| `taste serve [--port 4600]` | Run the canvas server in the foreground. |
+| `taste status` | Pages, screens and comment counts. |
+| `taste selection` | What is selected on the canvas. |
+
+## Comments
+
+| Command | What it does |
+| --- | --- |
+| `taste comments [--status open\|addressed\|closed\|all] [--page <p>] [--json]` | List comments with their file, line and element. |
+| `taste address <id...> "note"` | Mark comments done, saying what changed. |
+| `taste reply <id> "text"` | Reply without changing the status. |
+| `taste close <id...>` | Accept comments. This is the reviewer's step. |
+| `taste reopen <id...> ["note"]` | Send comments back. |
+| `taste comment <item> "text"` | Leave a note for the reviewer on a screen. |
+
+## Screens
+
+| Command | What it does |
+| --- | --- |
+| `taste shot <item\|page> [--scale 2] [--out file.png] [--selector ".card"]` | Render a screen, a page or one element to a PNG. |
+| `taste inspect <item> [selector] [--depth 6]` | The layer tree of a screen, or one element's computed styles and the tokens they match. |
+| `taste export <item\|page> [--format png\|pdf] [--scale 2]` | Save to `~/Downloads/Taste`. |
+| `taste sync [page]` | Capture live screens again and list what changed. |
+| `taste fork <live item> [--as name]` | Make an editable draft from a live screen. |
+| `taste add page <title>` | Add a page. |
+| `taste add live <page> <route\|url> [--width 390] [--name n]` | Add a live screen. |
+| `taste add note <page> "text"` | Add a sticky note. |
+| `taste discover [--page screens]` | Add a live screen for every Next.js route. |
+| `taste tidy [page]` | Lay the screens out again in rows. |
+| `taste refs [page]` | Reference images and notes. |
+| `taste login <url>` | Sign in to an app once, for live screens. |
+
+## Tokens
+
+| Command | What it does |
+| --- | --- |
+| `taste tokens [--group color]` | List tokens. |
+| `taste tokens set <--name> <value> [--scope ".dark"]` | Set a token. |
+| `taste tokens rm <--name>` | Remove a token. |
+| `taste tokens import <file\|url> [--replace]` | Import from CSS, DTCG or Tokens Studio. |
+| `taste tokens export [--format css\|tailwind\|dtcg\|design-md\|json] [--write\|--out f]` | Export. |
+| `taste tokens lint` | Contrast, duplicates, literals, unused tokens. |
+
+## Agents
+
+| Command | What it does |
+| --- | --- |
+| `taste guide [--write]` | The agent guide for this project. |
+| `taste mcp` | Run the MCP server on stdio. |
+| `taste agents [install\|print]` | Register the MCP with your coding agents. |

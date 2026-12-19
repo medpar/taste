@@ -1,0 +1,35 @@
+---
+title: Mac app
+description: A small native window around the same canvas.
+---
+
+The Mac app is optional. It is a small Swift app that shows the canvas in a
+native window, with its own Dock icon, and nothing more: the canvas is the
+same one you get in a browser.
+
+## Build and install
+
+From a clone of the repository, on a Mac with the Xcode command line tools:
+
+```bash
+bash mac/build.sh --install
+```
+
+This builds `Taste.app` and copies it to `/Applications`.
+
+## How it starts
+
+`taste open` starts the canvas from your terminal and shows it in the app, so
+nothing asks for permission, and the canvas stops by itself half a minute
+after you close the window.
+
+Opened from the Dock or Finder instead, the app starts the canvas itself
+from the copy of Taste it carries. A folder you open with **File, Open** is
+readable without a question. macOS asks about Documents or Desktop once when
+the app reopens a project there on its own, or when a project reads outside
+its own folder.
+
+<Callout>
+  The app carries its own copy of Taste. After updating Taste, build and
+  install the app again.
+</Callout>

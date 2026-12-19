@@ -1,0 +1,70 @@
+---
+title: Editing screens
+description: Pick any element, change it in the design panel, and draw into the file.
+---
+
+<Shot name="edit" alt="An element picked inside a screen, with its outline, name and size on the canvas, the layer tree on the left and the design panel on the right" />
+
+Click a screen to select it, then click again to pick the element under the
+pointer. Before you click, the element under the pointer is outlined, so a
+click picks what it promises. The picked element shows its name and size,
+and the layer tree on the left follows it.
+
+Every change below is written into the screen file at that element's tag,
+and nothing else in the file moves. <kbd>⌘Z</kbd> puts the file back.
+
+## Moving through the tree
+
+| Do | Key |
+| --- | --- |
+| Next or previous sibling | <kbd>Tab</kbd>, <kbd>⇧Tab</kbd> |
+| First child, or edit the text of a text element | <kbd>Enter</kbd> |
+| Parent | <kbd>⇧Enter</kbd> or <kbd>Esc</kbd> |
+| Retype text in place | Double-click it, or <kbd>Enter</kbd> |
+
+## Changing the tree
+
+| Do | Key |
+| --- | --- |
+| Move before or after its sibling | <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>←</kbd> <kbd>→</kbd>) |
+| Duplicate | <kbd>⌘D</kbd> |
+| Delete | <kbd>⌫</kbd> |
+| Copy the markup | <kbd>⌘C</kbd> |
+| Paste markup after it | <kbd>⌘V</kbd> |
+| Draw a box into it | <kbd>R</kbd>, then drag |
+| Add a line of text | <kbd>T</kbd>, then click |
+
+A new rectangle or line of text goes inside the element under the pointer,
+or right after it when that element holds text. It flows with the layout of
+its parent, as it would in your app.
+
+## The design panel
+
+The Inspect tab (<kbd>I</kbd>) shows the picked element's file and line,
+and a panel laid out the way a design tool lays it out:
+
+- **Layout**: width and height, each fixed, hug (fit the content) or fill
+  (stretch in the parent's flow); flow down or across; a 3 × 3 alignment
+  grid; gap, padding, margin; clip content.
+- **Radius**, **blending** (opacity and blend mode), **fill**, **border**
+  and **shadow**.
+- **Text**: size, weight, line height, tracking, colour and alignment.
+- **Selection colours**: every colour used inside the element, with the
+  token that holds it and how often it appears. Click one to copy it.
+
+Fields offer your design tokens as you type, so a change can stay on the
+system. A value set on the element itself shows in blue; the rest are what
+the browser computed.
+
+<Callout title="Inline styles are a first draft">
+  The canvas writes changes as an inline `style` on the element. When your
+  agent next touches that element, it moves the values into tokens and
+  classes, as the Taste guide asks it to.
+</Callout>
+
+## What can be edited
+
+HTML drafts can be edited fully. In JSX drafts you can change text and
+literal class names; styles and classes computed in code are left to your
+agent. Live screens show your running app: fork one with
+`taste fork <screen>` to get a draft you can change.

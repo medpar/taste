@@ -1,0 +1,55 @@
+---
+title: Comments and review
+description: Pin a comment to an element, let your agent fix it, and close it in one pass.
+---
+
+<Diagram name="review-loop" alt="A comment goes from open, when you write it, to addressed, when your agent has changed the file, to closed, when you accept it; reopening sends it back" />
+
+## Leave a comment
+
+Press <kbd>C</kbd> and click any element of a screen, or pick an element and
+type in the comment box of the Inspect tab. A comment is pinned to that
+element. It records the selector, the tag, the text, the React component
+and, for drafts, the file and line, so your agent knows exactly what you
+mean.
+
+Pins are coloured by status: amber is open, green is addressed (waiting for
+you), grey is closed.
+
+## Hand it to your agent
+
+The comments panel has **Copy prompt for your agent**. Paste it in Claude
+Code, Codex or Gemini, or just say "read the Taste comments and fix them".
+The agent reads them with `taste comments` or the MCP, edits the files,
+checks its work with a screenshot, and marks each one addressed with a note
+on what changed.
+
+Agents never close comments. That step is yours.
+
+## Review
+
+<Shot name="review" alt="Review mode: the addressed comment is in focus with the agent's note, and buttons to close or reopen it" />
+
+Press <kbd>⇧R</kbd>, or the Review button, to go through what your agent
+addressed. The canvas zooms to each element in turn.
+
+| Do | Key |
+| --- | --- |
+| Close: the change is right | <kbd>Enter</kbd> |
+| Reopen with a note | <kbd>R</kbd>, type, <kbd>Enter</kbd> |
+| Next, previous | <kbd>J</kbd> <kbd>K</kbd> or the arrow keys |
+| Leave | <kbd>Esc</kbd> |
+
+**Close all addressed** accepts everything at once when you have already
+looked.
+
+## From the terminal
+
+```bash
+taste comments                       # open comments with file, line and element
+taste comments --status addressed
+taste address c3 "Used the secondary button style"
+taste reply c3 "Which one, the ghost or the outline?"
+taste close c3                       # what you would do in review
+taste reopen c3 "Still too loud on mobile"
+```

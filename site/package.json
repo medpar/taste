@@ -1,0 +1,36 @@
+{
+  "name": "taste-site",
+  "private": true,
+  "description": "The Taste website and documentation, built with Fumadocs as a static export for GitHub Pages.",
+  "scripts": {
+    "predev": "node scripts/sync-docs.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/sync-docs.mjs",
+    "build": "next build",
+    "shots": "node scripts/shots.mjs",
+    "diagrams": "node scripts/diagrams.mjs",
+    "types:check": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "cn": "^0.5.2",
+    "fumadocs-core": "17.0.2",
+    "fumadocs-mdx": "16.1.6",
+    "fumadocs-ui": "17.0.2",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
