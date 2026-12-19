@@ -14,24 +14,32 @@ const alive = (pid) => {
   }
 };
 
-export function register(root, port) {
+/** The registry without the entries of canvases that are gone (one that was killed never says goodbye). */
+function read() {
   const all = readJSON(file(), {}) || {};
+  for (const [root, entry] of Object.entries(all)) if (!alive(entry?.pid)) delete all[root];
+  return all;
+}
+
+export function register(root, port) {
+  const all = read();
   all[root] = { port, pid: process.pid };
   writeJSON(file(), all);
 }
 
 export function unregister(root) {
-  const all = readJSON(file(), {}) || {};
-  if (all[root]?.pid === process.pid) {
-    delete all[root];
-    writeJSON(file(), all);
-  }
+  const all = read();
+  if (all[root]?.pid === process.pid) delete all[root];
+  writeJSON(file(), all);
 }
+
+/** The taste/ folders of the canvases running now. */
+export const openRoots = () => Object.keys(read());
 
 /** The URL of the canvas already serving `root`, or null. */
 export async function running(root) {
-  const entry = (readJSON(file(), {}) || {})[root];
-  if (!entry || !alive(entry.pid)) return null;
+  const entry = read()[root];
+  if (!entry) return null;
   const url = `http://127.0.0.1:${entry.port}`;
   try {
     const r = await fetch(`${url}/api/ping`, { signal: AbortSignal.timeout(1200) });

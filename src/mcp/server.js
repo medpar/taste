@@ -1,8 +1,8 @@
-import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { HOME, loadProject } from '../core/project.js';
-import { TasteError, readJSON } from '../core/util.js';
+import { loadProject } from '../core/project.js';
+import { TasteError } from '../core/util.js';
+import { openRoots } from '../server/daemon.js';
 import { TOOLS, toContent } from './tools.js';
 
 /**
@@ -32,7 +32,7 @@ export async function serve(projectDir) {
         return loadProject(dir);
       } catch {}
     }
-    const open = Object.keys(readJSON(path.join(HOME, 'servers.json'), {}) || {});
+    const open = openRoots();
     if (open.length === 1) return loadProject(open[0]);
     throw new TasteError('No taste/ folder found. Run `taste init` in the project, or start this server with `taste mcp --project <dir>`.');
   };
