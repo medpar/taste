@@ -50,6 +50,21 @@ export function sendFile(req, res, file, headers = {}) {
   fs.createReadStream(file).pipe(res);
 }
 
+/** Several files sent as one, such as the scripts injected into every frame. */
+export function sendFiles(req, res, files, headers = {}) {
+  let st;
+  try {
+    st = files.map((f) => fs.statSync(f));
+  } catch {
+    return notFound(res);
+  }
+  const etag = `"${st.map((s) => `${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}`).join('.')}"`;
+  if (req.headers['if-none-match'] === etag) return send(res, 304, '', { etag });
+  const body = Buffer.concat(files.map((f) => fs.readFileSync(f)));
+  res.writeHead(200, { 'content-type': mimeOf(files[0]), 'content-length': body.length, etag, 'cache-control': 'no-cache', ...headers });
+  res.end(body);
+}
+
 export function readBody(req, limit = 64 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];

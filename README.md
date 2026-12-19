@@ -81,8 +81,10 @@ rectangles and text; duplicate, reorder and delete; undo anything.
   `taste sync` captures them again and tells you which changed.
 - **Fork to redesign.** `taste fork` turns a live screen into an editable
   draft with your app's own class names.
-- **Design tokens.** Import from CSS, DTCG or Tokens Studio. Export CSS,
-  Tailwind v4, DTCG and a `DESIGN.md`. Check contrast and drift.
+- **Design tokens.** Import from CSS, DTCG or Tokens Studio. Edit them in a
+  searchable list, switch every screen between light and dark, and rename a
+  token everywhere it is used. Export CSS, Tailwind v4, DTCG and a
+  `DESIGN.md`. Check contrast and drift.
 - **Moodboards.** Paste images and notes next to the screens they are about;
   your agent reads them with `taste refs`.
 - **Local and light.** One Node process, one dependency, no account.
@@ -127,7 +129,8 @@ To work on Taste itself, clone the repository and run
 | `⌘Z` `⇧⌘Z` | Undo, redo |
 | `⇧1` `⇧2` `⌘0` | Fit everything, fit the selection, actual size |
 | `⇧R` | Review what your agent addressed |
-| `I` `⇧T` | Inspect, tokens |
+| `⌥1` `⌥2` `⌥3` | Design, components, tokens |
+| `I` | Inspect |
 | `⇧S` | Sync the live screens |
 
 The full list is in the [canvas docs](https://medpar.github.io/taste/docs/canvas/).
@@ -145,7 +148,7 @@ taste shot <screen>            render a screen to a PNG and look at it
 taste inspect <screen> [sel]   the layer tree, or one element's styles and tokens
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
-taste tokens [set|import|export|lint]
+taste tokens [set|rename|import|export|lint]
 taste tools                    the 47 MCP tools: read, write, pages, export, kit, review
 ```
 

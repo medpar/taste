@@ -3,16 +3,14 @@ import { S, counts, on, setPanel } from '../store.js';
 import { renderComments } from './comments.js';
 import { renderInspect } from './inspect.js';
 import { renderReview } from './review.js';
-import { renderTokens } from './tokens.js';
 
-/** The right panel: three tabs, or the review queue while a review is running. */
+/** The right panel: comments and the design of what is picked, or the review queue while a review is running. */
 
 const TABS = [
   ['comments', 'Comments'],
-  ['tokens', 'Tokens'],
   ['inspect', 'Inspect'],
 ];
-const RENDER = { comments: renderComments, tokens: renderTokens, inspect: renderInspect };
+const RENDER = { comments: renderComments, inspect: renderInspect };
 
 let right;
 let stale = false;
@@ -24,6 +22,7 @@ export function render() {
     return;
   }
   stale = false;
+  if (!RENDER[S.panel]) S.panel = 'comments';
   // A redraw of the same tab keeps its scroll, so a change made deep in the design panel stays in view.
   const keep = right.dataset.tab === S.panel ? right.querySelector('.side-scroll')?.scrollTop || 0 : 0;
   right.dataset.tab = S.panel;
@@ -47,6 +46,6 @@ export function render() {
 export function initRight() {
   right = document.getElementById('right');
   right.addEventListener('focusout', () => stale && setTimeout(() => stale && render()));
-  on('state sel panel review tokens element', render);
+  on('state sel panel review element', render);
   render();
 }

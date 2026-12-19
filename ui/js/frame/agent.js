@@ -250,30 +250,7 @@
 
   const height = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
 
-  // Motion holds still on the canvas: a running animation gives the frame a layer of its own, and WebKit
-  // (Safari, the Mac app) then draws the whole canvas at 1x and stretches it as you zoom in. Using the
-  // screen plays it again.
-  let moving = false;
-  const held = new Set();
-  function still() {
-    if (moving || !document.getAnimations) return;
-    for (const a of document.getAnimations()) {
-      if (a.playState !== 'running') continue;
-      if (a.effect && a.effect.getComputedTiming().endTime === Infinity) {
-        a.cancel();
-        held.add(a);
-      } else
-        try {
-          a.finish();
-        } catch {}
-    }
-  }
-  function motion(on) {
-    moving = on;
-    if (on) held.forEach((a) => a.play());
-    if (on) held.clear();
-    else still();
-  }
+  const { still, motion, theme, retheme } = window.__tasteLook;
 
   let last = 0;
   let queued = false;
@@ -285,6 +262,7 @@
       queued = false;
       last = Date.now();
       still();
+      retheme();
       post({ t: 'layout', height: height(), title: document.title });
     }, Math.max(60, 260 - (Date.now() - last)));
   }
@@ -346,6 +324,8 @@
         rects[id] = el ? rectOf(el) : null;
       }
       post({ t: 'rects', rects });
+    } else if (m.t === 'theme') {
+      theme(m.scope);
     } else if (m.t === 'motion') {
       motion(!!m.on);
     } else if (m.t === 'tokens') {
@@ -357,7 +337,6 @@
   addEventListener('keydown', (e) => e.key === 'Escape' && post({ t: 'escape' }));
   addEventListener('resize', layout);
   addEventListener('scroll', layout, true);
-  addEventListener('animationstart', () => moving || layout(), true);
 
   function start() {
     still();

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { contrast, parseColor } from '../src/core/tokens/color.js';
 import { exportTokens } from '../src/core/tokens/export.js';
 import { lintTokens } from '../src/core/tokens/lint.js';
 import { parseAny, parseCss } from '../src/core/tokens/parse.js';
+import { renameToken } from '../src/core/tokens/rename.js';
 import { allTokens, importTokens, setToken } from '../src/core/tokens/store.js';
 import { tempProject } from './helpers.js';
 
@@ -63,4 +66,21 @@ test('measures contrast and flags weak text', (t) => {
   const findings = lintTokens(project, allTokens(project));
   assert.ok(findings.some((f) => f.rule === 'contrast' && f.level === 'warn'));
   assert.ok(findings.some((f) => f.rule === 'duplicate'));
+});
+
+test('a rename reaches every screen and stylesheet that uses the token', (t) => {
+  const project = tempProject(t, {
+    'styles/app.css': '.a { color: var(--color-text); } .b { color: var(--color-text-2); }',
+    'pages/app/one.html': '<p style="color: var(--color-text)">Hi</p>',
+  });
+  importTokens(project, CSS + '\n:root { --color-text-2: #555; }', { set: 'tokens', mode: 'replace' });
+  const r = renameToken(project, '--color-text', '--ink');
+  assert.deepEqual(r.files.sort(), ['pages/app/one.html', 'styles/app.css']);
+  const tokens = allTokens(project);
+  assert.equal(tokens.find((x) => x.name === '--ink').scopes['.dark'], '#ececee');
+  assert.ok(!tokens.some((x) => x.name === '--color-text'));
+  const css = fs.readFileSync(path.join(project.root, 'styles/app.css'), 'utf8');
+  assert.match(css, /var\(--ink\)/);
+  assert.match(css, /var\(--color-text-2\)/, 'a longer name that starts the same is left alone');
+  assert.throws(() => renameToken(project, '--ink', '--color-text-2'), /already exists/);
 });

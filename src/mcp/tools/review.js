@@ -63,7 +63,7 @@ export const REVIEW = [
   },
   {
     name: 'taste_set_tokens',
-    description: 'Creates, changes, renames and deletes tokens in one call. value creates or changes one (var(--other) aliases); scope sets a mode such as ".dark"; newName renames; delete removes. Reuse tokens before adding new ones.',
+    description: 'Creates, changes, renames and deletes tokens in one call. value creates or changes one (var(--other) aliases); scope sets a mode such as ".dark"; newName renames, in the screens and stylesheets of taste/ too; delete removes. Reuse tokens before adding new ones.',
     inputSchema: obj(
       {
         tokens: list(

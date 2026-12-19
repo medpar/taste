@@ -30,6 +30,7 @@ export const register = (id, iframe) => frames.set(id, { iframe, ready: false })
 export const unregister = (id) => frames.delete(id);
 export const isReady = (id) => !!frames.get(id)?.ready;
 export const mounted = () => [...frames.keys()];
+export const frameOf = (id) => frames.get(id)?.iframe;
 
 export function send(id, msg) {
   frames.get(id)?.iframe.contentWindow?.postMessage({ taste: 1, ...msg }, '*');

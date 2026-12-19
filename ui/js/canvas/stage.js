@@ -7,6 +7,7 @@ import * as frames from './frames.js';
 import { createEl, renderMarks, updateEl } from './items.js';
 import { initPointer } from './pointer.js';
 import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
+import { themeFrame } from './theme.js';
 import { leaveInteract, reveal, revealNode } from './view.js';
 
 export { keepLive, lod };
@@ -70,6 +71,7 @@ export function initStage(stageEl, worldEl) {
       el?.classList.add('is-ready');
       if (el?._next) swapFrame(el);
       refreshElement(id);
+      if (S.theme) themeFrame(id);
       emit('frame-ready', id);
     }
     askRects(id);

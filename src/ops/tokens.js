@@ -3,6 +3,7 @@ import path from 'node:path';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintReport, lintTokens } from '../core/tokens/lint.js';
 import { GROUPS } from '../core/tokens/parse.js';
+import { renameToken } from '../core/tokens/rename.js';
 import { allTokens, importTokens, removeToken, setToken } from '../core/tokens/store.js';
 import { TasteError, writeFile } from '../core/util.js';
 
@@ -35,14 +36,19 @@ function list(project, opts = {}) {
   return lines.join('\n');
 }
 
-/** `taste tokens <action>`: list, set, rm, import, export, lint. */
-export async function tokens(project, { action = 'list', name, value, scope, set, type, description, file, text, replace, format = 'css', out, write, group, groups, filter, entries } = {}) {
+/** `taste tokens <action>`: list, set, rename, rm, import, export, lint. */
+export async function tokens(project, { action = 'list', name, value, to, scope, set, type, description, file, text, replace, format = 'css', out, write, group, groups, filter, entries } = {}) {
   if (action === 'list' && format && format !== 'css' && format !== 'text') return exportTokens(project, pick(project, { group, groups, filter }), format);
   if (action === 'list') return list(project, { group, groups, filter });
   if (action === 'batch') return batch(project, entries || []);
   if (action === 'set') {
     const t = setToken(project, { name, value, scope, set, type, description });
     return `${t.name}: ${scope ? `[${scope}] ${t.scopes?.[scope]}` : t.value}  (set ${t.set})`;
+  }
+  if (action === 'rename') {
+    if (!name || !to) throw new TasteError('Usage: taste tokens rename <--old> <--new>');
+    const r = renameToken(project, name, to.startsWith('--') ? to : `--${to}`, set);
+    return `${name} is now ${r.name}${r.files.length ? `, in ${r.files.length} file${r.files.length > 1 ? 's' : ''}: ${r.files.join(', ')}` : ''}.`;
   }
   if (action === 'rm') {
     removeToken(project, name, set);
@@ -68,7 +74,7 @@ export async function tokens(project, { action = 'list', name, value, scope, set
     return `Wrote ${path.relative(process.cwd(), target)}.`;
   }
   if (action === 'lint') return lintReport(lintTokens(project, allTokens(project)));
-  throw new TasteError('Usage: taste tokens [list|set|rm|import|export|lint]');
+  throw new TasteError('Usage: taste tokens [list|set|rename|rm|import|export|lint]');
 }
 
 /**
@@ -91,10 +97,9 @@ function batch(project, entries) {
       if (e.newName) {
         if (!have) throw new TasteError('no such token');
         const to = e.newName.startsWith('--') ? e.newName : `--${e.newName}`;
-        setToken(project, { name: to, value: e.value ?? have.value, set: have.set, type: have.type, description: e.description ?? have.description });
-        for (const [scope, v] of Object.entries(have.scopes || {})) setToken(project, { name: to, value: v, scope, set: have.set });
-        removeToken(project, name, have.set);
-        out.push(`${name}: renamed to ${to}`);
+        const r = renameToken(project, name, to, have.set);
+        if (e.value != null || e.description != null) setToken(project, { name: to, value: e.value != null ? String(e.value) : undefined, scope: e.scope, set: have.set, description: e.description });
+        out.push(`${name}: renamed to ${to}${r.files.length ? ` (and in ${r.files.length} file${r.files.length > 1 ? 's' : ''})` : ''}`);
         continue;
       }
       if (e.value == null && e.description == null) throw new TasteError('give value, newName, description or delete');

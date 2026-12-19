@@ -13,12 +13,13 @@ export const S = {
   element: null, // the picked element: {item, i, anchor, rect, styles, node}
   editing: null, // id of the screen whose text is being retyped
   interact: null, // id of the frame the pointer goes into
-  panel: 'comments', // comments | tokens | inspect
+  panel: 'comments', // comments | inspect
   filter: 'open', // comment list filter
   review: null, // {queue: [ids], i} while reviewing
   working: [], // ids of the screens an agent is editing now
   components: [], // the kit: {name, file, about, link, uses, screens}
-  side: 'design', // the left panel's tab: design | components
+  side: 'design', // the left panel's tab: design | components | tokens
+  theme: null, // the token scope shown on the screens, such as a dark theme
 };
 
 const subs = new Map();

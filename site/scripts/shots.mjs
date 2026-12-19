@@ -37,6 +37,8 @@ const HELPERS = `
     frames: await import('/ui/js/canvas/frames.js'),
     edit: await import('/ui/js/canvas/edit.js'),
     review: await import('/ui/js/panels/review.js'),
+    side: await import('/ui/js/panels/sidebar.js'),
+    theme: await import('/ui/js/canvas/theme.js'),
     api: await import('/ui/js/api.js'),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     async ready(id) {
@@ -57,6 +59,8 @@ const HELPERS = `
       return T.api.api('POST', '/api/comments', { item: id, anchor: { ...r.anchor, rect: r.rect }, body });
     },
   };
+  // Each scene starts in the base theme: a theme chosen in an earlier scene is remembered by the canvas.
+  T.theme.setTheme(null);
   1
 `;
 
@@ -92,10 +96,13 @@ const SCENES = {
   `,
   tokens: `
     T.store.setPage('app');
-    await T.focus('app/02-berth-settings.html');
+    await T.focus('app/01-departures.html');
     T.store.select([]);
-    T.store.setPanel('tokens');
-    await T.sleep(1500);
+    T.side.setSide('tokens');
+    if (matchMedia('(prefers-color-scheme: dark)').matches) T.theme.setTheme('[data-theme="dark"]');
+    await T.sleep(600);
+    [...document.querySelectorAll('.tk-row')].find((r) => r.querySelector('.tk-name').textContent === 'accent')?.click();
+    await T.sleep(1200);
   `,
   moodboard: `
     T.store.setPage('moodboard');

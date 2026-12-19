@@ -7,7 +7,7 @@ import { initDraw } from './canvas/draw.js';
 import { initKeys } from './keys.js';
 import { initRight } from './panels/right.js';
 import { initSidebar } from './panels/sidebar.js';
-import { initTokens } from './panels/tokens.js';
+import { initTokens } from './panels/tokens/model.js';
 import { initToolbar } from './panels/toolbar.js';
 
 /** Starts the canvas: wire the modules, load the project, then follow its files. */

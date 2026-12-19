@@ -43,6 +43,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
 
   taste tokens [--group color]       list tokens
   taste tokens set <--name> <value> [--scope ".dark"] [--set s]
+  taste tokens rename <--old> <--new>  also in every screen and stylesheet in taste/
   taste tokens rm <--name>
   taste tokens import <file|url> [--set s] [--replace]
   taste tokens export [--format css|tailwind|dtcg|design-md|json] [--write|--out f]
@@ -69,7 +70,7 @@ function parse(argv) {
   const flags = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    const tokenName = (pos[0] === 'tokens' && (pos[1] === 'set' || pos[1] === 'rm') && pos.length === 2) || (pos[0] === 'tokens' && pos[1] === 'set' && pos.length === 3 && a.startsWith('--') && !['--scope', '--set', '--type'].includes(a));
+    const tokenName = (pos[0] === 'tokens' && ['set', 'rm', 'rename'].includes(pos[1]) && pos.length === 2) || (pos[0] === 'tokens' && pos[1] === 'rename' && pos.length === 3) || (pos[0] === 'tokens' && pos[1] === 'set' && pos.length === 3 && a.startsWith('--') && !['--scope', '--set', '--type'].includes(a));
     if (a.startsWith('--') && a.length > 2 && !tokenName) {
       const [k, v] = a.slice(2).split(/=(.*)/s);
       if (v !== undefined) flags[k] = v;
@@ -155,10 +156,10 @@ async function run(argv) {
     case 'guide':
       return canvas.guide(project, { write: flags.write });
     case 'tokens': {
-      const known = ['list', 'set', 'rm', 'import', 'export', 'lint'];
+      const known = ['list', 'set', 'rename', 'rm', 'import', 'export', 'lint'];
       const action = known.includes(args[0]) ? args[0] : 'list';
       const rest = known.includes(args[0]) ? args.slice(1) : args;
-      return tokens(project, { action, name: rest[0], value: rest.slice(1).join(' ') || undefined, file: rest[0], scope: flags.scope, set: flags.set, type: flags.type, description: flags.description, replace: flags.replace, format: flags.format, out: flags.out, write: flags.write, group: flags.group, filter: action === 'list' ? rest[0] : undefined });
+      return tokens(project, { action, name: rest[0], value: rest.slice(1).join(' ') || undefined, to: rest[1], file: rest[0], scope: flags.scope, set: flags.set, type: flags.type, description: flags.description, replace: flags.replace, format: flags.format, out: flags.out, write: flags.write, group: flags.group, filter: action === 'list' ? rest[0] : undefined });
     }
     default:
       throw new TasteError(`Unknown command "${cmd}". Run \`taste help\`.`);

@@ -295,7 +295,7 @@ html.native.fullscreen .bar {
   flex: 1;
 }
 .side-tabs .seg button {
-  flex: 1;
+  flex: 1 1 0;
   justify-content: center;
 }
 .row-check {

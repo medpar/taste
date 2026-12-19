@@ -15,6 +15,7 @@ import { itemPath, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintTokens } from '../core/tokens/lint.js';
 import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion } from '../core/tokens/store.js';
+import { renameToken, tokenUses } from '../core/tokens/rename.js';
 import { TasteError, writeFile } from '../core/util.js';
 import { nodeRoutes } from './api-nodes.js';
 import { json, readBody, readJson, text } from './respond.js';
@@ -143,6 +144,11 @@ const routes = {
     return { tokens, sets: listSets(ctx.project), version: tokensVersion(ctx.project), findings: lintTokens(ctx.project, tokens), formats: FORMATS };
   },
   'PUT /api/tokens': async (ctx, req) => setToken(ctx.project, await readJson(req)),
+  'GET /api/tokens/uses': (ctx, req, url) => ({ uses: tokenUses(ctx.project, url.searchParams.get('name') || '') }),
+  'PATCH /api/tokens': async (ctx, req) => {
+    const { name, to, set } = await readJson(req);
+    return renameToken(ctx.project, name, to, set);
+  },
   'DELETE /api/tokens': async (ctx, req) => {
     const { name, set } = await readJson(req);
     removeToken(ctx.project, name, set);

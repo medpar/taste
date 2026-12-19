@@ -7,6 +7,7 @@ import { itemMenu } from '../canvas/menus.js';
 import { fitAll, reveal } from '../canvas/view.js';
 import { renderKit } from './kit.js';
 import { layersOf } from './layers.js';
+import { renderTokens } from './tokens/list.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
 
@@ -144,7 +145,7 @@ function pageRow(p) {
   );
 }
 
-/** Design (pages and layers) or Components, as the tabs at the top of Paper's left panel. */
+/** Design (pages and layers), Components or Tokens, as the tabs at the top of Paper's left panel. */
 export function setSide(tab) {
   S.side = tab;
   emit('side');
@@ -152,7 +153,7 @@ export function setSide(tab) {
 
 function sideTabs() {
   const tab = (id, label, key) => h('button', { 'aria-pressed': String(S.side === id), title: `${label}  ${key}`, onclick: () => setSide(id) }, label);
-  return h('div.side-tabs', {}, h('div.seg', { role: 'group', 'aria-label': 'Left panel' }, tab('design', 'Design', '⌥1'), tab('components', 'Components', '⌥2')));
+  return h('div.side-tabs', {}, h('div.seg', { role: 'group', 'aria-label': 'Left panel' }, tab('design', 'Design', '⌥1'), tab('components', 'Components', '⌥2'), tab('tokens', 'Tokens', '⌥3')));
 }
 
 function render() {
@@ -161,6 +162,14 @@ function render() {
   // Keep the scroll position of the item list across redraws.
   const scrollTop = left.querySelector('.side-scroll')?.scrollTop || 0;
   if (S.side === 'components') return mount(left, sideTabs(), ...[renderKit()].flat());
+  if (S.side === 'tokens') {
+    const typing = document.activeElement?.classList.contains('tk-search') ? document.activeElement.selectionStart : null;
+    mount(left, sideTabs(), ...renderTokens().filter(Boolean));
+    const list = left.querySelector('.side-scroll');
+    if (list) list.scrollTop = scrollTop;
+    if (typing != null) left.querySelector('.tk-search')?.focus(), left.querySelector('.tk-search')?.setSelectionRange(typing, typing);
+    return;
+  }
   mount(
     left,
     sideTabs(),
@@ -219,5 +228,6 @@ function render() {
 
 export function initSidebar() {
   on('state page sel layers element side kit', render);
+  on('tokens theme', () => S.side === 'tokens' && render());
   render();
 }

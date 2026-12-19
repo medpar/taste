@@ -8,7 +8,7 @@ import { TasteError, exists, isInside } from '../core/util.js';
 import { handleApi, handleEvents } from './api.js';
 import { register, unregister } from './daemon.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
-import { notFound, send, sendFile, text } from './respond.js';
+import { notFound, send, sendFile, sendFiles, text } from './respond.js';
 import { Shooter } from './shots.js';
 import { Sources } from './sources.js';
 import { watch } from './watch.js';
@@ -49,7 +49,7 @@ async function handle(ctx, req, res) {
     const abs = path.join(UI, p.slice(4));
     return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
   }
-  if (p === '/frame-agent.js') return sendFile(req, res, path.join(UI, 'js/frame/agent.js'), { 'access-control-allow-origin': '*' });
+  if (p === '/frame-agent.js') return sendFiles(req, res, ['look.js', 'agent.js'].map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
   if (p === '/tokens.css') return text(res, toCss(allTokens(ctx.project)), 'text/css; charset=utf-8');
   if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7));
   if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10));

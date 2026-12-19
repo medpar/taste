@@ -65,7 +65,8 @@ function down(e) {
   if (e.altKey && e.ctrlKey && (e.code === 'KeyH' || e.code === 'KeyV')) return e.preventDefault(), distribute(e.code === 'KeyH' ? 'x' : 'y');
   if (e.altKey && ALIGN[e.code] && S.sel.length > 1) return e.preventDefault(), align(ALIGN[e.code]);
   if (e.altKey && S.element && (k === 'ArrowUp' || k === 'ArrowDown')) return e.preventDefault(), movePicked(k === 'ArrowUp' ? -1 : 1);
-  if (e.altKey && (e.code === 'Digit1' || e.code === 'Digit2')) return e.preventDefault(), setSide(e.code === 'Digit1' ? 'design' : 'components');
+  const SIDE = { Digit1: 'design', Digit2: 'components', Digit3: 'tokens' };
+  if (e.altKey && SIDE[e.code]) return e.preventDefault(), setSide(SIDE[e.code]);
   // ⌥P and ⌥C toggle Absolute position and Clip content on the picked element, as Paper does.
   if (e.altKey && S.element && (e.code === 'KeyP' || e.code === 'KeyC')) {
     e.preventDefault();
@@ -86,7 +87,7 @@ function down(e) {
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
   if (k === 'i') return setPanel('inspect');
-  if (k === 't' && e.shiftKey) return setPanel('tokens');
+  if (k === 't' && e.shiftKey) return setSide('tokens');
   if (k === 'Tab' && S.element) return e.preventDefault(), navigate(e.shiftKey ? 'prev' : 'next');
   if (k === ']' || k === '[') return arrange(k === ']' ? 'front' : 'back');
   if (k === 'ContextMenu' && S.sel.length) return itemMenu(document.querySelector(`.item[data-id="${CSS.escape(S.sel[0])}"]`)?.getBoundingClientRect() || { x: 200, y: 200 });

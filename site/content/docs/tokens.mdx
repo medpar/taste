@@ -3,7 +3,7 @@ title: Design tokens
 description: Import, edit, check and export your design system.
 ---
 
-<Shot name="tokens" alt="The tokens panel listing colour, type and spacing tokens with their values, and checks for contrast and duplicates" />
+<Shot name="tokens" alt="The Tokens tab of the left panel listing colour, type and spacing tokens, with the accent colour open in its editor beside it" />
 
 Tokens live in `taste/tokens/` as DTCG files, and every screen on the canvas
 gets them as CSS custom properties, so a change shows everywhere at once.
@@ -22,12 +22,30 @@ scope of the same token.
 
 ## Edit
 
-In the Tokens tab (<kbd>⇧T</kbd>) click a value to change it, or add a new
-token with <kbd>+</kbd>. From the terminal:
+The Tokens tab of the left panel (<kbd>⌥3</kbd> or <kbd>⇧T</kbd>) lists every
+token by kind: colours, type, spacing, radius and shadows. Find one by name
+or value with the search button, and add one with <kbd>+</kbd>.
+
+Click a token to open it. The editor shows a large preview, the name and the
+value; a colour has a well that opens the system picker. Changes save as you
+make them and <kbd>⌘Z</kbd> undoes them. A new name is also written into
+every screen, stylesheet and component in `taste/` that uses the token. Code
+outside `taste/` is left for your agent, which `taste changes` tells about the
+rename. Right-click a token to copy its `var()`, duplicate or delete it.
+
+When the tokens have a dark scope, a **Light** and **Dark** switch sits at
+the top of the tab. It shows the values of that theme in the list, adds a
+**Dark** field to the editor, and turns the screens on the canvas dark too, by
+setting the attribute or class the scope's selector names, such as
+`data-theme="dark"` on `<html>`. The canvas remembers the choice. Other
+scopes are in the <kbd>⋯</kbd> menu, with import and export.
+
+From the terminal:
 
 ```bash
 taste tokens set --accent "#0b5f6a"
 taste tokens set --surface "#111315" --scope ".dark"
+taste tokens rename --accent --brand          # and in every screen in taste/
 taste tokens rm --old-blue
 ```
 
@@ -41,7 +59,8 @@ Lint reports text and surface pairs below WCAG contrast, tokens that share a
 value, colours so close they should be one, colours written out in your
 screens that a token already holds, spacing off a 2 px grid, too many corner
 radii, colours missing from the other theme, and tokens nothing uses. The
-same checks show at the bottom of the Tokens tab.
+same checks show at the bottom of the Tokens tab: click them to list the
+tokens each one is about.
 
 ## Export
 

@@ -4,57 +4,134 @@
     "surface": {
       "$type": "color",
       "$value": "#ffffff",
-      "$description": "Page background."
+      "$description": "Page background.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#111518"
+          }
+        }
+      }
     },
     "surface-2": {
       "$type": "color",
       "$value": "#f2f4f5",
-      "$description": "Selected navigation item, hover fills."
+      "$description": "Selected navigation item, hover fills.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#1b2125"
+          }
+        }
+      }
     },
     "ink": {
       "$type": "color",
       "$value": "#14181c",
-      "$description": "Primary text."
+      "$description": "Primary text.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#e8ecef"
+          }
+        }
+      }
     },
     "ink-2": {
       "$type": "color",
       "$value": "#5c6670",
-      "$description": "Secondary text, table headers."
+      "$description": "Secondary text, table headers.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#9aa5af"
+          }
+        }
+      }
     },
     "ink-3": {
       "$type": "color",
       "$value": "#a3acb5",
-      "$description": "Neutral status dot."
+      "$description": "Neutral status dot.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#5f6a74"
+          }
+        }
+      }
     },
     "line": {
       "$type": "color",
       "$value": "#e6e9ec",
-      "$description": "Row dividers."
+      "$description": "Row dividers.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#252c31"
+          }
+        }
+      }
     },
     "line-strong": {
       "$type": "color",
       "$value": "#cfd5da",
-      "$description": "Input borders, table header rule."
+      "$description": "Input borders, table header rule.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#353e45"
+          }
+        }
+      }
     },
     "accent": {
       "$type": "color",
       "$value": "#0b5f6a",
-      "$description": "The one action colour: primary buttons."
+      "$description": "The one action colour: primary buttons.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#2fa3b0"
+          }
+        }
+      }
     },
     "on-accent": {
       "$type": "color",
       "$value": "#ffffff",
-      "$description": "Text on the accent."
+      "$description": "Text on the accent.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#06262a"
+          }
+        }
+      }
     },
     "ok": {
       "$type": "color",
       "$value": "#1f8a4c",
-      "$description": "On time."
+      "$description": "On time.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#3fbf74"
+          }
+        }
+      }
     },
     "warn": {
       "$type": "color",
       "$value": "#c27a00",
-      "$description": "Running late."
+      "$description": "Running late.",
+      "$extensions": {
+        "taste": {
+          "scopes": {
+            "[data-theme=\"dark\"]": "#e5a53a"
+          }
+        }
+      }
     }
   },
   "dimension": {
