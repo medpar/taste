@@ -83,7 +83,8 @@ body {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+    /* Off, not "very short": a short transition on every property still runs on each camera move. */
+    transition: none !important;
+    animation: none !important;
   }
 }

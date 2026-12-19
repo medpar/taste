@@ -11,7 +11,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "demo": "node bin/taste.js serve --project examples/demo",
     "mac": "bash mac/build.sh"
   },

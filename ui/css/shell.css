@@ -25,9 +25,12 @@
   border-bottom: 1px solid var(--line);
   background: var(--chrome);
 }
-/* In the Mac app the window controls sit over the toolbar. */
+/* In the Mac app the window controls sit over the toolbar, which takes the height of the title bar. */
+html.native .app {
+  grid-template-rows: 38px minmax(0, 1fr);
+}
 html.native .bar {
-  padding-left: 82px;
+  padding-left: 78px;
 }
 html.native.fullscreen .bar {
   padding-left: 8px;

@@ -12,7 +12,7 @@ import { tokens } from '../ops/tokens.js';
 const HELP = `taste: a design canvas your coding agents can read and write
 
   taste init [--name <name>]         create taste/ in this project
-  taste open                         open the canvas (starts it if needed)
+  taste open [--browser]             open the canvas: the Mac app if installed, else a browser tab
   taste serve [--port 4600]          run the canvas server in the foreground
 
   taste status                       pages, screens and comment counts

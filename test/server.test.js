@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { startServer } from '../src/server/index.js';
+import { tempProject } from './helpers.js';
+
+test('serves the state, a line-marked frame and takes a comment', async (t) => {
+  const project = tempProject(t);
+  const ctx = await startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true });
+  t.after(() => ctx.close());
+  const state = await (await fetch(`${ctx.url}/api/state`)).json();
+  assert.equal(state.pages[0].items[0].src, '/frame/app/home.html');
+
+  const frame = await (await fetch(`${ctx.url}/frame/app/home.html`)).text();
+  assert.match(frame, /<button[^>]*data-tl="4"/);
+  assert.match(frame, /tokens\.css/);
+
+  const post = (origin) => fetch(`${ctx.url}/api/comments`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify({ item: 'app/home.html', anchor: { tag: 'h1', text: 'Welcome', line: 3 }, body: 'Shorter' }) });
+  assert.equal((await post(ctx.url)).status, 200);
+  // Another site open in the browser must not be able to write to the canvas.
+  assert.equal((await post('https://example.com')).status, 403);
+  assert.equal((await fetch(`${ctx.url}/repo/taste/taste.json`)).status, 404);
+});
+
+test('speaks MCP over stdio', async (t) => {
+  const project = tempProject(t);
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/taste.js', import.meta.url)), 'mcp', '--project', project.repo], { stdio: ['pipe', 'pipe', 'inherit'] });
+  t.after(() => child.kill());
+  const lines = [];
+  let buffer = '';
+  const next = () =>
+    new Promise((resolve) => {
+      const check = () => (lines.length ? resolve(JSON.parse(lines.shift())) : setTimeout(check, 10));
+      check();
+    });
+  child.stdout.on('data', (d) => {
+    buffer += d;
+    const parts = buffer.split('\n');
+    buffer = parts.pop();
+    lines.push(...parts.filter(Boolean));
+  });
+  const send = (msg) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
+
+  send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } });
+  assert.equal((await next()).result.serverInfo.name, 'taste');
+  send({ id: 2, method: 'tools/list' });
+  const { tools } = (await next()).result;
+  assert.ok(tools.length <= 12, 'the tool list stays small');
+  assert.ok(JSON.stringify(tools).length < 6000, 'tool definitions stay cheap to load');
+  send({ id: 3, method: 'tools/call', params: { name: 'taste_status', arguments: {} } });
+  assert.match((await next()).result.content[0].text, /app\/home\.html/);
+});

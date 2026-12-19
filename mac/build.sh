@@ -1,0 +1,69 @@
+#!/bin/bash
+# Builds Taste.app with the Swift compiler that ships with Xcode. No Xcode project needed.
+#   bash mac/build.sh            build into mac/build/Taste.app
+#   bash mac/build.sh --install  also copy it to /Applications
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(dirname "$here")"
+out="$here/build"
+app="$out/Taste.app"
+node="$(command -v node)"
+version="$(node -p "require('$repo/package.json').version")"
+
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/Taste.iconset"
+
+swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" \
+  -framework AppKit -framework WebKit \
+  "$here"/Sources/*.swift -o "$app/Contents/MacOS/Taste"
+
+swiftc -O -swift-version 5 "$here/icon.swift" -o "$out/icon"
+"$out/icon" "$out/Taste.iconset"
+iconutil -c icns "$out/Taste.iconset" -o "$app/Contents/Resources/Taste.icns"
+
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Taste</string>
+  <key>CFBundleDisplayName</key><string>Taste</string>
+  <key>CFBundleIdentifier</key><string>design.taste.canvas</string>
+  <key>CFBundleExecutable</key><string>Taste</string>
+  <key>CFBundleIconFile</key><string>Taste</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Folder</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+    </dict>
+  </array>
+  <key>NSAppTransportSecurity</key>
+  <dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>TasteNode</key><string>$node</string>
+  <key>TasteCLI</key><string>$repo/bin/taste.js</string>
+</dict>
+</plist>
+PLIST
+
+# An ad-hoc signature is enough to run on the Mac that built it.
+codesign --force --sign - "$app" >/dev/null 2>&1
+echo "Built $app"
+
+if [ "${1:-}" = "--install" ]; then
+  dest="/Applications/Taste.app"
+  [ -w /Applications ] || dest="$HOME/Applications/Taste.app"
+  mkdir -p "$(dirname "$dest")"
+  rm -rf "$dest"
+  cp -R "$app" "$dest"
+  echo "Installed $dest"
+fi
