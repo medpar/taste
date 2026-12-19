@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { S, allItems, counts, emit, on, setTool } from '../store.js';
 import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
 import { fitAll, fitSelection } from '../canvas/view.js';
+import { canPreview, leaveInteract, previewSomething } from '../canvas/preview.js';
 import { startReview } from './review.js';
 import { showShortcuts } from './shortcuts.js';
 import { goHome } from '../tabbar.js';
@@ -108,6 +109,14 @@ function render() {
       avatars(),
       shareButton(),
       CLOUD ? null : h('button.btn', { onclick: sync, disabled: syncing, title: 'Capture the live screens again and flag what changed' }, icon('sync'), syncing ? 'Syncing' : 'Sync'),
+      h(
+        'button.btn.btn-preview',
+        S.interact
+          ? { 'aria-pressed': 'true', onclick: () => leaveInteract(), title: 'Back to editing  Esc' }
+          : { 'aria-pressed': 'false', onclick: previewSomething, disabled: !canPreview(), title: canPreview() ? 'Preview the selected screen: scroll and click through it as in a browser  P' : 'No screen on this page to preview' },
+        icon('play', 12),
+        S.interact ? 'Exit preview' : 'Preview',
+      ),
       h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  ⇧R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
       zoomLabel,
       h('button.icon-btn', { title: 'Panel  ⇧⌘\\', 'aria-label': 'Toggle panel', 'aria-pressed': String(!app.classList.contains('no-right')), onclick: () => (toggleSide('right'), render()) }, icon('right')),
@@ -124,7 +133,7 @@ export function initToolbar() {
     } catch {}
     if (saved === '0' || (saved === null && innerWidth < 900)) app.classList.add(`no-${which}`);
   }
-  on('state page tool panel review peers share working', render);
+  on('state page tool panel review peers share working preview', render);
   on('camera', () => zoomLabel && (zoomLabel.textContent = `${Math.round(cam.z * 100)}%`));
   render();
 }

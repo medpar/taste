@@ -6,7 +6,7 @@ import { bounds, cam, fit, panBy, toWorld, zoomAt } from './camera.js';
 import { editText, pickElement } from './edit.js';
 import * as frames from './frames.js';
 import { place, updateEl } from './items.js';
-import { openMenu } from './menus.js';
+import { itemAction, openMenu } from './menus.js';
 import { clear as clearGuides, snap } from './snap.js';
 import { elOf } from './stage.js';
 import { editNote, leaveInteract, rename } from './view.js';
@@ -23,6 +23,10 @@ export function initPointer(stageEl) {
   stage = stageEl;
   stage.addEventListener('pointerdown', down);
   stage.addEventListener('dblclick', dbl);
+  stage.addEventListener('click', (e) => {
+    const b = e.target.closest('.item-act');
+    if (b) itemAction(b.dataset.act, b.closest('.item')?.dataset.id);
+  });
   stage.addEventListener('contextmenu', (e) => {
     if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
     e.preventDefault();
@@ -65,7 +69,7 @@ function track(e, { move, up }) {
 }
 
 function down(e) {
-  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, input, [contenteditable="true"]')) return;
+  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .preview-bar, .item-act, .stage-help, input, [contenteditable="true"]')) return;
   const active = document.activeElement;
   // A click on the canvas ends typing anywhere, in the panels too.
   if (active && active !== stage && (stage.contains(active) || isTyping(active))) active.blur();
@@ -76,7 +80,10 @@ function down(e) {
   if (e.button !== 0) return;
   const itemEl = e.target.closest('.item');
   const it = itemEl ? item(itemEl.dataset.id) : null;
-  if (S.interact && S.interact !== it?.id) leaveInteract();
+  // In preview, a click on the dimmed canvas goes back to editing; one on another item selects it.
+  if (S.interact && !it) return leaveInteract();
+  if (S.interact && it.id === S.interact) return;
+  if (S.interact) leaveInteract({ stay: true });
   if (S.tool !== 'select') return toolDown[S.tool]?.(e, it);
   if (!it) return marquee(e);
   if (!canEdit()) return select(e.shiftKey ? [...new Set([...S.sel, it.id])] : [it.id]);
@@ -218,6 +225,7 @@ function marquee(e) {
 }
 
 function dbl(e) {
+  if (e.target.closest('.item-act, .preview-bar')) return;
   if (S.tool !== 'select') return;
   // The press captured the pointer, so the event's own target is the stage: ask what is under the point.
   const target = document.elementFromPoint(e.clientX, e.clientY) || e.target;

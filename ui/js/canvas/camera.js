@@ -116,6 +116,9 @@ function go(to, animate = true) {
 }
 
 /** Frames a world rectangle in the stage. `max` caps the zoom so a small thing is not blown up. */
+/** Moves the camera to a view saved earlier, as `{x, y, z}`. */
+export const moveTo = (to, animate = true) => go({ x: to.x, y: to.y, z: clamp(to.z) }, animate);
+
 export function fit(rect, { pad = 72, max = 1, animate = true } = {}) {
   const r = stage.getBoundingClientRect();
   if (!rect || !rect.w || !rect.h || !r.width) return;

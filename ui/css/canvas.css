@@ -73,9 +73,6 @@
 .item-frame.is-interactive iframe {
   pointer-events: auto;
 }
-.item-frame.is-interactive .item-body {
-  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--ink);
-}
 .item-wait {
   position: absolute;
   inset: 0;
@@ -341,16 +338,21 @@
 /* The line under the canvas that says what a mode is and how to leave it. */
 .hint {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 16px;
   z-index: 10;
+  width: max-content;
+  /* Clear of the shortcuts button in the corner, and wrapped on a narrow canvas. */
+  max-width: calc(100% - 112px);
+  margin: 0 auto;
   padding: 6px 11px;
   border-radius: 8px;
   background: var(--chrome);
   box-shadow: var(--pop);
   color: var(--ink-2);
-  white-space: nowrap;
-  transform: translateX(-50%);
+  text-align: center;
+  text-wrap: balance;
   animation: pop 160ms var(--ease);
 }
 .hint b {

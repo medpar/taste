@@ -67,7 +67,7 @@ export function unmount(id) {
   el._next = null;
   el.classList.remove('is-ready');
   rects.delete(id);
-  if (S.interact === id) leaveInteract();
+  if (S.interact === id) leaveInteract({ stay: true });
 }
 
 /**

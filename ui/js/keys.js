@@ -8,7 +8,8 @@ import { duplicatePicked, movePicked, navigate, removePicked } from './canvas/st
 import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
 import { setSpace } from './canvas/pointer.js';
-import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge } from './canvas/view.js';
+import { editNote, fitAll, fitSelection, leaveInteract, nudge } from './canvas/view.js';
+import { previewSomething, stepPreview } from './canvas/preview.js';
 import { closeComposer } from './canvas/tools.js';
 import { setMeasure } from './canvas/stage.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
@@ -51,6 +52,7 @@ function down(e) {
 
   // ⌃Tab and ⌃⇧Tab move between the tabs at the top (a browser keeps them for its own tabs).
   if (e.ctrlKey && !e.metaKey && k === 'Tab') return e.preventDefault(), stepTab(e.shiftKey ? -1 : 1);
+  if (mod && S.interact && (k === 'x' || k === 'd' || k === 'Backspace')) return e.preventDefault();
   if (mod) {
     const frame = S.sel.length === 1 && isFrame(item(S.sel[0])) ? S.sel[0] : null;
     if (k === 'z' && !e.shiftKey) undo();
@@ -94,7 +96,10 @@ function down(e) {
   if (reviewKey(e)) return e.preventDefault();
 
   if (e.key === '?') return showShortcuts();
-  if (k === 'p' && !e.shiftKey && S.sel.length === 1 && isFrame(item(S.sel[0]))) return interact(S.sel[0]);
+  if (k === 'p' && !e.shiftKey) return S.interact ? leaveInteract() : previewSomething();
+  // In preview the arrows go from screen to screen, and nothing moves or goes away.
+  if (S.interact && (k === 'ArrowLeft' || k === 'ArrowRight')) return e.preventDefault(), stepPreview(k === 'ArrowLeft' ? -1 : 1);
+  if (S.interact && (ARROW[k] || k === 'Backspace' || k === 'Delete' || k === 'Enter')) return e.preventDefault();
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();

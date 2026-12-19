@@ -43,7 +43,9 @@ tabs; a browser keeps those keys for its own tabs.
 The project's name at the top left opens a menu: **Your designs** goes back
 to [the list of your projects](/docs/designs), and **Show in Finder** shows
 the project's `taste/` folder, and **Keyboard shortcuts** lists every key
-(<kbd>?</kbd> opens the same sheet). Hover any tool for its name and
+(<kbd>?</kbd>, or the **?** button at the bottom right of the canvas, opens the
+same sheet). The first time you select a screen, a line at the foot of the
+canvas says what a click inside it and <kbd>P</kbd> do. Hover any tool for its name and
 shortcut. In the layer tree, the arrow beside a screen or a section shows or
 hides what is inside it, and a double-click on a screen's name renames it.
 
@@ -75,16 +77,31 @@ left out.
 | Zoom | Pinch, <kbd>⌘</kbd> and scroll, <kbd>⌘+</kbd> <kbd>⌘−</kbd> |
 | Actual size | <kbd>⌘0</kbd> |
 | Fit everything, fit the selection | <kbd>⇧1</kbd>, <kbd>⇧2</kbd> |
-| Preview a screen: scroll, hover, click through states | <kbd>P</kbd>, or **Preview** in the inspector; <kbd>Esc</kbd> stops |
+| Preview a screen: scroll, hover, click through states | **Preview** in the toolbar or on the screen's name, or <kbd>P</kbd>; <kbd>←</kbd> <kbd>→</kbd> for the next screen; <kbd>Esc</kbd> stops |
 | Change a screen's width | Drag its right edge |
 | Hide the panels | <kbd>⌘\\</kbd> left, <kbd>⇧⌘\\</kbd> right, <kbd>⌘.</kbd> both |
 
 The zoom percentage in the toolbar opens a menu with the same choices.
 
-A screen on the canvas does not take your clicks: they select and pick its
-elements. To try it as in a browser (scroll it, open a menu, hover a
-button) preview it; a bar at the foot says which screen you are previewing,
-with a **Stop** button.
+## Preview
+
+A screen on the canvas does not take your clicks: they select it and pick
+its elements. To use it as in a browser (scroll it, open a menu, hover a
+button, follow a link) preview it:
+
+- **Preview** in the toolbar previews the selected screen, or the one in the
+  middle of the view.
+- Hover a screen, or select it, and its name shows **Preview** at the right,
+  with **History** (the clock) and **Variations** beside it.
+- <kbd>P</kbd> does the same from the keyboard, and **Preview** is also in the
+  Inspect tab and the screen's right-click menu.
+
+While you preview, the screen fills the view with a blue ring, the rest of
+the canvas dims, and a blue bar at the top says which screen it is. Nothing
+on the canvas moves or changes: your clicks go into the screen. The arrows
+in the bar, or <kbd>←</kbd> <kbd>→</kbd>, go to the previous or next screen of
+the page. **Exit preview**, <kbd>Esc</kbd> (also from inside the screen), or a
+click on the dimmed canvas goes back to editing, with the view where it was.
 
 Animations in a screen hold still on the canvas and play while you preview the screen. A running
 animation would make Safari and the Mac app draw the canvas at low resolution when zoomed in.

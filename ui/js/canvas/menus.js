@@ -62,6 +62,13 @@ function elementMenu(e, it) {
   ]);
 }
 
+/** The buttons on a screen's label: preview, history, variations. */
+export function itemAction(act, id) {
+  if (act === 'preview') return interact(id);
+  if (act === 'history') return openCompare(id);
+  if (act === 'variations') return variationsDialog(id);
+}
+
 export function itemMenu(e) {
   const list = S.sel.map(item).filter(Boolean);
   if (!list.length) return;

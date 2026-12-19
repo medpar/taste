@@ -146,7 +146,7 @@ To work on Taste itself, clone the repository and run
 | `F` `R` `T` | Draw a screen, a rectangle, a line of text |
 | `C` `N` | Comment, sticky note |
 | Click a selected screen, or double-click | Pick an element inside it |
-| `P` | Preview a screen: scroll and click through it |
+| `P` | Preview a screen: scroll and click through it (also **Preview** in the toolbar); `←` `→` the next one |
 | `⌃Tab` `⌘W` | Next tab, close the tab (Mac app) |
 | `Tab` `⇧Tab` `Enter` `⇧Enter` | Next, previous, into, out of the element |
 | `⌘D` `⌫` `↑` `↓` | Duplicate, delete, reorder the element |

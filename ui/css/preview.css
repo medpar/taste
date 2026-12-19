@@ -1,0 +1,238 @@
+/* Preview: one screen to use as in a browser, the rest of the canvas set back.
+   Also the buttons on a screen's label, and the shortcuts button. */
+
+.stage {
+  container: stage / inline-size;
+  transition: background-color 200ms var(--ease);
+}
+
+/* The label of a screen spans its width: its name on the left, what it offers on the right. */
+.item-frame .item-label {
+  container: label / inline-size;
+  width: calc(var(--w) * 1px / var(--iz));
+  align-items: center;
+}
+.item-frame .item-label b {
+  min-width: 28px;
+}
+.item-acts {
+  display: none;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: 8px;
+}
+.item-frame:hover .item-acts,
+.item-frame.is-single .item-acts,
+.item-acts:focus-within {
+  display: flex;
+  animation: fade 140ms var(--ease);
+}
+.stage.is-previewing .item-acts,
+.stage.is-panning .item-acts {
+  display: none;
+}
+.item-label .item-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 3px;
+  border-radius: 4px;
+  color: var(--ink-2);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.item-label .item-act.has-text {
+  padding: 0 6px 0 5px;
+  font-weight: 550;
+  color: var(--select);
+}
+.item-label .item-act:hover {
+  color: var(--ink);
+  background: var(--chrome-2);
+}
+.item-label .item-act.has-text:hover {
+  color: var(--select);
+  background: color-mix(in srgb, var(--select) 14%, transparent);
+}
+.item-label .item-act:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.item-label .item-act-text {
+  color: inherit;
+}
+/* A screen small on screen keeps its name: its size and the buttons give way first. */
+@container label (max-width: 280px) {
+  .item-frame:hover .item-label > span:not(.item-acts),
+  .item-frame.is-single .item-label > span:not(.item-acts) {
+    display: none;
+  }
+  .item-act:not(.has-text) {
+    display: none;
+  }
+}
+@container label (max-width: 170px) {
+  .item-label .item-act-text {
+    display: none;
+  }
+  .item-label .item-act.has-text {
+    padding: 0 3px;
+  }
+}
+
+/* In preview: the canvas darkens, every other item steps back, the screen is ringed. */
+.stage.is-previewing {
+  background: color-mix(in srgb, var(--ground) 62%, #000);
+}
+.item {
+  transition: opacity 200ms var(--ease);
+}
+.stage.is-previewing .item:not(.is-interactive) {
+  opacity: 0.14;
+}
+.stage.is-previewing .item.is-interactive {
+  z-index: 2147483000 !important;
+}
+.item-frame.is-interactive .item-body {
+  box-shadow:
+    0 0 0 calc(2px * var(--iz)) var(--select),
+    0 0 0 calc(6px * var(--iz)) color-mix(in srgb, var(--select) 32%, transparent),
+    0 calc(18px * var(--iz)) calc(64px * var(--iz)) rgba(0, 0, 0, 0.5);
+}
+.item-frame.is-interactive .item-label b {
+  color: var(--ink);
+}
+.item-frame.is-interactive .item-label span {
+  color: var(--ink-2);
+}
+.item-frame.is-interactive .item-marks {
+  display: none;
+}
+
+/* The bar at the top while in preview: what it is, the way to the next screen, the way out. */
+.preview-bar {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 4px 4px 4px 12px;
+  border-radius: 8px;
+  color: #fff;
+  background: color-mix(in srgb, var(--select) 78%, #000);
+  box-shadow: var(--pop);
+  white-space: nowrap;
+  animation: pop 160ms var(--ease);
+}
+.preview-what {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+}
+.preview-what b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.preview-how {
+  color: rgba(255, 255, 255, 0.78);
+}
+.preview-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.78);
+}
+.preview-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 5px;
+  color: #fff;
+  transition: background-color 140ms var(--ease);
+}
+.preview-bar button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.preview-bar button:active {
+  background: rgba(255, 255, 255, 0.24);
+}
+.preview-bar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.preview-bar .preview-exit {
+  padding: 0 8px 0 10px;
+  font-weight: 550;
+  background: rgba(255, 255, 255, 0.16);
+}
+.preview-bar .preview-exit:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.preview-exit kbd {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.7);
+}
+@container stage (max-width: 700px) {
+  .preview-how {
+    display: none;
+  }
+}
+@container stage (max-width: 420px) {
+  .preview-nav span,
+  .preview-exit kbd {
+    display: none;
+  }
+}
+
+/* The toolbar's Preview button, pressed while in preview. */
+.btn-preview[aria-pressed='true'] {
+  color: #fff;
+  background: color-mix(in srgb, var(--select) 78%, #000);
+}
+.btn-preview[aria-pressed='true']:hover {
+  background: color-mix(in srgb, var(--select) 68%, #000);
+}
+
+/* The way to every shortcut, in the corner of the canvas. */
+.stage-help {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  transition: color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.stage-help:hover {
+  color: var(--ink);
+  background: var(--chrome-2);
+}
+.stage-help:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}

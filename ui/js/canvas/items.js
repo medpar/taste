@@ -1,4 +1,6 @@
+import { canEdit } from '../cloud.js';
 import { h } from '../dom.js';
+import { icon } from '../icons.js';
 import { S, commentsOf, isFrame } from '../store.js';
 import { sizeLabel } from './sizing.js';
 
@@ -6,12 +8,25 @@ import { sizeLabel } from './sizing.js';
 
 export const NOTE_COLORS = { yellow: '#fff1a8', pink: '#ffd4de', blue: '#cfe5ff', green: '#d5f0d8', white: '#f4f4f2' };
 
+/** What a screen offers on its label, shown on hover and when it is selected. */
+function acts(it) {
+  const draft = it.kind === 'html' || it.kind === 'jsx';
+  const act = (name, iconName, title, text) => h('button.item-act', { 'data-act': name, title, 'aria-label': text || title.split('  ')[0], class: text ? 'has-text' : '' }, icon(iconName, 12), text ? h('span.item-act-text', {}, text) : null);
+  return h(
+    'span.item-acts',
+    {},
+    draft ? act('history', 'clock', 'History: compare with earlier versions  ⇧H') : null,
+    draft && canEdit() ? act('variations', 'variants', 'Variations: try other directions side by side  ⇧V') : null,
+    act('preview', 'play', 'Preview: scroll and click through it  P', 'Preview'),
+  );
+}
+
 export function createEl(it) {
   const kind = isFrame(it) ? 'frame' : it.kind;
   const el = h(`div.item.item-${kind}`, { 'data-id': it.id });
   el._name = h('b');
   el._meta = h('span');
-  el._label = h('div.item-label', {}, el._name, el._meta);
+  el._label = h('div.item-label', {}, el._name, el._meta, kind === 'frame' ? acts(it) : null);
   el._body = h('div.item-body');
   el._marks = h('div.item-marks');
   el.append(el._label, el._body, el._marks, h(`div.handle.handle-${kind === 'frame' ? 'e' : 'se'}`, { 'data-handle': kind === 'frame' ? 'e' : 'se' }));

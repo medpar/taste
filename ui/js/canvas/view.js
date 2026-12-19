@@ -1,11 +1,11 @@
 import { h } from '../dom.js';
-import { S, isFrame, item, items, select } from '../store.js';
+import { S, item, items, select } from '../store.js';
 import { commitBoxes, renameTo, setNoteText } from './actions.js';
 import { bounds, cam, fit, viewRect } from './camera.js';
 import { setElement } from './edit.js';
 import * as frames from './frames.js';
 import { place } from './items.js';
-import { elOf, lod, paint, rectsOf, stageEl } from './stage.js';
+import { elOf, rectsOf, stageEl } from './stage.js';
 
 /** Modes of the canvas (using a screen, renaming, editing a note) and the commands panels and keys call. */
 
@@ -15,29 +15,10 @@ export function setHint(...content) {
   hintEl?.remove();
   hintEl = null;
   if (content.length) stageEl().append((hintEl = h('div.hint', {}, content)));
+  return hintEl;
 }
 
-/** Lets the pointer into a screen: scroll it, hover it, click through its states. */
-export function interact(id) {
-  const it = item(id);
-  if (!it || !isFrame(it)) return;
-  S.interact = id;
-  frames.send(id, { t: 'motion', on: true });
-  select([id]);
-  lod();
-  paint();
-  setHint('Previewing ', h('b', {}, it.title), ': scroll, hover and click as in a browser. ', h('button.hint-stop', { onclick: leaveInteract }, 'Stop'), h('kbd', {}, 'Esc'));
-}
-
-export function leaveInteract() {
-  if (!S.interact) return false;
-  frames.send(S.interact, { t: 'motion', on: false });
-  S.interact = null;
-  paint();
-  setHint();
-  stageEl().focus();
-  return true;
-}
+export { interact, leaveInteract } from './preview.js';
 
 export function rename(it) {
   const el = elOf(it.id);
