@@ -28,6 +28,7 @@ function escape() {
   if (leaveInteract()) return;
   if (S.tool !== 'select') return setTool('select');
   if (stopReview()) return;
+  if (S.comment) return select(S.sel, S.element ? { element: S.element } : {});
   if (S.element) return pickParent();
   if (S.sel.length || S.comment) select([]);
 }

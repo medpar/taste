@@ -238,66 +238,63 @@
   background: color-mix(in srgb, var(--select) 7%, transparent);
 }
 .outline.is-hover {
-  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--open);
-  background: color-mix(in srgb, var(--open) 10%, transparent);
+  box-shadow: 0 0 0 calc(1px * var(--iz)) var(--select);
+  background: color-mix(in srgb, var(--select) 5%, transparent);
 }
+/* A pin is a small speech bubble whose tip sits on the spot it is about. */
 .pin {
   position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 11px 11px 11px 3px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px 10px 10px 2px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  background: var(--open);
-  color: var(--on-mark);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1.5px #fff;
+  color: var(--pin-ink);
+  background: var(--pin);
+  box-shadow: var(--pin-shadow);
   pointer-events: auto;
-  transform: translate(-3px, calc(-100% + 3px)) scale(var(--iz));
+  cursor: pointer;
+  transform: translateY(-100%) scale(var(--iz));
   transform-origin: 0 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  transition: padding 180ms var(--ease);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
 }
-.pin b {
-  flex: none;
-}
-.pin-peek {
-  overflow: hidden;
-  max-width: 0;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  opacity: 0;
-  transition: max-width 180ms var(--ease), opacity 140ms var(--ease), margin 180ms var(--ease);
-}
-.pin-peek i {
-  font-style: normal;
-  opacity: 0.75;
+.pin.is-clear {
+  transform: translate(calc(5px * var(--iz)), calc(-100% - 5px * var(--iz))) scale(var(--iz));
 }
 .pin:hover {
   z-index: 3;
-  padding-right: 9px;
+  background: var(--pin-hover);
 }
-.pin:hover .pin-peek {
-  max-width: 240px;
-  margin-left: 6px;
-  opacity: 1;
+.pin:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
 }
 .pin.is-selected {
-  z-index: 2;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 2px var(--chrome), 0 0 0 4px var(--select);
-}
-.pin.is-addressed {
-  background: var(--addressed);
+  z-index: 4;
   color: #fff;
+  background: var(--select);
 }
 .pin.is-closed {
-  background: var(--closed);
-  color: #fff;
+  color: var(--ink-3);
+}
+/* An addressed comment waits for you: a dot on its pin and its number. */
+.pin-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--addressed);
+  box-shadow: 0 0 0 1.5px var(--pin);
+}
+.pin.is-selected .pin-dot {
+  box-shadow: 0 0 0 1.5px var(--select);
 }
 .stage.is-far .pin {
   display: none;

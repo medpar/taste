@@ -72,24 +72,27 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
     const selected = S.comment === c.id;
     if (c.status === 'closed' && !selected && S.filter !== 'closed') continue;
     const rect = rects?.[c.id] || c.anchor?.rect;
-    if (selected && rect) out.push(box(rect, ''));
+    if (selected && rect) out.push(box(rect, '.is-comment'));
     const [x, y] = pinPoint(c, it, rects?.[c.id]);
+    // A pin on the corner of the picked element steps clear of its handle.
+    const pr = S.element?.item === it.id ? S.element.rect : null;
+    const clear = pr && Math.abs(pr[0] + pr[2] - x) < 2 && Math.abs(pr[1] - y) < 2;
     out.push(
       h(
         'button.pin',
         {
-          class: `is-${c.status}${selected ? ' is-selected' : ''}`,
+          class: `is-${c.status}${selected ? ' is-selected' : ''}${clear ? ' is-clear' : ''}`,
           style: { left: `${x}px`, top: `${y}px` },
-          'aria-label': `Comment ${c.n}: ${c.body}`,
+          'aria-label': `Comment ${c.n}${c.status === 'addressed' ? ', addressed' : ''}: ${c.body}`,
+          'aria-expanded': String(selected),
           'data-comment': c.id,
           onclick: (e) => {
             e.stopPropagation();
             onPin(c);
           },
         },
-        h('b', {}, String(c.n)),
-        // On hover the pin opens into the first line of the comment, and who spoke last.
-        selected ? null : h('span.pin-peek', {}, c.body.split('\n')[0], c.thread.length ? h('i', {}, ` · ${c.thread.length} repl${c.thread.length > 1 ? 'ies' : 'y'}`) : null),
+        String(c.n),
+        c.status === 'addressed' ? h('i.pin-dot') : null,
       ),
     );
   }

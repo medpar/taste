@@ -1,6 +1,7 @@
 import { h } from '../dom.js';
 import { wroteAt } from '../api.js';
-import { S, commentsOf, emit, isFrame, item, items, on, select, setPage, setPanel } from '../store.js';
+import { S, commentsOf, emit, isFrame, item, items, on, select, setPage } from '../store.js';
+import { reviewTo, stopReview } from '../panels/review.js';
 import { apply, bounds, cam, fit, initCamera, restore, viewRect } from './camera.js';
 import { localEdits, refreshElement } from './edit.js';
 import * as frames from './frames.js';
@@ -193,11 +194,12 @@ function askRects(id) {
   if (list.length) frames.send(id, { t: 'rects', list });
 }
 
-// A pin opens its thread on the canvas; a second click closes it. The inbox follows along.
+// A pin opens its thread beside it on the canvas; a second click closes it. In a review, it moves the review there.
 const onPin = (c) => {
-  if (S.comment === c.id) return select(S.sel);
+  if (S.comment === c.id) return S.review ? stopReview() : select(S.sel);
+  if (reviewTo(c.id)) return;
+  stopReview();
   select([c.item], { comment: c.id });
-  if (S.panel !== 'comments' && !document.getElementById('app').classList.contains('no-right')) setPanel('comments');
 };
 
 function markOne(id) {

@@ -2,7 +2,7 @@ import { add, h, menu } from '../dom.js';
 import { handoff } from './handoff.js';
 import { icon } from '../icons.js';
 import { S, counts, describe, emit, item, select } from '../store.js';
-import { STATUS, agentSaid, ago, focusComment, ordered } from '../threads.js';
+import { STATUS, agentSaid, ago, focusComment, num, ordered } from '../threads.js';
 
 /**
  * The inbox: every comment, filtered by status, place and text, grouped by
@@ -34,7 +34,7 @@ function row(c) {
   return h(
     'button.c-row',
     { class: S.comment === c.id ? 'is-selected' : '', title: c.body, onclick: () => (S.comment === c.id ? select(S.sel) : focusComment(c)) },
-    h('span.c-num', { class: `is-${c.status}` }, String(c.n)),
+    num(c),
     h(
       'div',
       {},

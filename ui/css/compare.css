@@ -161,9 +161,6 @@
   height: 20px;
   background: var(--line);
 }
-.th-gap {
-  flex: 1;
-}
 @media (prefers-reduced-motion: reduce) {
   .compare-bar {
     animation: none;

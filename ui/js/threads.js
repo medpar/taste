@@ -11,6 +11,9 @@ export const WHO = { you: 'You', agent: 'Agent' };
 export const patch = (ids, body) => attempt(() => api('PATCH', '/api/comments', { ids, ...body })).then((r) => r && load().catch(() => {}));
 export const removeComments = (ids) => attempt(() => api('DELETE', '/api/comments', { ids })).then((r) => r && load().catch(() => {}));
 
+/** A comment's number, shaped like its pin; a dot when it waits for your review. */
+export const num = (c) => h('span.c-num', { class: `is-${c.status}`, title: STATUS[c.status] }, String(c.n), c.status === 'addressed' ? h('i.pin-dot') : null);
+
 export const where = (c) => {
   const it = item(c.item);
   const el = describe(c.anchor);
@@ -35,7 +38,6 @@ export function ordered(list = S.comments) {
   return [...list].sort((a, b) => (rank.get(a.item) ?? 1e9) - (rank.get(b.item) ?? 1e9) || a.n - b.n);
 }
 
-/** The latest word on a comment, when it is the agent's. */
 /** When the person last asked for this change: their last word before the agent's last reply, or the comment itself. */
 export function askedAt(c) {
   const t = c.thread;
@@ -45,6 +47,7 @@ export function askedAt(c) {
   return c.created;
 }
 
+/** The latest word on a comment, when it is the agent's. */
 export const agentSaid = (c) => {
   const last = c.thread[c.thread.length - 1];
   return last?.by === 'agent' ? last : null;

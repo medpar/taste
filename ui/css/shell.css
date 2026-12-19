@@ -73,12 +73,12 @@ html.native.fullscreen .bar {
   min-width: 17px;
   height: 17px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: 4px;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  background: var(--addressed);
-  color: #fff;
+  background: var(--chrome-3);
+  color: var(--ink);
 }
 
 .side {
@@ -164,9 +164,18 @@ html.native.fullscreen .bar {
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
+/* Open comments: a count shaped like a pin, apart from the plain count of screens. */
 .row-count.has-open {
-  color: var(--open);
-  font-weight: 650;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px 8px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  color: var(--ink-2);
+  background: var(--chrome-3);
 }
 .row-dot {
   flex: none;
