@@ -1,7 +1,7 @@
 import { api, load } from '../api.js';
 import { add, attempt, copy, h } from '../dom.js';
 import { S, counts, describe, emit, item, select, setPage } from '../store.js';
-import { revealComment } from '../canvas/stage.js';
+import { revealComment } from '../canvas/view.js';
 
 /** The list of comments, their threads, and the hand-off to an agent. */
 

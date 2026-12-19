@@ -62,7 +62,7 @@ export class Shooter {
     if (this.busy) return;
     this.busy = true;
     clearTimeout(this.timer);
-    try {
+    const worker = async () => {
       while (this.queue.length) {
         const id = this.queue.shift();
         const item = this.items().find((i) => i.id === id);
@@ -74,6 +74,10 @@ export class Shooter {
           if (/Chrome/.test(e.message)) this.queue.length = 0;
         }
       }
+    };
+    try {
+      // Three tabs at a time: a page of forty screens fills in quickly without flooding the app behind it.
+      await Promise.all([worker(), worker(), worker()]);
     } finally {
       this.busy = false;
       this.scheduleClose();
@@ -125,6 +129,7 @@ export class Shooter {
 
   /** Thumbnail of one item. For a draft it also records the content height in the layout. */
   async shoot(item) {
+    if (item.kind === 'live') await this.ctx.sources.ensure(item);
     const page = await this.open(item);
     try {
       const fullPage = item.kind !== 'live' || item.fullPage;
@@ -160,9 +165,8 @@ export class Shooter {
     const project = this.ctx.project;
     const state = readJSON(syncFile(project), {}) || {};
     const run = Date.now();
-    const results = [];
     const live = this.items().filter((i) => i.kind === 'live' && (!onlyPage || i.page === onlyPage) && (!ids || ids.includes(i.id)));
-    for (const item of live) {
+    const one = async (item) => {
       try {
         await this.ctx.sources.ensure(item);
         const page = await this.open(item);
@@ -178,12 +182,24 @@ export class Shooter {
         const changed = !!prev && prev.sig !== sig;
         if (changed && fs.existsSync(this.file(item.id))) fs.copyFileSync(this.file(item.id), this.file(item.id, 'prev.webp'));
         writeFile(this.file(item.id), shot.data);
+        if (item.fullPage && Math.abs((item.h || 0) - shot.height) > 1) patchLayout(project, item.page, { [item.file]: { h: shot.height } });
         state[item.id] = { sig, at: run, run, changed };
-        results.push({ id: item.id, status: !prev ? 'new' : changed ? 'changed' : 'same' });
+        return { id: item.id, status: !prev ? 'new' : changed ? 'changed' : 'same' };
       } catch (e) {
-        results.push({ id: item.id, status: 'error', error: e.message });
+        return { id: item.id, status: 'error', error: e.message };
       }
-    }
+    };
+    // The first screen alone, so a source that has to start is started once; the rest four at a time.
+    const results = new Array(live.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < live.length) {
+        const i = next++;
+        results[i] = await one(live[i]);
+      }
+    };
+    if (live.length) results[next] = await one(live[next++]);
+    await Promise.all([worker(), worker(), worker(), worker()]);
     state.$run = run;
     writeJSON(syncFile(project), state);
     this.scheduleClose();

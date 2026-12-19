@@ -3,7 +3,11 @@ import { isFrame, pagesDir } from './project.js';
 import { readJSON, writeJSON } from './util.js';
 
 const GAP = 120;
+const ROW_GAP = 300;
+const PER_ROW = 6;
 const DEFAULT = { note: [260, 200], image: [480, 360] };
+
+const rowLimit = (project) => PER_ROW * (project.config.viewport.width + GAP);
 
 const file = (project, page) => path.join(pagesDir(project), page, 'layout.json');
 
@@ -51,20 +55,29 @@ export function withLayout(project, page) {
   const layout = readLayout(project, page.slug);
   let right = -GAP;
   let top = 0;
+  let bottom = 0;
   for (const it of page.items) {
     const b = layout[it.file];
     if (b && Number.isFinite(b.x)) {
       right = Math.max(right, b.x + (b.w || 0));
       top = Math.min(top, b.y ?? 0);
+      bottom = Math.max(bottom, (b.y ?? 0) + (b.h || 0));
     }
   }
+  const limit = rowLimit(project);
   let dirty = false;
   for (const it of page.items) {
     let b = layout[it.file];
     if (!b || !Number.isFinite(b.x)) {
       const [w, h] = defaultSize(project, it);
+      // A long import wraps into rows instead of one endless strip.
+      if (right > 0 && right + GAP + w > limit) {
+        right = -GAP;
+        top = bottom + ROW_GAP;
+      }
       b = layout[it.file] = { x: right + GAP, y: top, w, h, ...(b || {}) };
       right = b.x + b.w;
+      bottom = Math.max(bottom, b.y + b.h);
       dirty = true;
     }
     // A width written in the file applies when it is new or changes; after that a resize on the canvas wins.
@@ -83,4 +96,36 @@ export function withLayout(project, page) {
   }
   if (dirty) writeLayout(project, page.slug, layout);
   return page;
+}
+
+/**
+ * Lays the screens of a page out again in rows, in file order, each row as tall
+ * as its tallest screen. Notes and reference images stay where they are.
+ * @returns {number} how many screens moved
+ */
+export function tidy(project, page) {
+  const layout = readLayout(project, page.slug);
+  const frames = page.items.filter((it) => isFrame(it.kind) && layout[it.file]);
+  if (!frames.length) return 0;
+  const boxes = frames.map((it) => layout[it.file]);
+  const x0 = Math.min(...boxes.map((b) => b.x));
+  const limit = x0 + rowLimit(project);
+  let x = x0;
+  let y = Math.min(...boxes.map((b) => b.y));
+  let rowHeight = 0;
+  let moved = 0;
+  for (const b of boxes) {
+    if (x > x0 && x + b.w > limit) {
+      x = x0;
+      y += rowHeight + ROW_GAP;
+      rowHeight = 0;
+    }
+    if (b.x !== x || b.y !== y) moved++;
+    b.x = x;
+    b.y = y;
+    x += b.w + GAP;
+    rowHeight = Math.max(rowHeight, b.h || 0);
+  }
+  if (moved) writeLayout(project, page.slug, layout);
+  return moved;
 }

@@ -11,7 +11,11 @@ import tls from 'node:tls';
  *
  * @returns {Promise<{port: number, close: () => void}>}
  */
-export function createProxy({ origin, agentUrl }) {
+/**
+ * `onDown` is called when the app does not answer. If it returns a label, the
+ * app is being started: the page says so and loads again by itself.
+ */
+export function createProxy({ origin, agentUrl, onDown }) {
   const target = new URL(origin);
   const secure = target.protocol === 'https:';
   const port = +target.port || (secure ? 443 : 80);
@@ -45,9 +49,14 @@ export function createProxy({ origin, agentUrl }) {
       });
     });
     up.on('error', (e) => {
+      const starting = onDown?.();
+      const page = (title, detail, head = '') =>
+        `${head}<body style="margin:0;display:grid;place-items:center;height:100vh;font:13px/1.5 -apple-system,system-ui,sans-serif;color:#666;background:#fafafa"><div style="max-width:340px;text-align:center"><p style="color:#111;font-weight:600;margin:0 0 4px">${title}</p><p style="margin:0">${detail}</p></div>${tag}</body>`;
       res.writeHead(502, { 'content-type': 'text/html; charset=utf-8' });
       res.end(
-        `<body style="margin:0;display:grid;place-items:center;height:100vh;font:13px/1.5 -apple-system,system-ui,sans-serif;color:#666;background:#fafafa"><div style="max-width:340px;text-align:center"><p style="color:#111;font-weight:600;margin:0 0 4px">${target.host} is not responding</p><p style="margin:0">Start the app this screen comes from, then reload the screen.<br><span style="color:#999">${e.code || e.message}</span></p></div>${tag}</body>`,
+        starting
+          ? page(`Starting ${starting}`, 'This screen appears when the app is up.', '<meta http-equiv="refresh" content="2">')
+          : page(`${target.host} is not responding`, `Start the app this screen comes from, then reload the screen.<br><span style="color:#999">${e.code || e.message}</span>`),
       );
     });
     req.pipe(up);

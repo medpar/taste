@@ -29,17 +29,20 @@ decide most questions:
 | Path | What it is |
 | --- | --- |
 | `bin/taste.js` | CLI entry point. |
-| `src/cli/` | Argument parsing and one function per command. Thin: logic lives in `core`. |
+| `src/cli/` | Argument parsing and the `serve` and `open` commands. Thin: logic lives in `core` and `ops`. |
+| `src/ops/` | What a command does, written once: review, canvas, tokens. The CLI and the MCP both call these. `remote.js` talks to a running canvas. |
 | `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens. No HTTP in here. |
 | `src/core/tokens/` | Token store, CSS and JSON import, exports (CSS, Tailwind v4, DTCG, DESIGN.md), checks. |
 | `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. |
 | `src/mcp/` | The stdio MCP server. Tools call the same `core` functions as the CLI. |
 | `src/agents/` | Registers the MCP with Claude Code, Codex, Gemini, Antigravity and Cursor. |
 | `ui/` | The canvas. Plain ES modules and CSS, served as they are. |
+| `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), modes and commands (`view.js`), the comment and note tools. |
+| `ui/js/panels/` | Toolbar, sidebar, and the right panel's tabs: comments, review, tokens, inspect. |
 | `ui/js/frame/agent.js` | The script injected into every artboard iframe (hit-testing, anchors, size). |
 | `mac/` | The macOS shell: a small Swift app around the same canvas. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |
-| `test/` | `node --test` suites for `core`. |
+| `test/` | `node --test` suites: tokens, canvas files, the server and the MCP. |
 
 ## How to work here
 

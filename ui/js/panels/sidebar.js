@@ -1,8 +1,8 @@
 import { api, load } from '../api.js';
 import { attempt, h, mount } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, commentsOf, items, on, select, setPage } from '../store.js';
-import { reveal } from '../canvas/stage.js';
+import { S, commentsOf, isFrame, items, on, select, setPage } from '../store.js';
+import { fitAll, reveal } from '../canvas/view.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
 
@@ -12,6 +12,13 @@ let adding = false;
 function addPage() {
   adding = true;
   render();
+}
+
+async function tidyUp() {
+  const r = await attempt(() => api('POST', '/api/tidy', { page: S.page }));
+  if (!r) return;
+  await load().catch(() => {});
+  fitAll();
 }
 
 function pageInput() {
@@ -62,7 +69,12 @@ function render() {
     ),
     adding ? pageInput() : null,
     h('div.side-rule'),
-    h('div.side-head', {}, 'On this page'),
+    h(
+      'div.side-head',
+      {},
+      'On this page',
+      items().filter(isFrame).length > 1 ? h('button.icon-btn', { title: 'Tidy up: lay the screens out in rows', 'aria-label': 'Tidy up screens', onclick: tidyUp }, icon('tidy')) : null,
+    ),
     h(
       'div.side-scroll',
       {},

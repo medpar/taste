@@ -3,7 +3,7 @@ import { attempt, h, menu, mount, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, allItems, counts, on, page, setTool } from '../store.js';
 import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
-import { fitAll, fitSelection } from '../canvas/stage.js';
+import { fitAll, fitSelection } from '../canvas/view.js';
 import { startReview } from './review.js';
 
 const TOOLS = [

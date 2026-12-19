@@ -1,7 +1,8 @@
 import { closeMenu, isTyping } from './dom.js';
 import { S, isFrame, item, items, select, setPanel, setTool } from './store.js';
 import { zoomBy, zoomTo } from './canvas/camera.js';
-import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge, setSpace } from './canvas/stage.js';
+import { setSpace } from './canvas/pointer.js';
+import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge } from './canvas/view.js';
 import { closeComposer } from './canvas/tools.js';
 import { duplicate, remove } from './panels/inspect.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';

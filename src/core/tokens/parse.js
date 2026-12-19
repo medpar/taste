@@ -148,7 +148,7 @@ export function parseJson(data) {
   if (data && data.$taste) return fromStore(data);
   const out = [];
   if (Array.isArray(data)) {
-    for (const t of data) if (t?.name && t.value != null) out.push({ name: t.name, value: cssValue(t.value) ?? String(t.value), type: t.type, description: t.description });
+    for (const t of data) if (t?.name && t.value != null) out.push({ name: t.name, value: cssValue(t.value) ?? String(t.value), type: mapType(t.type), description: t.description });
     return merge([], out);
   }
   const walk = (node, trail, inherited) => {

@@ -1,14 +1,15 @@
-import { api } from '../api.js';
-import { attempt, h } from '../dom.js';
+import { h } from '../dom.js';
 import { S, commentsOf, emit, isFrame, item, items, on, select, setPanel } from '../store.js';
-import { apply, bounds, cam, fit, initCamera, panBy, restore, toWorld, viewRect, zoomAt } from './camera.js';
+import { apply, bounds, cam, fit, initCamera, restore, viewRect } from './camera.js';
 import * as frames from './frames.js';
-import { createEl, place, renderMarks, updateEl } from './items.js';
+import { createEl, renderMarks, updateEl } from './items.js';
+import { initPointer } from './pointer.js';
+import { leaveInteract } from './view.js';
 
 /**
  * The canvas itself: keeps one element per item of the page, decides which
- * artboards are live iframes and which are thumbnails, and turns pointer input
- * into pan, select, move and resize.
+ * artboards are live iframes and which are thumbnails, and draws the comment
+ * pins. Pointer input is in pointer.js; modes and commands are in view.js.
  */
 
 const MAX_LIVE = 10; // iframes alive at once; the rest are thumbnails
@@ -22,17 +23,13 @@ const rects = new Map(); // item id -> {comment id: [x, y, w, h]}
 const heights = new Map(); // item id -> content height reported by the frame
 const forced = new Set(); // frames kept live whatever the zoom (a tool is working in them)
 let hover = null; // {item, rect} under the pointer in comment mode
-let space = false;
-let hintEl = null;
 let emptyEl = null;
 let lodTimer = 0;
-
-/** Tools other than Select take over a press on the canvas: `toolDown.comment = (event, item) => …`. */
-export const toolDown = {};
 
 export const elOf = (id) => els.get(id);
 export const contentHeight = (id) => heights.get(id);
 export const stageEl = () => stage;
+export const rectsOf = (id) => rects.get(id);
 
 export function initStage(stageEl, worldEl) {
   stage = stageEl;
@@ -92,19 +89,7 @@ export function initStage(stageEl, worldEl) {
     thumb(els.get(id), it);
   });
 
-  stage.addEventListener('pointerdown', down);
-  stage.addEventListener('dblclick', dbl);
-  stage.addEventListener('wheel', wheel, { passive: false });
-  let scale = 1;
-  stage.addEventListener('gesturestart', (e) => {
-    e.preventDefault();
-    scale = e.scale;
-  });
-  stage.addEventListener('gesturechange', (e) => {
-    e.preventDefault();
-    zoomAt(e.clientX, e.clientY, e.scale / scale);
-    scale = e.scale;
-  });
+  initPointer(stage);
   new ResizeObserver(() => emit('camera')).observe(stage);
   apply();
 }
@@ -157,7 +142,7 @@ function reconcile() {
   for (const id of frames.mounted()) askRects(id);
 }
 
-function paint() {
+export function paint() {
   const single = S.sel.length === 1;
   for (const [id, el] of els) {
     const on = S.sel.includes(id);
@@ -218,7 +203,7 @@ function reloadFrame(id) {
 }
 
 /** Decides which artboards are live. Only those on screen and large enough to read; the rest show a thumbnail. */
-function lod() {
+export function lod() {
   const v = viewRect();
   const near = (it) => it.x < v.x + v.w * 1.2 && it.x + it.w > v.x - v.w * 0.2 && it.y < v.y + v.h * 1.2 && it.y + it.h > v.y - v.h * 0.2;
   const cx = v.x + v.w / 2;
@@ -285,306 +270,4 @@ export function setHover(next) {
   hover = next;
   if (prev && prev !== next?.item) markOne(prev);
   if (next) markOne(next.item);
-}
-
-/* ---------- pointer ---------- */
-
-export function setSpace(on) {
-  space = on;
-  stage.classList.toggle('is-space', on);
-}
-
-/** Follows one pointer until it lifts. */
-function track(e, { move, up }) {
-  stage.setPointerCapture(e.pointerId);
-  const onMove = (ev) => ev.pointerId === e.pointerId && move(ev);
-  const onUp = (ev) => {
-    if (ev.pointerId !== e.pointerId) return;
-    stage.removeEventListener('pointermove', onMove);
-    stage.removeEventListener('pointerup', onUp);
-    stage.removeEventListener('pointercancel', onUp);
-    if (stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId);
-    up?.(ev);
-  };
-  stage.addEventListener('pointermove', onMove);
-  stage.addEventListener('pointerup', onUp);
-  stage.addEventListener('pointercancel', onUp);
-}
-
-function down(e) {
-  if (e.target.closest('.composer, .pin, input, [contenteditable="true"]')) return;
-  const active = document.activeElement;
-  if (active && active !== stage && stage.contains(active)) active.blur();
-  if (e.button === 1 || (e.button === 0 && (space || S.tool === 'hand'))) {
-    e.preventDefault();
-    return pan(e);
-  }
-  if (e.button !== 0) return;
-  const itemEl = e.target.closest('.item');
-  const it = itemEl ? item(itemEl.dataset.id) : null;
-  if (S.interact && S.interact !== it?.id) leaveInteract();
-  if (S.tool !== 'select') return toolDown[S.tool]?.(e, it);
-  if (!it) return marquee(e);
-  if (e.target.dataset.handle) return resize(e, it, e.target.dataset.handle);
-  drag(e, it);
-}
-
-function pan(e) {
-  let x = e.clientX;
-  let y = e.clientY;
-  stage.classList.add('is-panning');
-  track(e, {
-    move(ev) {
-      panBy(x - ev.clientX, y - ev.clientY);
-      x = ev.clientX;
-      y = ev.clientY;
-    },
-    up: () => stage.classList.remove('is-panning'),
-  });
-}
-
-function wheel(e) {
-  if (e.target.closest('.composer, [contenteditable="true"]')) return;
-  e.preventDefault();
-  if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-30, Math.min(30, e.deltaY)) * 0.01));
-  else if (e.shiftKey && !e.deltaX) panBy(e.deltaY, 0);
-  else panBy(e.deltaX, e.deltaY);
-}
-
-async function savePlaces(list) {
-  const patch = {};
-  for (const it of list) patch[it.file] = { x: it.x, y: it.y, w: it.w, h: it.h };
-  try {
-    await attempt(() => api('PUT', '/api/layout', { page: S.page, patch }));
-  } finally {
-    S.busy = false;
-  }
-}
-
-function drag(e, it) {
-  if (e.shiftKey) return select(S.sel.includes(it.id) ? S.sel.filter((i) => i !== it.id) : [...S.sel, it.id]);
-  const wasAlone = S.sel.length === 1 && S.sel[0] === it.id;
-  if (!S.sel.includes(it.id)) select([it.id]);
-  const moving = S.sel.map(item).filter(Boolean);
-  const from = moving.map((m) => ({ x: m.x, y: m.y }));
-  const start = toWorld(e.clientX, e.clientY);
-  let moved = false;
-  track(e, {
-    move(ev) {
-      const p = toWorld(ev.clientX, ev.clientY);
-      if (!moved && Math.hypot(p.x - start.x, p.y - start.y) * cam.z < 4) return;
-      moved = true;
-      S.busy = true;
-      moving.forEach((m, i) => {
-        m.x = Math.round(from[i].x + p.x - start.x);
-        m.y = Math.round(from[i].y + p.y - start.y);
-        place(els.get(m.id), m);
-      });
-    },
-    up(ev) {
-      if (moved) return savePlaces(moving);
-      if (wasAlone && isFrame(it)) return pick(it, ev);
-      if (S.sel.length > 1 || S.comment || S.element) select([it.id]);
-    },
-  });
-}
-
-/** A second click on a selected artboard picks the element under the pointer. */
-async function pick(it, e) {
-  const p = toWorld(e.clientX, e.clientY);
-  const r = await frames.hit(it.id, p.x - it.x, p.y - it.y, true);
-  if (!r) return select([it.id]);
-  select([it.id], { element: { item: it.id, anchor: r.anchor, rect: r.rect, styles: r.styles } });
-  setPanel('inspect');
-}
-
-function resize(e, it, handle) {
-  const el = els.get(it.id);
-  const start = toWorld(e.clientX, e.clientY);
-  const from = { w: it.w, h: it.h };
-  const ratio = it.w / it.h;
-  S.busy = true;
-  track(e, {
-    move(ev) {
-      const p = toWorld(ev.clientX, ev.clientY);
-      it.w = Math.max(handle === 'e' ? 240 : 80, Math.round(from.w + p.x - start.x));
-      if (handle === 'se') it.h = it.kind === 'image' && !ev.shiftKey ? Math.round(it.w / ratio) : Math.max(60, Math.round(from.h + p.y - start.y));
-      updateEl(el, it);
-    },
-    up: () => savePlaces([it]),
-  });
-}
-
-function marquee(e) {
-  const r0 = stage.getBoundingClientRect();
-  const a = { x: e.clientX, y: e.clientY };
-  const start = toWorld(a.x, a.y);
-  const keep = e.shiftKey ? S.sel : [];
-  let box = null;
-  track(e, {
-    move(ev) {
-      if (!box && Math.hypot(ev.clientX - a.x, ev.clientY - a.y) < 4) return;
-      if (!box) stage.append((box = h('div.marquee')));
-      Object.assign(box.style, {
-        left: `${Math.min(a.x, ev.clientX) - r0.left}px`,
-        top: `${Math.min(a.y, ev.clientY) - r0.top}px`,
-        width: `${Math.abs(ev.clientX - a.x)}px`,
-        height: `${Math.abs(ev.clientY - a.y)}px`,
-      });
-      const p = toWorld(ev.clientX, ev.clientY);
-      const x0 = Math.min(start.x, p.x);
-      const x1 = Math.max(start.x, p.x);
-      const y0 = Math.min(start.y, p.y);
-      const y1 = Math.max(start.y, p.y);
-      const hit = items()
-        .filter((it) => it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0)
-        .map((it) => it.id);
-      const next = [...new Set([...keep, ...hit])];
-      if (next.join() !== S.sel.join()) select(next);
-    },
-    up() {
-      if (box) box.remove();
-      else if (S.sel.length || S.comment || S.element) select(keep);
-    },
-  });
-}
-
-function dbl(e) {
-  if (S.tool !== 'select') return;
-  const itemEl = e.target.closest('.item');
-  const it = itemEl ? item(itemEl.dataset.id) : null;
-  if (!it) return;
-  if (e.target.closest('.item-label')) return rename(it);
-  if (it.kind === 'note') return editNote(it);
-  if (it.kind === 'image') return fit(it, { max: 2 });
-  interact(it.id);
-}
-
-/* ---------- modes ---------- */
-
-export function setHint(...content) {
-  hintEl?.remove();
-  hintEl = null;
-  if (content.length) stage.append((hintEl = h('div.hint', {}, content)));
-}
-
-/** Lets the pointer into a screen: scroll it, hover it, click through its states. */
-export function interact(id) {
-  const it = item(id);
-  if (!it || !isFrame(it)) return;
-  S.interact = id;
-  select([id]);
-  lod();
-  paint();
-  setHint('Using ', h('b', {}, it.title), '. Press Esc to return to the canvas.');
-}
-
-export function leaveInteract() {
-  if (!S.interact) return false;
-  S.interact = null;
-  paint();
-  setHint();
-  stage.focus();
-  return true;
-}
-
-export function rename(it) {
-  const el = els.get(it.id);
-  if (!el || el._label.querySelector('input')) return;
-  const input = h('input', { value: it.title, 'aria-label': 'Name', spellcheck: false });
-  let done = false;
-  const finish = async (save) => {
-    if (done) return;
-    done = true;
-    const title = input.value.trim();
-    input.replaceWith(el._name);
-    if (!save || !title || title === it.title) return;
-    el._name.textContent = title;
-    const r = await attempt(() => api('PATCH', '/api/items', { id: it.id, title }));
-    if (r?.id) select([r.id]);
-  };
-  input.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') finish(true);
-    if (e.key === 'Escape') finish(false);
-  });
-  input.addEventListener('blur', () => finish(true));
-  el._name.replaceWith(input);
-  input.select();
-}
-
-export function editNote(it) {
-  const el = els.get(it.id);
-  const t = el?._text;
-  if (!t || t.isContentEditable) return;
-  t.contentEditable = 'plaintext-only';
-  t.focus();
-  getSelection().selectAllChildren(t);
-  getSelection().collapseToEnd();
-  const key = (e) => {
-    e.stopPropagation();
-    if (e.key === 'Escape') t.blur();
-  };
-  t.addEventListener('keydown', key);
-  t.addEventListener(
-    'blur',
-    () => {
-      t.removeEventListener('keydown', key);
-      t.removeAttribute('contenteditable');
-      const text = t.innerText.replace(/\n$/, '');
-      if (text === it.text) return;
-      it.text = text;
-      attempt(() => api('PUT', '/api/note', { id: it.id, text }));
-    },
-    { once: true },
-  );
-}
-
-/* ---------- commands the panels and keys call ---------- */
-
-/** Brings items into view, only moving the camera when they are not already comfortably on screen. */
-export function reveal(ids, { force = false } = {}) {
-  const list = ids.map(item).filter(Boolean);
-  const b = bounds(list);
-  if (!b) return;
-  const v = viewRect();
-  const inside = b.x >= v.x && b.y >= v.y - 40 / cam.z && b.x + b.w <= v.x + v.w && b.y + Math.min(b.h, v.h * 0.6) <= v.y + v.h;
-  const readable = b.w * cam.z >= 260;
-  if (force || !inside || !readable) fit({ ...b, h: Math.min(b.h, b.w * 1.1) }, { max: 1 });
-}
-
-export const fitAll = () => fit(bounds(items()));
-export const fitSelection = () => fit(bounds(S.sel.map(item).filter(Boolean)) || bounds(items()), { max: 2 });
-
-export function nudge(dx, dy) {
-  const list = S.sel.map(item).filter(Boolean);
-  if (!list.length) return;
-  for (const it of list) {
-    it.x += dx;
-    it.y += dy;
-    place(els.get(it.id), it);
-  }
-  S.busy = true;
-  clearTimeout(nudge.t);
-  nudge.t = setTimeout(() => savePlaces(list), 350);
-}
-
-/** Where a new item goes: the middle of what is on screen. */
-export function center() {
-  const v = viewRect();
-  return { x: v.x + v.w / 2, y: v.y + v.h / 2 };
-}
-
-/** Brings a comment's element into view, close enough to read. */
-export function revealComment(c) {
-  const it = item(c.item);
-  if (!it) return;
-  const r = rects.get(it.id)?.[c.id] || c.anchor?.rect || (c.anchor?.point ? [...c.anchor.point, 0, 0] : null);
-  if (!r) return reveal([it.id]);
-  const [x, y, w, hgt] = r;
-  const v = viewRect();
-  const seen = it.x + x >= v.x && it.x + x + w <= v.x + v.w && it.y + y >= v.y && it.y + y + hgt <= v.y + v.h;
-  if (seen && cam.z >= 0.45) return;
-  const span = Math.max(w + 280, Math.min(it.w, 960));
-  fit({ x: it.x + x + w / 2 - span / 2, y: it.y + y + hgt / 2 - span * 0.3, w: span, h: span * 0.6 }, { max: 1, pad: 32 });
 }

@@ -1,6 +1,16 @@
+import path from 'node:path';
+import { exists } from './util.js';
+
 /** The text Taste hands to agents: the guide written into a project, and the prompt a person copies. */
 
+export const NOTES_HEADING = '## Project notes';
+
 export function projectGuide(project) {
+  const alias = Object.keys(project.config.jsx?.alias || {});
+  const kitImport = alias.length ? alias.map((a) => `\`${a}Name\``).join(' or ') : '`@kit/Name`';
+  const design = exists(path.join(project.root, 'DESIGN.md'))
+    ? '| `DESIGN.md` | The design-system rules. Read it before designing anything. |'
+    : '| `DESIGN.md` | Not written yet. `taste tokens export --format design-md --write` creates it from the tokens. |';
   const sources = Object.entries(project.config.sources || {});
   const sourceLines = sources.length ? sources.map(([name, s]) => `- \`${name}\`: ${s.url}${s.start ? ` (started with \`${s.start}\`)` : ''}`).join('\n') : '- None yet. Add one to `taste.json` under `sources` to show screens of the running app.';
   return `# The Taste canvas of ${project.name}
@@ -21,11 +31,11 @@ cannot do.
 | \`pages/<page>/name.note.md\` | A sticky note from the person. Direction, not decoration. |
 | \`pages/<page>/*.png\` (jpg, webp) | A reference image the person pasted. Look at it when it sits near your screen. |
 | \`pages/<page>/layout.json\` | Positions on the canvas. The canvas owns it; leave it alone. |
-| \`kit/\` | Shared components for JSX screens. Import them as \`@kit/Name\`. |
+| \`kit/\` | Shared components for JSX screens. Import them as ${kitImport}. |
 | \`tokens/*.tokens.json\` | Design tokens. Change them with \`taste tokens set\`, not by hand. |
 | \`comments/cN.json\` | Review comments, one file each. |
 | \`styles/*.css\` | CSS captured from the app. Generated and large: never open it. |
-| \`DESIGN.md\` | The design-system rules. Read it before designing anything. |
+${design}
 
 ## The loop
 
@@ -72,8 +82,14 @@ taste fork <live item>            make an editable draft from a live screen
 taste add page|live|note ...      create a page, a live screen or a note
 taste tokens [set|import|export|lint]
 taste refs [page]                 reference images and notes
+taste tidy [page]                 lay the screens out again in rows
 taste selection                   what the person has selected right now
 \`\`\`
+
+${NOTES_HEADING}
+
+What is particular to this project goes here. This section is kept when the
+guide is written again.
 `;
 }
 

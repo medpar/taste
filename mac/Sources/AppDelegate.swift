@@ -13,6 +13,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = buildMenu()
         NSApp.activate(ignoringOtherApps: true)
+        // A folder given on the command line (the binary started directly, not through `open`).
+        var isDir: ObjCBool = false
+        for arg in CommandLine.arguments.dropFirst() where !arg.hasPrefix("-") {
+            if FileManager.default.fileExists(atPath: arg, isDirectory: &isDir), isDir.boolValue {
+                openedFromLaunch = true
+                open(URL(fileURLWithPath: arg))
+            }
+        }
         // `open -a Taste <folder>` delivers the folder through application(_:open:) just after launch.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             guard !self.openedFromLaunch, self.windows.isEmpty else { return }

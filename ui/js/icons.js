@@ -8,6 +8,7 @@ const PATHS = {
   right: '<rect x="2.500" y="3" width="11" height="10" rx="2"/><path d="M9.500 3v10"/>',
   sync: '<path d="M13 8a5 5 0 0 1-8.800 3.300M3 8a5 5 0 0 1 8.800-3.300"/><path d="M12.200 2.300v2.600H9.600M3.800 13.700v-2.600h2.600"/>',
   plus: '<path d="M8 3.500v9M3.500 8h9"/>',
+  tidy: '<rect x="2.500" y="2.500" width="4.500" height="4.500" rx="1"/><rect x="9" y="2.500" width="4.500" height="4.500" rx="1"/><rect x="2.500" y="9" width="4.500" height="4.500" rx="1"/><rect x="9" y="9" width="4.500" height="4.500" rx="1"/>',
   close: '<path d="M4 4l8 8M12 4l-8 8"/>',
   check: '<path d="M3.500 8.300l3 3 6-6.600"/>',
   prev: '<path d="M9.500 4L5.500 8l4 4"/>',

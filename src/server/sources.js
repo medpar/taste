@@ -24,6 +24,8 @@ export class Sources {
     this.proxies = new Map();
     this.children = new Map();
     this.checked = new Map();
+    this.failed = new Set();
+    this.down = new Map();
   }
 
   /** The port of the proxy in front of `origin`, created on first use. Synchronous once it exists. */
@@ -39,31 +41,51 @@ export class Sources {
         .map(async (origin) => {
           const entry = {};
           this.proxies.set(origin, entry);
-          Object.assign(entry, await createProxy({ origin, agentUrl: `http://127.0.0.1:${this.ctx.port}/frame-agent.js` }));
+          Object.assign(entry, await createProxy({ origin, agentUrl: `http://127.0.0.1:${this.ctx.port}/frame-agent.js`, onDown: () => this.start(origin) }));
         }),
     );
   }
 
+  /** Starts the app behind `origin` when taste.json says how. Returns the source's name, or null. */
+  start(origin) {
+    const project = this.ctx.project;
+    const [name, src] = Object.entries(project.config.sources || {}).find(([, s]) => s.url && new URL(s.url).origin === origin) || [];
+    if (!src?.start) return null;
+    if (this.failed.has(name)) return null;
+    if (!this.children.has(name)) {
+      const child = spawn(src.start, { shell: true, cwd: path.resolve(project.root, src.cwd || '..'), stdio: 'ignore', detached: false });
+      const began = Date.now();
+      this.children.set(name, child);
+      child.on('exit', () => {
+        this.children.delete(name);
+        // A command that dies at once is not retried on every frame load.
+        if (Date.now() - began < 5000) this.failed.add(name);
+      });
+    }
+    return name;
+  }
+
   /** Makes sure the app behind a live item answers, starting it when taste.json says how. */
   async ensure(item) {
-    const project = this.ctx.project;
-    const { origin } = liveTarget(project, item);
+    const { origin } = liveTarget(this.ctx.project, item);
     const seen = this.checked.get(origin);
     if (seen && Date.now() - seen < 15000) return;
     if (await reachable(origin)) return void this.checked.set(origin, Date.now());
-    const [name, src] = Object.entries(project.config.sources || {}).find(([, s]) => s.url && new URL(s.url).origin === origin) || [];
-    if (!src?.start) throw new TasteError(`${origin} is not running. Start the app, or add a "start" command to this source in taste.json.`);
-    if (!this.children.has(name)) {
-      const child = spawn(src.start, { shell: true, cwd: path.resolve(project.root, src.cwd || '..'), stdio: 'ignore', detached: false });
-      this.children.set(name, child);
-      child.on('exit', () => this.children.delete(name));
+    const down = new TasteError(`${origin} is not running. Start the app, or add a "start" command to this source in taste.json.`);
+    // Forty screens of an app that is down fail at once, not one timeout each.
+    if (Date.now() - (this.down.get(origin) || 0) < 8000) throw down;
+    this.failed.clear();
+    const name = this.start(origin);
+    if (!name) {
+      this.down.set(origin, Date.now());
+      throw down;
     }
     for (let i = 0; i < 90; i++) {
       await sleep(1000);
       if (await reachable(origin)) return void this.checked.set(origin, Date.now());
       if (!this.children.has(name)) break;
     }
-    throw new TasteError(`Started "${src.start}" but ${origin} did not come up.`);
+    throw new TasteError(`Started "${this.ctx.project.config.sources[name].start}" but ${origin} did not come up.`);
   }
 
   close() {

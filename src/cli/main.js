@@ -30,6 +30,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste add live <page> <route|url> [--source s] [--width 390] [--name n]
   taste add note <page> "text"
   taste discover [--page screens]    a live screen for every Next.js route
+  taste tidy [page]                  lay the screens out again in rows
   taste refs [page]                  reference images and notes
   taste selection                    what is selected on the canvas
 
@@ -119,6 +120,8 @@ async function run(argv) {
       return canvas.fork(project, { ref: args[0], as: flags.as });
     case 'add':
       return canvas.add(project, { what: args[0], page: args[1], value: args[0] === 'page' ? args[1] : args.slice(2).join(' '), source: flags.source, width: flags.width, height: flags.height, name: flags.name, fullPage: flags['full-page'] });
+    case 'tidy':
+      return canvas.tidy(project, { page: args[0] });
     case 'discover':
       return canvas.discover(project, { source: flags.source, page: flags.page });
     case 'refs':

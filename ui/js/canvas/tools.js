@@ -3,7 +3,9 @@ import { attempt, h, isTyping, toast } from '../dom.js';
 import { S, describe, isFrame, item, on, select, setPanel, setTool } from '../store.js';
 import { cam, toWorld } from './camera.js';
 import * as frames from './frames.js';
-import { center, editNote, keepLive, setHint, setHover, stageEl, toolDown } from './stage.js';
+import { toolDown } from './pointer.js';
+import { keepLive, setHover, stageEl } from './stage.js';
+import { center, editNote, setHint } from './view.js';
 
 /** The tools that add things: comments on elements, sticky notes, pasted and dropped reference images. */
 

@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { listComments } from '../core/comments.js';
-import { projectGuide } from '../core/guide.js';
+import { NOTES_HEADING, projectGuide } from '../core/guide.js';
 import { discoverRoutes } from '../core/init.js';
 import { addLive, addNote, addPage } from '../core/items.js';
+import { tidy as tidyPage } from '../core/layout.js';
 import { isFrame, itemPath, resolveItem } from '../core/project.js';
 import { TasteError, writeFile } from '../core/util.js';
 import { running } from '../server/daemon.js';
@@ -99,8 +100,20 @@ export async function selection(project) {
 }
 
 export function guide(project, { write } = {}) {
-  const text = projectGuide(project);
+  let text = projectGuide(project);
   if (!write) return text;
-  writeFile(path.join(project.root, 'AGENTS.md'), text);
+  // Whatever the project wrote under "Project notes" survives a regenerated guide.
+  const file = path.join(project.root, 'AGENTS.md');
+  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const at = old.indexOf(NOTES_HEADING);
+  if (at >= 0) text = text.slice(0, text.indexOf(NOTES_HEADING)) + old.slice(at);
+  writeFile(file, text);
   return 'Wrote taste/AGENTS.md.';
+}
+
+/** Lays screens out again in rows. One page, or all of them. */
+export function tidy(project, { page } = {}) {
+  const pages = pagesOf(project).filter((p) => !page || p.slug === page);
+  if (!pages.length) throw new TasteError(`No page "${page}". Run \`taste status\` to list them.`);
+  return pages.map((p) => `${p.title}: ${tidyPage(project, p)} screens moved`).join('\n');
 }

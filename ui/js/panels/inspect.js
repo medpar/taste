@@ -2,7 +2,8 @@ import { api, load } from '../api.js';
 import { add, attempt, copy, h, toast } from '../dom.js';
 import { S, describe, isFrame, item, select, setPanel } from '../store.js';
 import { NOTE_COLORS } from '../canvas/items.js';
-import { contentHeight, interact } from '../canvas/stage.js';
+import { contentHeight } from '../canvas/stage.js';
+import { interact } from '../canvas/view.js';
 
 /** What is selected: its file, its size, what can be done with it, and the element picked inside it. */
 

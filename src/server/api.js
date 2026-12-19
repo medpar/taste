@@ -4,7 +4,7 @@ import { createComment, deleteComment, replyComment, updateComment } from '../co
 import { forkLive } from '../core/fork.js';
 import { agentPrompt } from '../core/guide.js';
 import { addImage, addLive, addNote, addPage, duplicateItem, removeItems, renameItem, writeNote } from '../core/items.js';
-import { patchLayout } from '../core/layout.js';
+import { patchLayout, tidy } from '../core/layout.js';
 import { itemPath, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintTokens } from '../core/tokens/lint.js';
@@ -44,6 +44,13 @@ const routes = {
     // A new width changes how a screen lays out, so its thumbnail is stale.
     for (const [file, box] of Object.entries(patch)) if (box && Number.isFinite(box.w)) ctx.shooter.request(`${page}/${file}`);
     return { ok: true };
+  },
+
+  'POST /api/tidy': async (ctx, req) => {
+    const { page } = await readJson(req);
+    const found = pagesOf(ctx.project).find((p) => p.slug === page);
+    if (!found) throw new TasteError(`No page "${page}".`);
+    return { moved: tidy(ctx.project, found) };
   },
 
   'POST /api/comments': async (ctx, req) => createComment(ctx.project, await readJson(req)),
