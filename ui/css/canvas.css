@@ -381,6 +381,16 @@
   box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
 }
 
+/* A screen an agent is editing now: an outline and a label, until the agent says it is done. */
+.item.is-working .item-body {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
+}
+.item.is-working .item-label b::after {
+  content: " · agent working";
+  color: var(--select);
+  font-weight: 500;
+}
+
 /* A screen an agent just rewrote says so for a moment. */
 .item.is-updated .item-body {
   animation: updated 1.6s var(--ease);
@@ -417,6 +427,38 @@
 .outline.is-picked {
   background: none;
   box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--select);
+}
+.outline.is-parent {
+  background: none;
+  box-shadow: none;
+  outline: calc(1px * var(--iz)) dashed color-mix(in srgb, var(--select) 70%, transparent);
+  outline-offset: 0;
+}
+/* Square handles at the corners of the picked element, the same size at every zoom. */
+.outline .handle {
+  position: absolute;
+  width: calc(7px * var(--iz));
+  height: calc(7px * var(--iz));
+  border: calc(1.5px * var(--iz)) solid var(--select);
+  background: #fff;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+}
+.handle.is-nw {
+  left: 0;
+  top: 0;
+}
+.handle.is-ne {
+  left: 100%;
+  top: 0;
+}
+.handle.is-sw {
+  left: 0;
+  top: 100%;
+}
+.handle.is-se {
+  left: 100%;
+  top: 100%;
 }
 .el-name,
 .el-size {

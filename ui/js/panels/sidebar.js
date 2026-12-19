@@ -2,9 +2,10 @@ import { api, load } from '../api.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
-import { S, commentsOf, isFrame, items, on, select, setPage } from '../store.js';
+import { S, commentsOf, emit, isFrame, items, on, select, setPage } from '../store.js';
 import { itemMenu } from '../canvas/menus.js';
 import { fitAll, reveal } from '../canvas/view.js';
+import { renderKit } from './kit.js';
 import { layersOf } from './layers.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
@@ -136,9 +137,22 @@ function pageRow(p) {
       },
       ondragend: () => (dragging = null),
     },
+    h('span.row-glyph', {}, icon(p.icon || 'page', 14)),
     h('span.row-name', {}, p.title),
     open ? h('span.row-count.has-open', { title: `${open} open comments` }, String(open)) : h('span.row-count', {}, String(p.items.length)),
+    h('span.row-check', {}, p.slug === S.page ? icon('check', 14) : null),
   );
+}
+
+/** Design (pages and layers) or Components, as the tabs at the top of Paper's left panel. */
+export function setSide(tab) {
+  S.side = tab;
+  emit('side');
+}
+
+function sideTabs() {
+  const tab = (id, label, key) => h('button', { 'aria-pressed': String(S.side === id), title: `${label}  ${key}`, onclick: () => setSide(id) }, label);
+  return h('div.side-tabs', {}, h('div.seg', { role: 'group', 'aria-label': 'Left panel' }, tab('design', 'Design', '⌥1'), tab('components', 'Components', '⌥2')));
 }
 
 function render() {
@@ -146,10 +160,12 @@ function render() {
   const open = (list) => list.filter((c) => c.status === 'open').length;
   // Keep the scroll position of the item list across redraws.
   const scrollTop = left.querySelector('.side-scroll')?.scrollTop || 0;
+  if (S.side === 'components') return mount(left, sideTabs(), ...[renderKit()].flat());
   mount(
     left,
+    sideTabs(),
     h('div.side-head', {}, 'Pages', h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
-    h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map(pageRow)),
+    h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map((p) => [p.divider ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p)])),
     adding ? pageInput(null) : null,
     h('div.side-rule'),
     h(
@@ -202,6 +218,6 @@ function render() {
 }
 
 export function initSidebar() {
-  on('state page sel layers element', render);
+  on('state page sel layers element side kit', render);
   render();
 }

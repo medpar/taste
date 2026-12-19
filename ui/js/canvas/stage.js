@@ -1,13 +1,13 @@
 import { h } from '../dom.js';
 import { wroteAt } from '../api.js';
-import { S, commentsOf, emit, isFrame, item, items, on, select, setPanel } from '../store.js';
+import { S, commentsOf, emit, isFrame, item, items, on, select, setPage, setPanel } from '../store.js';
 import { apply, bounds, cam, fit, initCamera, restore, viewRect } from './camera.js';
 import { localEdits, refreshElement } from './edit.js';
 import * as frames from './frames.js';
 import { createEl, renderMarks, updateEl } from './items.js';
 import { initPointer } from './pointer.js';
 import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
-import { leaveInteract } from './view.js';
+import { leaveInteract, reveal } from './view.js';
 
 export { keepLive, lod };
 
@@ -74,7 +74,12 @@ export function initStage(stageEl, worldEl) {
     }
     askRects(id);
   });
-  on('editing', paint);
+  on('editing working', paint);
+  // An agent asked to show something: go to its page and bring it into view.
+  on('agent-focus', ({ id, page: slug }) => {
+    if (slug && slug !== S.page) setPage(slug);
+    if (id) requestAnimationFrame(() => (select([id]), reveal([id])));
+  });
   on('frame-rects', ({ id, rects: r }) => {
     rects.set(id, r);
     if (S.element?.item === id && r.$el) S.element.rect = r.$el;
@@ -160,6 +165,7 @@ export function paint() {
     el.classList.toggle('is-single', on && single);
     el.classList.toggle('is-interactive', S.interact === id);
     el.classList.toggle('is-editing', S.editing === id);
+    el.classList.toggle('is-working', S.working.includes(id));
   }
 }
 

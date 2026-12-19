@@ -16,6 +16,9 @@ export const S = {
   panel: 'comments', // comments | tokens | inspect
   filter: 'open', // comment list filter
   review: null, // {queue: [ids], i} while reviewing
+  working: [], // ids of the screens an agent is editing now
+  components: [], // the kit: {name, file, about, link, uses, screens}
+  side: 'design', // the left panel's tab: design | components
 };
 
 const subs = new Map();

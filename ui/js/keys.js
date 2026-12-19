@@ -3,7 +3,7 @@ import { redo, undo } from './history.js';
 import { S, isFrame, item, items, select, setPanel, setTool } from './store.js';
 import { align, arrange, copyItems, distribute, duplicate, remove } from './canvas/actions.js';
 import { zoomBy, zoomTo } from './canvas/camera.js';
-import { copyHtml, editPickedText, pickParent } from './canvas/edit.js';
+import { copyHtml, editPickedText, pickParent, setStyle } from './canvas/edit.js';
 import { duplicatePicked, movePicked, navigate, removePicked } from './canvas/structure.js';
 import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
@@ -12,6 +12,7 @@ import { editNote, fitAll, fitSelection, interact, leaveInteract, nudge } from '
 import { closeComposer } from './canvas/tools.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
 import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
+import { setSide } from './panels/sidebar.js';
 
 /** Every shortcut in one place. Single letters pick tools; the rest follow the usual canvas conventions. */
 
@@ -64,6 +65,14 @@ function down(e) {
   if (e.altKey && e.ctrlKey && (e.code === 'KeyH' || e.code === 'KeyV')) return e.preventDefault(), distribute(e.code === 'KeyH' ? 'x' : 'y');
   if (e.altKey && ALIGN[e.code] && S.sel.length > 1) return e.preventDefault(), align(ALIGN[e.code]);
   if (e.altKey && S.element && (k === 'ArrowUp' || k === 'ArrowDown')) return e.preventDefault(), movePicked(k === 'ArrowUp' ? -1 : 1);
+  if (e.altKey && (e.code === 'Digit1' || e.code === 'Digit2')) return e.preventDefault(), setSide(e.code === 'Digit1' ? 'design' : 'components');
+  // ⌥P and ⌥C toggle Absolute position and Clip content on the picked element, as Paper does.
+  if (e.altKey && S.element && (e.code === 'KeyP' || e.code === 'KeyC')) {
+    e.preventDefault();
+    const st = S.element.styles || {};
+    if (e.code === 'KeyP') return setStyle('position', /absolute/.test(st.position || '') ? null : 'absolute');
+    return setStyle('overflow', /hidden|clip/.test(st.overflow || '') ? null : 'hidden');
+  }
   if (e.altKey) return;
 
   if (k === 'Escape') {

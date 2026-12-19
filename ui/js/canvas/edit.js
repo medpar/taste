@@ -150,7 +150,7 @@ let pendingStyle = {};
 export function setStyle(prop, value) {
   const el = S.element;
   const it = el && item(el.item);
-  if (!it || it.kind !== 'html') return;
+  if (!isDraft(it)) return;
   frames.send(it.id, { t: 'style', i: el.i, style: { [prop]: value } });
   pendingStyle[prop] = value || null;
   clearTimeout(styleTimer);

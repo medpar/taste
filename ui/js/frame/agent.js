@@ -84,7 +84,7 @@
     return bySelector;
   }
 
-  const STYLE = ['display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'flex', 'width', 'height', 'padding', 'margin', 'overflow', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color', 'background-color', 'border-radius', 'border', 'box-shadow', 'opacity', 'mix-blend-mode'];
+  const STYLE = ['display', 'position', 'top', 'left', 'rotate', 'transform', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'flex', 'width', 'height', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin', 'overflow', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'text-transform', 'color', 'background-color', 'background-image', 'border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left', 'outline', 'box-shadow', 'filter', 'backdrop-filter', 'opacity', 'mix-blend-mode', 'visibility'];
   const QUIET = /^(none|normal|auto|rgba\(0, 0, 0, 0\)|0px none .*|start)$/;
   function styles(el) {
     const cs = getComputedStyle(el);
@@ -139,6 +139,9 @@
           const ps = el.parentElement && getComputedStyle(el.parentElement);
           return ps && /flex/.test(ps.display) ? (/column/.test(ps.flexDirection) ? 'col' : 'row') : '';
         })(),
+        // The parent's box, for the position fields and the dotted outline the canvas draws around it.
+        prect: el.parentElement && el.parentElement !== document.body ? rectOf(el.parentElement) : null,
+        component: components(el) || '',
       },
     };
   }
@@ -153,7 +156,7 @@
 
   /** Moves from an element to its neighbour in the layer tree, as Tab, Shift+Tab, Enter and Shift+Enter do. */
   function step(el, rel) {
-    const usable = (n) => n && !SKIP_TAGS.test(n.tagName) && n.id !== 'taste-frame-agent';
+    const usable = (n) => n && !SKIP_TAGS.test(n.tagName) && !/^taste-(frame-agent|marks)$/.test(n.id);
     if (rel === 'parent') return el.parentElement;
     if (rel === 'child') return [...el.children].find(usable) || null;
     const list = [...el.parentElement.children].filter(usable);
@@ -195,7 +198,7 @@
       if (out.length >= max) return;
       for (const c of el.children) {
         if (out.length >= max) return;
-        if (SKIP_TAGS.test(c.tagName) || c.id === 'taste-frame-agent') continue;
+        if (SKIP_TAGS.test(c.tagName) || /^taste-(frame-agent|marks)$/.test(c.id)) continue;
         const r = c.getBoundingClientRect();
         if (!r.width && !r.height && getComputedStyle(c).display === 'none') continue;
         const tag = c.tagName.toLowerCase();
@@ -282,6 +285,26 @@
     } else if (m.t === 'colors') {
       const el = nodes[m.i];
       post({ t: 'hit', rid: m.rid, colors: el ? colors(el, m.tokens) : [] });
+    } else if (m.t === 'mark') {
+      // Outlines for a moment the elements inside element i that use a colour, drawn over the page, not on the elements.
+      const el = nodes[m.i];
+      if (!el) return;
+      const uses = (n) => {
+        const cs = getComputedStyle(n);
+        return (ownText(n) && cs.color === m.value) || cs.backgroundColor === m.value || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopColor === m.value);
+      };
+      const layer = document.createElement('div');
+      layer.id = 'taste-marks';
+      layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:2147483647';
+      for (const n of [el, ...el.querySelectorAll('*')].filter(uses).slice(0, 200)) {
+        const r = n.getBoundingClientRect();
+        const box = document.createElement('div');
+        box.style.cssText = `position:absolute;left:${r.left + scrollX - 1}px;top:${r.top + scrollY - 1}px;width:${r.width + 2}px;height:${r.height + 2}px;outline:2px solid #2f6bff;border-radius:2px`;
+        layer.append(box);
+      }
+      document.getElementById('taste-marks')?.remove();
+      document.body.append(layer);
+      setTimeout(() => layer.remove(), 1400);
     } else if (m.t === 'tree') {
       post({ t: 'tree', rid: m.rid, ...tree() });
     } else if (m.t === 'style') {

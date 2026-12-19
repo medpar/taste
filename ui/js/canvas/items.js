@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { S, commentsOf, isFrame } from '../store.js';
+import { sizeLabel } from './sizing.js';
 
 /** The DOM of one canvas item. `el._x` fields keep the parts that change. */
 
@@ -60,9 +61,12 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
   if (hover?.rect) out.push(box(hover.rect, hover.peek ? '.is-peek' : '.is-hover'));
   if (S.element?.item === it.id && S.element.rect) {
     const r = S.element.rect;
-    out.push(box(r, '.is-picked'));
+    const p = S.element.node?.prect;
+    // The parent in dots, as Paper draws it, so the element's place in the flow can be seen.
+    if (p && p[2] && p[3]) out.push(box(p, '.is-parent'));
+    out.push(h('div.outline.is-picked', { style: { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` } }, h('i.handle.is-nw'), h('i.handle.is-ne'), h('i.handle.is-sw'), h('i.handle.is-se')));
     out.push(h('div.el-name', { style: { left: `${r[0]}px`, top: `${r[1]}px` } }, S.element.node?.name || S.element.anchor?.tag || ''));
-    out.push(h('div.el-size', { style: { left: `${r[0] + r[2] / 2}px`, top: `${r[1] + r[3]}px` } }, `${r[2]} × ${r[3]}`));
+    out.push(h('div.el-size', { style: { left: `${r[0] + r[2] / 2}px`, top: `${r[1] + r[3]}px` } }, sizeLabel(S.element)));
   }
   for (const c of commentsOf(it.id)) {
     const selected = S.comment === c.id;

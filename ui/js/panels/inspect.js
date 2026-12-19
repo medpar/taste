@@ -83,6 +83,17 @@ function itemBlock(it) {
   );
 }
 
+/** While an element is picked, the screen shrinks to one line: its name, its kind, and a way back to it. */
+function screenLine(it) {
+  return h(
+    'div.i-screen',
+    {},
+    icon('frame', 14),
+    h('button.i-screen-name', { title: 'Select the screen  Esc', onclick: () => select([it.id]) }, it.title),
+    h('span.i-screen-kind', {}, KIND[it.kind]),
+  );
+}
+
 /** Where the comment box of the picked element is, so a menu or a key can put the cursor in it. */
 export function focusComment() {
   setPanel('inspect');
@@ -142,7 +153,7 @@ function elementBlock(it, el) {
           icon('down', 12),
         ),
       ),
-      h('p.i-keys', {}, 'Tab and ⇧Tab step through siblings, ↵ goes in, Esc goes out. ↑ ↓ reorder, ⌘D duplicates, ⌫ deletes.'),
+      h('p.i-keys', {}, 'Tab steps through siblings, ↵ goes in, Esc goes out.'),
     ),
     styleBlock(it, el),
   ];
@@ -190,7 +201,7 @@ export function renderInspect(el) {
     );
   }
   const it = list[0];
+  if (S.element?.item === it.id) return add(scroll, screenLine(it), elementBlock(it, S.element));
   add(scroll, itemBlock(it));
-  if (S.element?.item === it.id) add(scroll, elementBlock(it, S.element));
-  else if (isFrame(it)) add(scroll, h('div.empty', {}, 'Click the screen again to pick an element and see its styles.'));
+  if (isFrame(it)) add(scroll, h('div.empty', {}, 'Click the screen again to pick an element and see its styles.'));
 }

@@ -24,6 +24,9 @@ export function render() {
     return;
   }
   stale = false;
+  // A redraw of the same tab keeps its scroll, so a change made deep in the design panel stays in view.
+  const keep = right.dataset.tab === S.panel ? right.querySelector('.side-scroll')?.scrollTop || 0 : 0;
+  right.dataset.tab = S.panel;
   if (S.review) return mount(right, renderReview());
   const open = counts().open;
   const body = h('div.panel', { role: 'tabpanel' });
@@ -37,6 +40,8 @@ export function render() {
     body,
   );
   RENDER[S.panel](body);
+  const scroller = right.querySelector('.side-scroll');
+  if (scroller && keep) scroller.scrollTop = keep;
 }
 
 export function initRight() {

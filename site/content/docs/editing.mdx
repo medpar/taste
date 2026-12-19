@@ -7,8 +7,9 @@ description: Pick any element, change it in the design panel, and draw into the 
 
 Click a screen to select it, then click again to pick the element under the
 pointer. Before you click, the element under the pointer is outlined, so a
-click picks what it promises. The picked element shows its name and size,
-and the layer tree on the left follows it.
+click picks what it promises. The picked element shows its name, its corner
+handles and its size with the way it sizes ("Fill 640 × 21"); its parent is
+drawn in dashes. The layer tree on the left follows it.
 
 Every change below is written into the screen file at that element's tag,
 and nothing else in the file moves. <kbd>⌘Z</kbd> puts the file back.
@@ -41,16 +42,33 @@ its parent, as it would in your app.
 ## The design panel
 
 The Inspect tab (<kbd>I</kbd>) shows the picked element's file and line,
-and a panel laid out the way a design tool lays it out:
+and a panel laid out the way Paper lays it out:
 
-- **Layout**: width and height, each fixed, hug (fit the content) or fill
-  (stretch in the parent's flow); flow down or across; a 3 × 3 alignment
-  grid; gap, padding, margin; clip content.
-- **Radius**, **blending** (opacity and blend mode), **fill**, **border**
-  and **shadow**.
-- **Text**: size, weight, line height, tracking, colour and alignment.
+- **Layout**: X and Y in the parent, rotation, and width and height, each
+  Fixed, Fit (the content) or Fill (the parent's flow). Buttons rotate by
+  90° and flip either way.
+- **Flex**: the + turns the element into a flex container. A 3 × 3 grid
+  places the children (click the active cell again to spread them apart),
+  then direction, wrap, gap, and padding by axis or per side.
+- **Absolute position** (<kbd>⌥P</kbd>) and **Clip content** (<kbd>⌥C</kbd>).
+- **Radius** with a slider, or per corner.
+- **Blending**: show or hide the layer, opacity and blend mode.
+- **Fill**, **Outline** and **Border** (weight, sides, style and colour).
+- **Shadow**, **Inner shadow** and **Filters** (blur, background blur,
+  brightness, contrast, saturation, grayscale, hue, invert): one row each,
+  added with + and removed with −.
+- **Typography**: family, weight, size, line height, tracking, alignment,
+  italic, underline, uppercase and colour.
 - **Selection colours**: every colour used inside the element, with the
-  token that holds it and how often it appears. Click one to copy it.
+  token that holds it and how often it appears. Click the name to copy it;
+  click the count to outline where it is used.
+- **Export**: the element as PNG, JPG, WebP, SVG or PDF at 0.5× to 4×, in
+  `~/Downloads/Taste`.
+
+Drag a field's label left or right to scrub its value (<kbd>Shift</kbd> for
+steps of 10), or use <kbd>↑</kbd> <kbd>↓</kbd> in the field. A colour that
+comes from a token shows the token's name; the unlink button writes the
+colour itself instead.
 
 Fields offer your design tokens as you type, so a change can stay on the
 system. A value set on the element itself shows in blue; the rest are what
@@ -64,7 +82,9 @@ the browser computed.
 
 ## What can be edited
 
-HTML drafts can be edited fully. In JSX drafts you can change text and
-literal class names; styles and classes computed in code are left to your
-agent. Live screens show your running app: fork one with
-`taste fork <screen>` to get a draft you can change.
+HTML and JSX drafts can be edited fully. In a JSX draft the panel writes
+the element's `style={{…}}` object; values and classes computed in code, and
+elements drawn inside a kit component, are left to your agent (change the
+component's props in the screen, or the component in `taste/kit`). Live
+screens show your running app: fork one with `taste fork <screen>` to get a
+draft you can change.

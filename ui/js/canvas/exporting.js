@@ -12,10 +12,10 @@ export function copyPng(id, selector) {
 }
 
 /** ⇧⌘E: PNG files, or one PDF of several screens. */
-export async function exportItems(ids, { format = 'png', selector, name } = {}) {
+export async function exportItems(ids, { format = 'png', selector, name, scale = 2 } = {}) {
   if (!ids.length) return toast('Select the screens to export.');
   toast(format === 'pdf' ? `Making a PDF of ${ids.length} screens` : ids.length > 1 ? `Exporting ${ids.length} screens` : 'Exporting');
-  const r = await attempt(() => api('POST', '/api/export', { ids, format, selector, name, scale: 2 }));
+  const r = await attempt(() => api('POST', '/api/export', { ids, format, selector, name, scale }));
   if (!r) return;
   const first = r.files[0];
   const el = h('div', {}, `Saved to ~/Downloads/Taste${r.files.length > 1 ? ` (${r.files.length} files)` : ''}. `, h('button.toast-link', { onclick: () => api('POST', '/api/reveal', { file: first }) }, 'Show'));
