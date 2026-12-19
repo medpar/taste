@@ -1,0 +1,227 @@
+/* The inbox: comments in the right panel, grouped by screen. */
+.c-row {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.c-row:hover {
+  background: var(--chrome-2);
+}
+.c-row.is-selected {
+  background: var(--chrome-2);
+}
+.c-num {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px 10px 10px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--open);
+  color: var(--on-mark);
+}
+.c-num.is-addressed {
+  background: var(--addressed);
+  color: #fff;
+}
+.c-num.is-closed {
+  background: var(--closed);
+  color: #fff;
+}
+.c-body {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.review .c-body {
+  display: block;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.c-meta {
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.c-actions .textarea {
+  margin-bottom: 2px;
+}
+
+.c-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+.c-tools .input {
+  flex: 1;
+  min-width: 0;
+}
+.c-scope {
+  flex: none;
+  gap: 4px;
+  max-width: 132px;
+}
+.c-scope span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.c-scope svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.c-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: left;
+}
+.c-group-head:hover {
+  color: var(--ink);
+}
+.c-group-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-group-head small {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.c-meta b {
+  font-weight: 500;
+  color: var(--addressed);
+}
+
+/* The thread a pin opens on the canvas. */
+.thread {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: min(520px, calc(100% - 24px));
+  border-radius: 12px;
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  cursor: auto;
+  animation: fade 140ms var(--ease);
+}
+.th-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 6px 7px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.th-head .c-num {
+  flex: none;
+  align-self: center;
+  margin-right: 6px;
+}
+.th-where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.th-body {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.th-msg {
+  padding: 9px 0;
+}
+.th-msg + .th-msg {
+  border-top: 1px solid var(--line);
+}
+.th-who {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.th-who b {
+  font-weight: 600;
+}
+.th-who span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.th-text {
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.th-verdict {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.th-verdict span {
+  flex: 1;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.th-reply {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 8px 6px 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.th-reply .textarea {
+  flex: 1;
+  min-height: 30px;
+}
+.th-send {
+  flex: none;
+  margin-bottom: 2px;
+}
+.review-thread .th-msg {
+  padding: 6px 0;
+}

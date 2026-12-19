@@ -243,8 +243,9 @@
 }
 .pin {
   position: absolute;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-width: 22px;
   height: 22px;
   padding: 0 6px;
@@ -258,12 +259,37 @@
   pointer-events: auto;
   transform: translate(-3px, calc(-100% + 3px)) scale(var(--iz));
   transform-origin: 0 100%;
-  transition: scale 140ms var(--ease);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: padding 180ms var(--ease);
 }
-.pin:hover,
+.pin b {
+  flex: none;
+}
+.pin-peek {
+  overflow: hidden;
+  max-width: 0;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: max-width 180ms var(--ease), opacity 140ms var(--ease), margin 180ms var(--ease);
+}
+.pin-peek i {
+  font-style: normal;
+  opacity: 0.75;
+}
+.pin:hover {
+  z-index: 3;
+  padding-right: 9px;
+}
+.pin:hover .pin-peek {
+  max-width: 240px;
+  margin-left: 6px;
+  opacity: 1;
+}
 .pin.is-selected {
   z-index: 2;
-  scale: 1.18;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 2px var(--chrome), 0 0 0 4px var(--select);
 }
 .pin.is-addressed {
   background: var(--addressed);

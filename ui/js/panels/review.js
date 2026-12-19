@@ -1,7 +1,7 @@
 import { h, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, comment, emit } from '../store.js';
-import { focusComment, patch, thread, where } from './comments.js';
+import { focusComment, messages, patch, where } from '../threads.js';
 
 /**
  * Batch review: walk the comments an agent addressed, one keystroke each.
@@ -101,8 +101,7 @@ function card(c) {
     'div.review-card',
     {},
     h('div.review-where', {}, h('span.c-num', { class: `is-${c.status}` }, String(c.n)), h('span', {}, where(c))),
-    h('div.c-body', {}, c.body),
-    thread(c),
+    h('div.review-thread', {}, messages(c)),
     reopening
       ? h('div.c-actions', {}, note, h('button.btn.btn-solid', { onclick: () => reopen(note.value) }, 'Reopen with note'), h('button.btn', { onclick: () => ((reopening = false), emit('review')) }, 'Cancel'))
       : h(

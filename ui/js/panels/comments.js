@@ -1,87 +1,63 @@
-import { api, load } from '../api.js';
-import { add, attempt, copy, h } from '../dom.js';
-import { S, counts, describe, emit, item, select, setPage } from '../store.js';
-import { revealComment } from '../canvas/view.js';
+import { api } from '../api.js';
+import { add, attempt, copy, h, menu } from '../dom.js';
+import { icon } from '../icons.js';
+import { S, counts, describe, emit, item, select } from '../store.js';
+import { STATUS, agentSaid, ago, focusComment, ordered } from '../threads.js';
 
-/** The list of comments, their threads, and the hand-off to an agent. */
+/**
+ * The inbox: every comment, filtered by status, place and text, grouped by
+ * the screen it is on. A click opens the comment's thread on the canvas.
+ */
 
-const FILTERS = [
-  ['open', 'Open'],
-  ['addressed', 'To review'],
-  ['closed', 'Closed'],
-];
-const WHO = { you: 'You', agent: 'Agent' };
 const EMPTY = {
   open: ['No open comments', 'Press C, then click anything on a screen to say what should change.'],
   addressed: ['Nothing to review', 'Comments land here once your agent has made the change.'],
-  closed: ['No closed comments', 'Comments you accept in a review are kept here.'],
+  closed: ['No closed comments', 'Comments you close are kept here.'],
 };
+const SCOPE = { all: 'All pages', page: 'This page', screen: 'Selected screens' };
 
-export const patch = (ids, body) => attempt(() => api('PATCH', '/api/comments', { ids, ...body })).then((r) => r && load().catch(() => {}));
+let query = '';
+let scope = 'all';
 
-/** Selects a comment and shows the element it is about, on whatever page that is. */
-export function focusComment(c) {
-  const it = item(c.item);
-  if (it && it.page !== S.page) setPage(it.page);
-  select(it ? [it.id] : [], { comment: c.id });
-  if (it) revealComment(c);
+function inScope(c) {
+  if (scope === 'page') return item(c.item)?.page === S.page;
+  if (scope === 'screen') return S.sel.includes(c.item);
+  return true;
 }
 
-export const where = (c) => {
-  const it = item(c.item);
-  const el = describe(c.anchor);
-  return `${it ? it.title : c.item}${el ? ' / ' + el : ''}`;
-};
-
-export function thread(c) {
-  if (!c.thread.length) return null;
-  return h(
-    'div.c-thread',
-    {},
-    c.thread.map((r) => h('div.c-reply', { class: r.by === 'you' ? '' : 'by-agent' }, h('b', {}, WHO[r.by] || r.by), r.text)),
-  );
-}
-
-function actions(c) {
-  const text = h('textarea.textarea', { rows: 2, placeholder: 'Reply', 'aria-label': 'Reply' });
-  const send = (status) => {
-    const reply = text.value.trim();
-    text.value = '';
-    text.blur();
-    return patch([c.id], { ...(reply ? { reply } : {}), ...(status ? { status } : {}) });
-  };
-  text.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (text.value.trim()) send();
-    } else if (e.key === 'Escape') text.blur();
-  });
-  const remove = () => attempt(() => api('DELETE', '/api/comments', { ids: [c.id] })).then(() => load().catch(() => {}));
-  return h(
-    'div.c-actions',
-    { onclick: (e) => e.stopPropagation() },
-    text,
-    c.status !== 'closed' ? h('button.btn.btn-line', { onclick: () => send('closed') }, 'Close') : null,
-    c.status !== 'open' ? h('button.btn.btn-line', { onclick: () => send('open') }, 'Reopen') : null,
-    h('button.btn.btn-danger', { onclick: remove }, 'Delete'),
-  );
-}
+const matches = (c, q) => !q || [c.body, describe(c.anchor), item(c.item)?.title || c.item, ...c.thread.map((r) => r.text)].some((s) => s.toLowerCase().includes(q));
 
 function row(c) {
-  const on = S.comment === c.id;
+  const said = agentSaid(c);
+  const replies = c.thread.length;
   return h(
-    'div.c-row',
-    {
-      class: on ? 'is-selected' : '',
-      role: 'button',
-      tabIndex: 0,
-      onclick: () => focusComment(c),
-      onkeydown: (e) => e.key === 'Enter' && e.target === e.currentTarget && focusComment(c),
-    },
+    'button.c-row',
+    { class: S.comment === c.id ? 'is-selected' : '', title: c.body, onclick: () => (S.comment === c.id ? select(S.sel) : focusComment(c)) },
     h('span.c-num', { class: `is-${c.status}` }, String(c.n)),
-    h('div', {}, h('div.c-body', {}, c.body), h('div.c-meta', {}, where(c)), on ? [thread(c), actions(c)] : null),
+    h(
+      'div',
+      {},
+      h('div.c-body', {}, c.body),
+      h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', ago(c.updated || c.created)].filter(Boolean).join(' · '), said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
+    ),
   );
+}
+
+/** Groups in reading order, each headed by its screen; the page shows too when every page is listed. */
+function groups(list) {
+  const out = [];
+  let last = null;
+  for (const c of ordered(list)) {
+    if (c.item !== last) {
+      last = c.item;
+      const it = item(c.item);
+      const pg = it && scope === 'all' ? S.pages.find((p) => p.slug === it.page) : null;
+      const n = list.filter((x) => x.item === c.item).length;
+      out.push(h('button.c-group-head', { title: `taste/pages/${c.item}`, onclick: () => focusComment(c) }, h('span', {}, it ? it.title : c.item), pg && S.pages.length > 1 ? h('small', {}, pg.title) : null, h('small', {}, String(n))));
+    }
+    out.push(row(c));
+  }
+  return out;
 }
 
 async function copyPrompt() {
@@ -90,11 +66,27 @@ async function copyPrompt() {
 }
 
 export function renderComments(el) {
-  const k = counts();
+  const placed = S.comments.filter(inScope);
+  const k = counts(placed);
   const sel = S.comments.find((c) => c.id === S.comment);
   // A selected comment is always listed, even when the filter would hide it.
   if (sel && sel.status !== S.filter) S.filter = sel.status;
-  const list = S.comments.filter((c) => c.status === S.filter);
+  const scroller = h('div.side-scroll', {});
+  const draw = () => {
+    const qq = query.trim().toLowerCase();
+    const now = placed.filter((c) => c.status === S.filter && matches(c, qq));
+    scroller.replaceChildren(...(now.length ? groups(now) : [h('div.empty', {}, ...(qq || scope !== 'all' ? [h('b', {}, 'No comment matches'), 'Clear the search or list every page.'] : [h('b', {}, EMPTY[S.filter][0]), EMPTY[S.filter][1]]))]));
+  };
+  const search = h('input.input', {
+    type: 'search',
+    placeholder: 'Find in comments',
+    value: query,
+    'aria-label': 'Find in comments',
+    oninput: (e) => ((query = e.target.value), draw()),
+    onkeydown: (e) => (e.stopPropagation(), e.key === 'Escape' && ((query = ''), (e.target.value = ''), draw(), e.target.blur())),
+  });
+  search.dataset.redraw = '1';
+  const pickScope = (e) => menu(e.currentTarget, Object.entries(SCOPE).map(([id, label]) => ({ label: `${scope === id ? '✓ ' : ''}${label}`, disabled: id === 'screen' && !S.sel.length, run: () => ((scope = id), emit('panel')) })));
   add(
     el,
     h(
@@ -102,30 +94,20 @@ export function renderComments(el) {
       {},
       h(
         'div.seg',
-        { role: 'group', 'aria-label': 'Filter comments' },
-        FILTERS.map(([id, label]) =>
-          h(
-            'button',
-            {
-              'aria-pressed': String(S.filter === id),
-              onclick: () => {
-                S.filter = id;
-                if (S.comment) select(S.sel);
-                else emit('panel');
-              },
-            },
-            label,
-            h('span.count', {}, String(k[id])),
-          ),
+        { role: 'group', 'aria-label': 'Filter comments by status' },
+        Object.entries(STATUS).map(([id, label]) =>
+          h('button', { 'aria-pressed': String(S.filter === id), onclick: () => ((S.filter = id), S.comment ? select(S.sel) : emit('panel')) }, label, h('span.count', {}, String(k[id]))),
         ),
       ),
     ),
-    h('div.side-scroll', {}, list.length ? list.map(row) : h('div.empty', {}, h('b', {}, EMPTY[S.filter][0]), EMPTY[S.filter][1])),
+    h('div.c-tools', {}, search, h('button.btn.c-scope', { title: 'Which comments to list', onclick: pickScope }, h('span', {}, SCOPE[scope]), icon('down', 12))),
+    scroller,
     h(
       'div.panel-foot',
       {},
-      h('button.btn.btn-solid', { onclick: copyPrompt, disabled: !k.open }, 'Copy prompt for your agent'),
-      h('p', {}, k.open ? `Tells it to read and fix the ${k.open} open comment${k.open > 1 ? 's' : ''}.` : 'Agents connected over MCP or the CLI read comments on their own.'),
+      h('button.btn.btn-solid', { onclick: copyPrompt, disabled: !counts().open }, 'Copy prompt for your agent'),
+      h('p', {}, counts().open ? `Tells it to read and fix the ${counts().open} open comment${counts().open > 1 ? 's' : ''}.` : 'Agents connected over MCP or the CLI read comments on their own.'),
     ),
   );
+  draw();
 }

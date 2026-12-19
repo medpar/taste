@@ -1,0 +1,56 @@
+import { api, load } from './api.js';
+import { attempt, h } from './dom.js';
+import { S, describe, item, select, setPage } from './store.js';
+import { revealComment } from './canvas/view.js';
+
+/** What the comment views share: the canvas thread card, the inbox, the review. */
+
+export const STATUS = { open: 'Open', addressed: 'To review', closed: 'Closed' };
+export const WHO = { you: 'You', agent: 'Agent' };
+
+export const patch = (ids, body) => attempt(() => api('PATCH', '/api/comments', { ids, ...body })).then((r) => r && load().catch(() => {}));
+export const removeComments = (ids) => attempt(() => api('DELETE', '/api/comments', { ids })).then((r) => r && load().catch(() => {}));
+
+export const where = (c) => {
+  const it = item(c.item);
+  const el = describe(c.anchor);
+  return `${it ? it.title : c.item}${el ? ' / ' + el : ''}`;
+};
+
+/** “now”, “5 min”, “3 h”, “2 d”, then the date. */
+export function ago(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (!(s >= 0)) return '';
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+/** Comments in reading order: page by page, screen by screen as they sit on the page, then by number. */
+export function ordered(list = S.comments) {
+  const rank = new Map();
+  S.pages.forEach((p, pi) => p.items.forEach((it, ii) => rank.set(it.id, pi * 10000 + ii)));
+  return [...list].sort((a, b) => (rank.get(a.item) ?? 1e9) - (rank.get(b.item) ?? 1e9) || a.n - b.n);
+}
+
+/** The latest word on a comment, when it is the agent's. */
+export const agentSaid = (c) => {
+  const last = c.thread[c.thread.length - 1];
+  return last?.by === 'agent' ? last : null;
+};
+
+/** Selects a comment and shows the element it is about, on whatever page that is. */
+export function focusComment(c) {
+  const it = item(c.item);
+  if (it && it.page !== S.page) setPage(it.page);
+  select(it ? [it.id] : [], { comment: c.id });
+  if (it) revealComment(c);
+}
+
+/** The comment and its replies, oldest first. */
+export function messages(c) {
+  const one = (who, at, text, agent) => h('div.th-msg', { class: agent ? 'by-agent' : '' }, h('div.th-who', {}, h('b', {}, who), at ? h('span', { title: new Date(at).toLocaleString() }, ago(at)) : null), h('div.th-text', {}, text));
+  return [one(WHO[c.author] || c.author || 'You', c.created, c.body, c.author === 'agent'), ...c.thread.map((r) => one(WHO[r.by] || r.by, r.at, r.text, r.by === 'agent'))];
+}

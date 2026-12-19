@@ -8,6 +8,7 @@ import { createEl, renderMarks, updateEl } from './items.js';
 import { initPointer } from './pointer.js';
 import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
 import { themeFrame } from './theme.js';
+import { placeThread } from './thread.js';
 import { leaveInteract, reveal, revealNode } from './view.js';
 
 export { keepLive, lod };
@@ -192,15 +193,18 @@ function askRects(id) {
   if (list.length) frames.send(id, { t: 'rects', list });
 }
 
+// A pin opens its thread on the canvas; a second click closes it. The inbox follows along.
 const onPin = (c) => {
+  if (S.comment === c.id) return select(S.sel);
   select([c.item], { comment: c.id });
-  setPanel('comments');
+  if (S.panel !== 'comments' && !document.getElementById('app').classList.contains('no-right')) setPanel('comments');
 };
 
 function markOne(id) {
   const el = els.get(id);
   const it = item(id);
   if (el && it) renderMarks(el, it, { rects: rects.get(id), hover: hover?.item === id ? hover : null, onPin });
+  if (S.comment) placeThread();
 }
 
 function marks() {

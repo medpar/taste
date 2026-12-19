@@ -64,7 +64,7 @@ function track(e, { move, up }) {
 }
 
 function down(e) {
-  if (e.target.closest('.composer, .pin, input, [contenteditable="true"]')) return;
+  if (e.target.closest('.composer, .pin, .thread, input, [contenteditable="true"]')) return;
   const active = document.activeElement;
   if (active && active !== stage && stage.contains(active)) active.blur();
   if (e.button === 1 || (e.button === 0 && (space || S.tool === 'hand'))) {

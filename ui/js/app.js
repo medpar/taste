@@ -3,6 +3,7 @@ import { toast } from './dom.js';
 import { on } from './store.js';
 import { initStage } from './canvas/stage.js';
 import { initTools } from './canvas/tools.js';
+import { initThread } from './canvas/thread.js';
 import { initDraw } from './canvas/draw.js';
 import { initKeys } from './keys.js';
 import { initRight } from './panels/right.js';
@@ -13,6 +14,7 @@ import { initToolbar } from './panels/toolbar.js';
 /** Starts the canvas: wire the modules, load the project, then follow its files. */
 initStage(document.getElementById('stage'), document.getElementById('world'));
 initTools();
+initThread();
 initDraw();
 initToolbar();
 initSidebar();

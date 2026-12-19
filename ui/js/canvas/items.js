@@ -80,15 +80,16 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
         {
           class: `is-${c.status}${selected ? ' is-selected' : ''}`,
           style: { left: `${x}px`, top: `${y}px` },
-          title: c.body,
-          'aria-label': `Comment ${c.n}`,
+          'aria-label': `Comment ${c.n}: ${c.body}`,
           'data-comment': c.id,
           onclick: (e) => {
             e.stopPropagation();
             onPin(c);
           },
         },
-        String(c.n),
+        h('b', {}, String(c.n)),
+        // On hover the pin opens into the first line of the comment, and who spoke last.
+        selected ? null : h('span.pin-peek', {}, c.body.split('\n')[0], c.thread.length ? h('i', {}, ` · ${c.thread.length} repl${c.thread.length > 1 ? 'ies' : 'y'}`) : null),
       ),
     );
   }
