@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listComments } from '../core/comments.js';
 import { createRoom, deleteFile, getFile, links, manifest, newKeys, putFile, removeRoom, socketUrl, uploaded } from '../core/relay.js';
+import { publicAccount, readAccount } from '../core/account.js';
 import { fileSha, isComment, isScreen, isSynced, mergeComment, plan, readCloud, readShare, syncedFiles, writeCloud, writeShare } from '../core/share.js';
 import { keepVersion } from '../core/versions.js';
 import { sha1, writeFile } from '../core/util.js';
-import { readJson } from './respond.js';
 import { jsxScreens, pushAssets, putAsset } from './uploads.js';
 
 const posix = (p) => p.split(path.sep).join('/');
@@ -51,8 +51,20 @@ export class Host {
 
   info() {
     const cloud = readCloud();
+    const account = publicAccount();
     const s = this.share;
-    return { relay: cloud.relay, hasKey: !!cloud.key, name: cloud.name, shared: !!s, status: this.status, error: this.error, links: s ? links(s) : null, presence: s ? socketUrl(s) : null, syncedAt: this.syncedAt || null };
+    return {
+      relay: s?.relay || account?.relay || cloud.relay,
+      hasKey: !!cloud.key,
+      account,
+      name: account?.name || cloud.name,
+      shared: !!s,
+      status: this.status,
+      error: this.error,
+      links: s ? links(s) : null,
+      presence: s ? socketUrl(s) : null,
+      syncedAt: this.syncedAt || null,
+    };
   }
   tell() {
     this.ctx.emit({ type: 'share', share: this.info() });
@@ -268,10 +280,11 @@ export class Host {
 
   /* ---------- start and stop ---------- */
 
+  /** Shares the project: as the signed-in account, or through the relay's key. */
   async begin(name) {
     const cloud = readCloud();
     if (name != null) writeCloud({ name });
-    this.share = await createRoom({ ...cloud, name: name ?? cloud.name }, this.ctx.project.name);
+    this.share = await createRoom({ ...cloud, name: name ?? cloud.name }, this.ctx.project.name, readAccount());
     this.save();
     this.start();
   }
@@ -304,24 +317,3 @@ export class Host {
     } catch {}
   }
 }
-
-/** The canvas's Share dialog. Only this machine reaches these. */
-export const shareRoutes = {
-  'GET /api/share': (ctx) => ctx.host.info(),
-  'POST /api/share': async (ctx, req) => {
-    const b = await readJson(req);
-    writeCloud({ relay: b.relay, key: b.key, name: b.name });
-    if (!ctx.host.share) await ctx.host.begin(b.name);
-    return ctx.host.info();
-  },
-  'PATCH /api/share': async (ctx, req) => {
-    const b = await readJson(req);
-    if (typeof b.name === 'string') writeCloud({ name: b.name });
-    if (Array.isArray(b.renew) && ctx.host.share) await ctx.host.renew(b.renew.filter((r) => r === 'edit' || r === 'comment'));
-    return ctx.host.info();
-  },
-  'DELETE /api/share': async (ctx) => {
-    await ctx.host.end();
-    return ctx.host.info();
-  },
-};

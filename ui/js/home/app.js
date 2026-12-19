@@ -1,9 +1,11 @@
-import { attempt, dialog, h, menu, mount, toast } from '../dom.js';
+import { attempt, dialog, h, mount, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { initTips } from '../tips.js';
 import { api, cards, openDesign, rows } from './designs.js';
 import { isNative, post } from './native.js';
 import { settings } from './settings.js';
+import { accountButton, refreshShared, sharedView } from './account.js';
+import { loadAccount } from '../account.js';
 import { initTabBar, loadTabs, renderTabs } from '../tabbar.js';
 
 /**
@@ -15,7 +17,7 @@ const state = { designs: [], version: '', store: '~/.taste', query: '', loaded: 
 const VIEW_KEY = 'taste.home.view';
 let layout = localStorage.getItem(VIEW_KEY) || 'grid';
 
-const view = () => (['archive', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'recents');
+const view = () => (['archive', 'shared', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'recents');
 
 async function load() {
   const r = await attempt(() => api('GET', '/api/home'));
@@ -46,10 +48,6 @@ function pathDialog(create) {
 const newDesign = () => (isNative() ? post({ type: 'choose', create: true }) : pathDialog(true));
 const openProject = () => (isNative() ? post({ type: 'choose', create: false }) : pathDialog(false));
 
-function accountMenu(e) {
-  menu(e.currentTarget, [{ label: 'Accounts and sync are coming', disabled: true, run: () => {} }, '-', { label: 'Settings', run: () => (location.hash = 'settings') }]);
-}
-
 function side() {
   const live = state.designs.filter((d) => !d.archived);
   const nav = (id, label, glyph, count) =>
@@ -67,10 +65,11 @@ function side() {
   });
   return [
     h('div.home-brand', {}, h('img', { src: '/ui/icon.svg', alt: '' }), 'Taste'),
-    h('button.home-account', { 'aria-haspopup': 'menu', title: 'Account', onclick: accountMenu }, h('span.home-avatar', {}, icon('user', 14)), h('span', {}, h('b', {}, 'Working locally'), h('small', {}, 'Not signed in')), icon('down', 14)),
+    accountButton(render),
     h('div.home-search', {}, icon('search', 14), search),
     nav('recents', 'Recents', 'clock', live.length),
     nav('archive', 'Archive', 'archive', state.designs.length - live.length || null),
+    nav('shared', 'Shared with you', 'users'),
     nav('settings', 'Settings', 'settings'),
     h('div.home-foot', {}, h('a', { href: 'https://medpar.github.io/taste/docs', target: '_blank', rel: 'noopener' }, 'Docs'), h('a', { href: 'https://github.com/medpar/taste', target: '_blank', rel: 'noopener' }, 'GitHub'), h('span', {}, state.version ? `v${state.version}` : '')),
   ];
@@ -108,7 +107,8 @@ function empty(archive) {
 function renderMain() {
   const main = document.getElementById('main');
   const v = view();
-  if (v === 'settings') return mount(main, head('Settings', false), h('div.home-body', {}, settings(state, renderMain)));
+  if (v === 'settings') return mount(main, head('Settings', false), h('div.home-body', {}, settings(state, render)));
+  if (v === 'shared') return mount(main, head('Shared with you', false), h('div.home-body', {}, sharedView(render)));
   const q = state.query.trim().toLowerCase();
   const list = state.designs.filter((d) => !!d.archived === (v === 'archive') && (!q || `${d.name} ${d.repo}`.toLowerCase().includes(q)));
   const body = !state.loaded ? null : list.length ? (layout === 'list' ? rows(list, load) : cards(list, load)) : empty(v === 'archive');
@@ -120,7 +120,7 @@ function render() {
   renderMain();
 }
 
-addEventListener('hashchange', render);
+addEventListener('hashchange', () => (view() === 'shared' && refreshShared(), render()));
 addEventListener('taste-home-reload', load);
 // Coming back to the window (from a canvas, say) shows what changed meanwhile.
 addEventListener('focus', () => state.loaded && (load(), loadTabs().then(renderTabs)));
@@ -128,3 +128,4 @@ initTabBar(document.getElementById('tabs'), { here: () => null });
 loadTabs().then(renderTabs);
 initTips();
 load().catch((e) => toast(e.message, { error: true }));
+loadAccount(true).then(render);

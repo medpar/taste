@@ -8,6 +8,7 @@
 
 const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#6e56cf', '#d6409f'];
 const clean = (s, n = 40) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
+const PIC = /^\/a\/[a-z0-9]{12}\?v=\d+$/;
 const send = (ws, m) => {
   try {
     ws.send(typeof m === 'string' ? m : JSON.stringify(m));
@@ -20,11 +21,12 @@ export class Peers {
     this.room = room;
   }
 
-  accept(request, role) {
+  /** `user`, when the person signed in: their account's name, colour and picture, which they cannot change here. */
+  accept(request, role, user) {
     if (request.headers.get('upgrade') !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
     const host = role === 'owner' && new URL(request.url).searchParams.get('host') === '1';
     const [client, server] = Object.values(new WebSocketPair());
-    const me = { id: crypto.randomUUID().slice(0, 8), role, host, name: '', color: '', page: null, x: null, y: null, sel: [], view: null };
+    const me = { id: crypto.randomUUID().slice(0, 8), role, host, name: '', color: '', pic: null, user: user ? { name: user.name, color: user.color, pic: user.pic } : null, page: null, x: null, y: null, sel: [], view: null };
     this.state.acceptWebSocket(server, [host ? 'host' : 'peer', role]);
     server.serializeAttachment(me);
     const t = this.room.taste;
@@ -38,7 +40,7 @@ export class Peers {
       .filter((ws) => ws !== except)
       .map((ws) => ws.deserializeAttachment())
       .filter((p) => p.name)
-      .map(({ id, name, color, role, page, x, y, sel, view }) => ({ id, name, color, role, page, x, y, sel, view }));
+      .map(({ id, name, color, pic, role, page, x, y, sel, view }) => ({ id, name, color, pic, role, page, x, y, sel, view }));
   }
 
   /** Taste's own events (change, working, agent…) to everyone looking. */
@@ -65,8 +67,11 @@ export class Peers {
     const me = ws.deserializeAttachment();
     if (me.host) return this.fromHost(m);
     if (m.t === 'hello') {
-      me.name = clean(m.name) || 'Guest';
-      me.color = COLORS.includes(m.color) ? m.color : COLORS[[...me.name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+      me.name = clean(me.user?.name || m.name) || 'Guest';
+      const color = me.user?.color || m.color;
+      me.color = COLORS.includes(color) ? color : COLORS[[...me.name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+      // The owner's own canvas says who it is: its key is the owner's.
+      me.pic = me.user ? me.user.pic : me.role === 'owner' && PIC.test(m.pic || '') ? m.pic : null;
       ws.serializeAttachment(me);
       return this.peersChanged();
     }

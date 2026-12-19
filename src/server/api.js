@@ -21,7 +21,7 @@ import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion
 import { renameToken, tokenUses } from '../core/tokens/rename.js';
 import { TasteError, writeFile } from '../core/util.js';
 import { nodeRoutes } from './api-nodes.js';
-import { shareRoutes } from './share.js';
+import { shareRoutes } from './share-routes.js';
 import { json, readBody, readJson, text } from './respond.js';
 import { buildState, pagesOf } from './state.js';
 

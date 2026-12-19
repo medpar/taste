@@ -15,6 +15,7 @@ import { announce } from '../../src/server/watch.js';
 import { fakeReq, fakeRes } from './node.js';
 import { Peers } from './peers.js';
 import { ROLES, denied } from './roles.js';
+import { accessOf, accessView, gate, index, setAccess } from './members.js';
 
 const CHUNK = 1 << 20;
 const ASSET = /\.(css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico)$/i;
@@ -95,9 +96,10 @@ export class Room extends DurableObject {
 
   /* ---------- called by the Worker ---------- */
 
-  async init({ keys, name, owner }) {
+  async init({ keys, name, owner, ownerEmail, room }) {
     this.setMeta('keys', keys);
-    this.setMeta('about', { name, owner, created: new Date().toISOString() });
+    this.setMeta('about', { name, owner, ownerEmail: ownerEmail || null, room, created: new Date().toISOString() });
+    await index(this);
     return { ok: true };
   }
 
@@ -146,27 +148,39 @@ export class Room extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const rest = request.headers.get('x-taste-rest') || '/';
-    const role = this.roleOf(request.headers.get('x-taste-key'));
-    if (!role) return text('This link is off. Ask whoever shared it for a new one.', 404);
-    if (rest === '/') return json({ page: 'canvas', role, ...this.meta('about'), ready: !!this.project() });
-    if (rest === '/ws') return this.peers.accept(request, role);
+    const key = this.roleOf(request.headers.get('x-taste-key'));
+    if (!key) return text('This link is off. Ask whoever shared it for a new one.', 404);
+    this.learnName(request);
+    const { role, user, need, email } = gate(this, request, key);
+    const about = this.meta('about') || {};
+    if (need) return json({ need, email, name: about.name, owner: about.owner }, need === 'signin' ? 401 : 403);
+    if (rest === '/') return json({ page: 'canvas', role, name: about.name, owner: about.owner, invited: accessOf(this).mode === 'invited', user: user || null, ready: !!this.project() });
+    if (rest === '/ws') return this.peers.accept(request, role, user);
     if (rest.startsWith('/sync/')) return role === 'owner' ? this.sync(request, rest, url) : text('Only the owner’s Taste syncs files.', 403);
     const t = this.project();
     if (!t) return text('This project is on its way: it appears once its owner’s Taste has uploaded it.', 503);
-    if (rest.startsWith('/api/')) return this.api(request, role, rest, url, t);
+    if (rest.startsWith('/api/')) return this.api(request, role, rest, url, t, user);
     return this.serve(request, rest, url, t);
+  }
+
+  /** Rooms made before accounts do not know their own name: the link says it. */
+  learnName(request) {
+    const about = this.meta('about');
+    const m = /^\/s\/([a-z0-9]{12})/.exec(request.headers.get('x-taste-link') || '');
+    if (about && !about.room && m) this.setMeta('about', { ...about, room: m[1] });
   }
 
   /* ---------- the canvas API ---------- */
 
-  async api(request, role, rest, url, t) {
+  async api(request, role, rest, url, t, user) {
     const key = `${request.method} ${rest}`;
     const route = routes[key];
     if (!route) return json({ error: 'No such endpoint.' }, 404);
     const why = denied(role, key);
     if (why) return json({ error: why }, 403);
     let body = Buffer.from(await request.arrayBuffer());
-    const name = decodeURIComponent(request.headers.get('x-taste-name') || '').trim().slice(0, 40) || 'Guest';
+    // A signed-in person writes as their account; anyone else as the name they gave.
+    const name = user?.name || decodeURIComponent(request.headers.get('x-taste-name') || '').trim().slice(0, 40) || 'Guest';
     try {
       body = this.stamp(key, body, name, role, t);
       const out = await route(t, fakeReq(request.method, Object.fromEntries(request.headers), body), new URL(rest + url.search, 'http://room'));
@@ -255,9 +269,13 @@ export class Room extends DurableObject {
       if (rest === '/sync/file' && request.method === 'PUT') writeFileSync(abs, Buffer.from(await request.arrayBuffer()));
       else if (rest === '/sync/file' && request.method === 'DELETE') rmSync(abs, { force: true });
       else if (rest === '/sync/done') return json(this.uploadDone());
-      else if (rest === '/sync/keys') return json(this.rotate(await request.json()));
+      else if (rest === '/sync/keys') return json(await this.rotate(await request.json()));
+      else if (rest === '/sync/access' && request.method === 'GET') return json(await accessView(this));
+      else if (rest === '/sync/access' && request.method === 'PUT') return json(await setAccess(this, await request.json()));
       else if (rest === '/sync/room' && request.method === 'DELETE') return json(await this.destroy());
       else return text('Not found', 404);
+    } catch (e) {
+      return text(e.message, e.status || 500);
     } finally {
       this.writer = 'people';
     }
@@ -276,16 +294,19 @@ export class Room extends DurableObject {
   }
 
   /** New links for some roles: the old ones stop working, and people on them are let go. */
-  rotate({ roles = [] }) {
+  async rotate({ roles = [] }) {
     const keys = this.meta('keys');
     for (const r of roles) if (r !== 'owner' && ROLES.includes(r)) keys[r] = crypto.randomBytes(18).toString('base64url').replace(/[-_]/g, 'x').slice(0, 24);
     this.setMeta('keys', keys);
     this.peers.letGo(roles);
+    await index(this);
     return { keys };
   }
 
   async destroy() {
     this.peers.letGo(ROLES);
+    const about = this.meta('about');
+    if (about?.room) await this.env.ACCOUNTS?.get(this.env.ACCOUNTS.idFromName('accounts')).index(about.room, { rows: [] });
     this.sql.exec('DELETE FROM chunks; DELETE FROM files; DELETE FROM meta;');
     mountDisk(this.repo, [], { load: () => null, write: () => {}, remove: () => {} });
     this.taste = null;

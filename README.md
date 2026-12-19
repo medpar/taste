@@ -181,6 +181,7 @@ taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|rename|import|export|lint]
 taste share                    whether the project is shared, and its two links
+taste account [--sign-in]       who you share as: sign in with a code by email
 taste tools                    the 52 MCP tools: read, write, pages, export, kit, review
 ```
 

@@ -4,8 +4,8 @@ description: Send a link, see each other's pointers, and comment and edit togeth
 ---
 
 A shared project has a copy in the cloud that stays in step with your files.
-People open it from a link in any browser, with no account and nothing to
-install. They see the canvas live, with everyone's pointers, and comment or
+People open it from a link in any browser, with nothing to install, and with
+no account unless you choose to invite people by email. They see the canvas live, with everyone's pointers, and comment or
 edit. What they change comes back to the files in your repository, where your
 agent reads it as usual.
 
@@ -16,7 +16,9 @@ first, then share any project from its canvas.
 
 ## Share a project
 
-Click **Share** at the top right of the canvas. The first time, it asks for:
+Click **Share** at the top right of the canvas. If you are
+[signed in](#accounts), the dialog shows who you share as: click **Share**.
+If not, it offers to sign in, or to share with your relay's key instead:
 
 - **Relay**: the address of your relay, such as `https://taste-cloud.<you>.workers.dev`.
 - **Relay key**: the `SHARE_KEY` you gave it. Taste keeps both in
@@ -39,13 +41,30 @@ The Share dialog has two links. Copy one and send it.
 | **Edit** | Everything above, and also move, retype and restyle screens, add notes and pages. |
 
 Anyone who has a link can open the project, so share links as you would a
-password. **New links** replaces the comment link, the edit link or both: the
+password, or choose [who can open them](#who-can-open-the-links). **New links** replaces the comment link, the edit link or both: the
 old ones stop working at once, and whoever was on them is told so. Nothing
 else changes, so you can send the new link to the people who should keep it.
 
+## Who can open the links
+
+Under the links, **Who can open the links** has two choices:
+
+- **Anyone with a link**: the default. Whoever has a link opens the project,
+  with what that link allows.
+- **Only people you invite**: a link alone is not enough. Type an email, pick
+  **Can edit** or **Can comment**, and click **Invite**. Invited people sign
+  in with that email to open the project, whichever link they use, and do
+  what you chose for them. Others see that the project is not shared with
+  them.
+
+Inviting needs you to be [signed in](#accounts). You can change someone's
+role or remove them at any time; removing them closes the project for them at
+once.
+
 ## Working together
 
-Someone who opens a link types their name and picks a colour. From then on:
+Someone who opens a link types their name and picks a colour, or signs in to
+use their account's name, colour and picture. From then on:
 
 - Their pointer moves on your canvas with their name beside it, and the
   screens they select are outlined in their colour.
@@ -87,11 +106,37 @@ it last; both update while your Taste is open.
 cloud copy. Your files stay as they are, with every change people made.
 Sharing again later makes a new copy with new links.
 
+## Accounts
+
+An account lets you share as yourself, without the relay's key, invite people
+by email, and find every project shared with you on any computer. It lives
+on your relay. There is no password: you get a one-time code by email.
+
+Open **Settings** from the sidebar of your designs and, under **Account**,
+give the address of the relay and click **Sign in**. Your browser opens the
+relay's sign-in page: type your email, then the code it sends you. Taste
+signs you in and the browser tab can be closed.
+
+Signed in, you can:
+
+- Change your name, colour and picture. People see them next to your pointer
+  and on your comments in every project you open.
+- Open **Shared with you** in the sidebar: every project you shared or were
+  invited to, with what you can do in it, on any computer you sign in on.
+- Sign out. Your shared projects stay shared.
+
+The account lives in `~/.taste/account.json`, which only your account can
+read. Signing in needs [Cloudflare Access](#sign-in-with-one-time-codes) set
+up on your relay once.
+
 ## From the terminal
 
 ```bash
+taste account                        # who is signed in
+taste account --sign-in [--relay https://taste-cloud.<you>.workers.dev]
+taste account --sign-out
 taste share                          # status and both links
-taste share --start [--name "Ana"]   # share through the relay saved in Share
+taste share --start [--name "Ana"]   # share as you, or with the relay key saved in Share
 taste share --new comment            # a new comment link (or edit, or both)
 taste share --stop                   # turn both links off
 ```
@@ -123,10 +168,36 @@ npx wrangler secret put SHARE_KEY
 Put the address and the key in the Share dialog. People who open a link never
 need the key; it stays on your computer and in your Cloudflare account.
 
+### Sign in with one-time codes
+
+Accounts use [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/)
+to send the codes, free for up to 50 people. You set it up once:
+
+1. In the Cloudflare dashboard, open **Zero Trust** and pick a team name and
+   the free plan.
+2. Under **Settings › Authentication**, add **One-time PIN** as a login
+   method.
+3. Under **Access › Applications**, add a **Self-hosted** application. Its
+   domain is your relay's host, such as `taste-cloud.<you>.workers.dev`, with
+   the path `auth`. Give it a policy that allows **Everyone**, or only the
+   emails you choose.
+4. Copy the application's **Audience (AUD) tag**, then give the relay the
+   team name and the tag:
+
+```bash
+npx wrangler secret put ACCESS_TEAM   # your team name, such as acme
+npx wrangler secret put ACCESS_AUD    # the Audience tag
+```
+
+Only the relay's `/auth` page is behind Access. The relay checks the token
+Access signs, so the sign-in cannot be skipped by calling the relay directly.
+
 ### What the relay keeps
 
 For each shared project the relay keeps the `taste/` folder (without
 `.cache`), the stylesheets, fonts and images that screens load from your
-repository, the latest screenshots, and the names people typed. It keeps no
-accounts and no email addresses. Its pages are marked not to be indexed by
-search engines. Stopping sharing deletes all of it.
+repository, the latest screenshots, the names people typed, and the emails
+you invited. For each account it keeps the email, name, colour and picture,
+and the sign-ins, as one-way hashes. Its pages are marked not to be indexed by
+search engines. Stopping sharing deletes the project; accounts stay until
+you delete the relay's data.

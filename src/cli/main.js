@@ -63,6 +63,10 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste share --start [--name n]     share it through your relay (set in Share)
   taste share --new comment|edit|both  new links; the old ones stop working
   taste share --stop                 turn both links off
+  taste account                      who you are signed in as, for sharing
+  taste account --sign-in [--relay <address>]
+                                     sign in with a code sent to your email
+  taste account --sign-out           sign out on this computer
 
   taste tokens [--group color]       list tokens
   taste tokens set <--name> <value> [--scope ".dark"] [--set s]
@@ -85,7 +89,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   Every command accepts --project <dir>. Items are named <page>/<file>;
   a unique part of the name is enough.`;
 
-const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop']);
+const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out']);
 
 /** Splits argv into positionals and --flags. A token name such as --p-chrome is a positional when it follows `set` or `rm`. */
 function parse(argv) {
@@ -129,6 +133,7 @@ async function run(argv) {
   if (cmd === 'mcp') return (await import('../mcp/server.js')).serve(flags.project);
   if (cmd === 'agents') return (await import('../agents/install.js')).agents(args[0] || 'print');
   if (cmd === 'login') return (await import('./serve.js')).login(args[0]);
+  if (cmd === 'account') return (await import('./account.js')).account(flags);
   if (cmd === 'home') return (await import('./serve.js')).home(flags);
 
   if (cmd === 'tools') return listTools(args[0]);

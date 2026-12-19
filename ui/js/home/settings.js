@@ -1,7 +1,8 @@
 import { attempt, h, toast } from '../dom.js';
 import { api } from './designs.js';
+import { accountSection } from './account.js';
 
-/** Settings: your account (to come), the agents that can use Taste, the command line, and where things live. */
+/** Settings: your account, the agents that can use Taste, the command line, and where things live. */
 
 let agents = null;
 
@@ -41,12 +42,7 @@ export function settings(state, redraw) {
   return h(
     'div.settings',
     {},
-    h(
-      'section',
-      {},
-      h('h2', {}, 'Account'),
-      h('p', {}, 'Accounts and sync are coming. Until then Taste works on this computer only: your designs live in your projects, as files you commit with your code.'),
-    ),
+    accountSection(redraw),
     h(
       'section',
       {},

@@ -10,6 +10,7 @@ import { TasteError, isInside } from '../core/util.js';
 import { agentList, connectAgent } from '../agents/install.js';
 import { background, running } from './daemon.js';
 import { json, notFound, readJson, send, sendFile } from './respond.js';
+import { accountApi, accountDone } from './account.js';
 
 /**
  * The dashboard: your designs, their covers, and settings. `taste home` serves
@@ -56,11 +57,12 @@ async function api(req, url) {
     if (req.method === 'POST') return { result: connectAgent(body.name), agents: agentList() };
     return { agents: agentList() };
   }
+  if (p.startsWith('/api/home/account') || p === '/api/home/shared') return accountApi(req, url, body);
   return undefined;
 }
 
 /** Whether a path belongs to the dashboard. The caller has checked the host and the origin. */
-export const isHomePath = (p) => p === '/home' || p === '/home/cover' || p.startsWith('/api/home');
+export const isHomePath = (p) => p === '/home' || p === '/home/cover' || p === '/home/account/done' || p.startsWith('/api/home');
 
 /** Answers a dashboard request: its page, its covers and its API. */
 export async function handleHome(req, res, url) {
@@ -74,6 +76,7 @@ export async function handleHome(req, res, url) {
     }
   }
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
+  if (p === '/home/account/done') return accountDone(req, res, url);
   if (p === '/home/cover') {
     const f = home.coverFile(url.searchParams.get('repo') || '', url.searchParams.get('id') || '');
     return f ? sendFile(req, res, f, { 'cache-control': 'max-age=3600' }) : notFound(res);

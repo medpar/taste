@@ -25,13 +25,25 @@ async function call(url, opts = {}, what = 'The relay') {
   return r;
 }
 
-/** A new room for a project. `cloud` is `{relay, key, name}` from ~/.taste/cloud.json. */
-export async function createRoom(cloud, name) {
-  if (!cloud.relay || !cloud.key) throw new TasteError('Set up a relay first: deploy cloud/ to Cloudflare, then give Taste its address and key.');
-  const r = await call(`${cloud.relay}/rooms`, { method: 'POST', headers: { authorization: `Bearer ${cloud.key}`, 'content-type': 'application/json' }, body: JSON.stringify({ name, owner: cloud.name }) });
+/**
+ * A new room for a project. Signed in (`account` from core/account.js), it is
+ * yours on the account's relay; else `cloud` is `{relay, key, name}` from
+ * ~/.taste/cloud.json, the relay's own key.
+ */
+export async function createRoom(cloud, name, account) {
+  const relay = account ? account.relay : cloud.relay;
+  const auth = account ? account.token : cloud.key;
+  if (!relay || !auth) throw new TasteError('Sign in first (Settings › Account), or give Taste your relay’s address and key.');
+  const r = await call(`${relay}/rooms`, { method: 'POST', headers: { authorization: `Bearer ${auth}`, 'content-type': 'application/json' }, body: JSON.stringify({ name, owner: cloud.name }) });
   const { room, keys } = await r.json();
-  return { relay: cloud.relay, room, keys, base: {}, assets: {} };
+  return { relay, room, keys, base: {}, assets: {} };
 }
+
+/** Who may open the shared project: `{mode: 'link' | 'invited', members: [{email, role, name?}]}`. */
+export const getAccess = async (share) => (await call(`${base(share)}/sync/access`)).json();
+
+/** Changes it: `{mode?, add?: [{email, role}], remove?: [email]}`. */
+export const setAccess = async (share, patch) => (await call(`${base(share)}/sync/access`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) })).json();
 
 export const manifest = async (share) => (await call(`${base(share)}/sync/manifest`)).json();
 

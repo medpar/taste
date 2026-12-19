@@ -25,6 +25,15 @@ not_found_handling = "none"
 name = "ROOMS"
 class_name = "Room"
 
+# Everyone who signed in: profiles, sessions, and who may open which room.
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Accounts"]

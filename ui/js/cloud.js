@@ -20,7 +20,9 @@ export function me() {
   try {
     saved = JSON.parse(localStorage.getItem(KEY));
   } catch {}
-  return { name: saved?.name || '', color: COLORS.includes(saved?.color) ? saved.color : COLORS[5] };
+  const out = { name: saved?.name || '', color: COLORS.includes(saved?.color) ? saved.color : COLORS[5], pic: typeof saved?.pic === 'string' ? saved.pic : null };
+  // Signed in on the relay, a shared copy is that account: the relay says so too.
+  return CLOUD?.user ? { ...out, name: CLOUD.user.name, color: CLOUD.user.color, pic: CLOUD.user.pic } : out;
 }
 
 export function setMe(patch) {
@@ -30,6 +32,9 @@ export function setMe(patch) {
   } catch {}
   return next;
 }
+
+/** A picture's address: relay paths stay as they are in a shared copy, and get the relay's origin on the owner's computer. */
+export const picUrl = (pic, relay = '') => (!pic ? null : /^https?:/.test(pic) ? pic : CLOUD ? pic : relay + pic);
 
 export const initials = (name) =>
   (name || '?')
