@@ -43,7 +43,10 @@ export function watch(ctx) {
       if (rel === 'taste.json') ctx.reload();
       else if (parts[0] === 'tokens') evt.tokens = true;
       else if (parts[0] === 'pages' && parts.length === 3 && parts[2] !== 'layout.json' && parts[2] !== 'page.json') {
-        if (['html', 'jsx'].includes(kindOf(parts[2]))) frames.add(`${parts[1]}/${parts[2]}`);
+        if (['html', 'jsx'].includes(kindOf(parts[2]))) {
+          frames.add(`${parts[1]}/${parts[2]}`);
+          ctx.versions?.changed(`${parts[1]}/${parts[2]}`);
+        }
       } else if (parts[0] === 'styles' || rel.startsWith('..')) all = all || abs.endsWith('.css');
       for (const screen of dependents(abs)) frames.add(path.relative(pagesDir(ctx.project), screen).split(path.sep).join('/'));
     }

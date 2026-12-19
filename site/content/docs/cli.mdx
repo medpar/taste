@@ -29,6 +29,9 @@ named `<page>/<file>`, and a unique part of the name is enough:
 | `taste close <id...>` | Accept comments. This is the reviewer's step. |
 | `taste reopen <id...> ["note"]` | Send comments back. |
 | `taste comment <item> "text"` | Leave a note for the reviewer on a screen. |
+| `taste wait [--timeout s]` | Listen: prints the comments you send from the canvas and exits. Run it in the background, and again after each round. |
+| `taste send [id...] [--note "..."]` | What the canvas's Send button does: hands open comments to the agent that waits. |
+| `taste history <item> [version] [--restore]` | Earlier versions of a screen, newest first; print one, or put it back. |
 
 ## Screens
 

@@ -22,7 +22,7 @@ taste/
   tokens/<set>.tokens.json   design tokens, one file per set
   comments/c12.json          one review comment per file
   styles/*.css               CSS used by drafts: your own, and CSS captured by `taste fork`
-  .cache/                    thumbnails, sync state, trash (ignored by git)
+  .cache/                    thumbnails, sync state, history, trash (ignored by git)
 ```
 
 An item's id is `<page>/<file>`, for example `workspace/01-home.html`.
@@ -131,7 +131,9 @@ the element's tag; nothing about it is stored anywhere else. `data-layer`
 names an element in the layer list, and an agent may keep, rename or drop it.
 
 Deleted items and pages are moved to `.cache/trash/<time>/`, so an undo on the
-canvas can bring them back.
+canvas can bring them back. Earlier versions of each screen are kept in
+`.cache/history/<page>/<file>/<time>.<ext>`, one per burst of edits, the last
+50 of each.
 
 ## kit/links.json
 

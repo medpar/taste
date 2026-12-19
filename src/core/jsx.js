@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { annotateJsx } from './html.js';
 import { pagesDir } from './project.js';
-import { TasteError, exists, mtime } from './util.js';
+import { TasteError, exists, mtime, sha1 } from './util.js';
 
 /**
  * JSX and TSX screens. A screen is bundled on demand with esbuild; React comes
@@ -115,7 +115,7 @@ function asModule(src) {
   return `${imports.join(' ')} export default function Screen() { return (<>${body}</>); }`;
 }
 
-function plugin(project) {
+function plugin(project, source) {
   const alias = Object.entries(project.config.jsx?.alias || {}).map(([from, to]) => [from, path.resolve(project.root, to)]);
   const screens = pagesDir(project) + path.sep;
   return {
@@ -137,7 +137,8 @@ function plugin(project) {
       );
       b.onLoad({ filter: /\.[jt]sx$/ }, (a) => {
         if (!a.path.startsWith(screens)) return null;
-        return { contents: asModule(annotateJsx(fs.readFileSync(a.path, 'utf8'))), loader: 'tsx', resolveDir: path.dirname(a.path) };
+        const text = source && a.path === source.file ? source.text : fs.readFileSync(a.path, 'utf8');
+        return { contents: asModule(annotateJsx(text)), loader: 'tsx', resolveDir: path.dirname(a.path) };
       });
     },
   };
@@ -149,8 +150,10 @@ const failure = (msg) =>
   `const el = document.getElementById("root"); el.innerHTML = '<pre class="taste-error"></pre>'; el.firstChild.textContent = ${JSON.stringify(msg)};`;
 
 /** @returns {Promise<{js: string, css: string, inputs: string[], error?: string}>} */
-export async function bundleScreen(project, file) {
-  const hit = cache.get(file);
+export async function bundleScreen(project, file, text) {
+  // `text` renders an earlier version of the screen in place of the file.
+  const key = text == null ? file : `${file}@${sha1(text)}`;
+  const hit = cache.get(key);
   const sig = (inputs) => inputs.map(mtime).join(',');
   if (hit && hit.sig === sig(hit.inputs)) return hit;
   let out;
@@ -176,7 +179,7 @@ export async function bundleScreen(project, file) {
       define: { 'process.env.NODE_ENV': '"production"' },
       ...(tsconfig ? { tsconfig } : {}),
       loader: { '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.woff': 'empty', '.woff2': 'empty', '.css': project.config.jsx?.css === false ? 'empty' : 'css' },
-      plugins: [plugin(project)],
+      plugins: [plugin(project, text == null ? null : { file, text })],
     });
     const inputs = Object.keys(res.metafile.inputs)
       .filter((p) => !p.includes(':') && !p.includes('node_modules'))
@@ -188,7 +191,8 @@ export async function bundleScreen(project, file) {
     out = { js: failure(msg), css: '', inputs: hit?.inputs || [file], error: msg };
   }
   out.sig = sig(out.inputs);
-  cache.set(file, out);
+  if (text != null) for (const k of cache.keys()) if (k.startsWith(`${file}@`) && cache.size > 40) cache.delete(k);
+  cache.set(key, out);
   return out;
 }
 

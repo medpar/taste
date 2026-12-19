@@ -6,6 +6,7 @@ import { toCss } from '../core/tokens/export.js';
 import { allTokens } from '../core/tokens/store.js';
 import { TasteError, exists, isInside } from '../core/util.js';
 import { agentState } from '../core/handoff.js';
+import { versionTracker } from '../core/versions.js';
 import { handleApi, handleEvents } from './api.js';
 import { register, unregister } from './daemon.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
@@ -52,8 +53,8 @@ async function handle(ctx, req, res) {
   }
   if (p === '/frame-agent.js') return sendFiles(req, res, ['look.js', 'agent.js'].map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
   if (p === '/tokens.css') return text(res, toCss(allTokens(ctx.project)), 'text/css; charset=utf-8');
-  if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7));
-  if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10));
+  if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7), url.searchParams.get('v'));
+  if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'));
   if (p.startsWith('/vendor/')) return serveVendor(ctx, req, res, p.slice(8));
   if (p.startsWith('/file/')) {
     const abs = path.join(ctx.project.root, 'pages', p.slice(6));
@@ -112,6 +113,7 @@ export async function startServer(opts) {
   ctx.port = await listen(server, opts.port ?? 4600, opts.strictPort);
   ctx.sources = new Sources(ctx);
   ctx.shooter = new Shooter(ctx);
+  ctx.versions = opts.noWatch ? null : versionTracker(ctx.project);
   const watcher = opts.noWatch ? null : watch(ctx);
   ctx.watchInputs = watcher?.watchInputs;
   if (!opts.ephemeral) register(ctx.project.root, ctx.port);

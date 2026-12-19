@@ -9,6 +9,7 @@ import * as canvas from '../ops/canvas.js';
 import * as review from '../ops/review.js';
 import { tokens } from '../ops/tokens.js';
 import * as handoff from '../ops/handoff.js';
+import { history } from '../ops/history.js';
 
 const HELP = `taste: a design canvas your coding agents can read and write
 
@@ -20,6 +21,8 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste comments [--status open|addressed|closed|all] [--page <p>] [--json]
   taste changes [item] [--since ref] what changed in the designs since a commit
                                      (HEAD by default), with a diff of each screen
+  taste history <item> [version] [--restore]
+                                     earlier versions of a screen; print or restore one
   taste address <id...> "note"       mark comments as done, saying what changed
   taste reply <id> "text"            reply without changing the status
   taste close <id...>                accept comments (the reviewer's step)
@@ -67,7 +70,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   Every command accepts --project <dir>. Items are named <page>/<file>;
   a unique part of the name is enough.`;
 
-const BOOLEAN = new Set(['json', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle']);
+const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle']);
 
 /** Splits argv into positionals and --flags. A token name such as --p-chrome is a positional when it follows `set` or `rm`. */
 function parse(argv) {
@@ -124,6 +127,8 @@ async function run(argv) {
       return review.comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
     case 'changes':
       return review.changes(project, { since: flags.since, item: args[0], json: flags.json });
+    case 'history':
+      return history(project, { item: args[0], version: args[1], restore: !!flags.restore });
     case 'address':
       return review.address(project, idsAndText(args));
     case 'wait': {

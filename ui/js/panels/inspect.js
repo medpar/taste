@@ -1,4 +1,5 @@
 import { api, load } from '../api.js';
+import { openCompare } from '../canvas/compare.js';
 import { add, attempt, copy, h, menu } from '../dom.js';
 import { icon } from '../icons.js';
 import { record } from '../history.js';
@@ -75,6 +76,7 @@ function itemBlock(it) {
       it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => checkLive(it) }, 'Check for changes') : null,
       it.kind === 'live' && tall && Math.abs(tall - it.h) > 8 ? h('button.btn.btn-line', { onclick: () => layout(it, { h: tall }) }, 'Fit height') : null,
       h('button.btn.btn-line', { onclick: () => duplicate([it.id]) }, 'Duplicate'),
+      it.kind === 'html' || it.kind === 'jsx' ? h('button.btn.btn-line', { onclick: () => openCompare(it.id), title: 'Compare with earlier versions  ⇧H' }, 'History') : null,
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => copyPng(it.id), title: 'Copy as PNG  ⇧⌘C' }, 'Copy PNG') : null,
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => exportItems([it.id]), title: 'Save a PNG in ~/Downloads/Taste  ⇧⌘E' }, 'Export') : null,
       h('button.btn.btn-line', { onclick: () => attempt(() => api('POST', '/api/reveal', { id: it.id })) }, 'Show in Finder'),

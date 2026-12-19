@@ -1,7 +1,8 @@
 import { h, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, comment, emit } from '../store.js';
-import { focusComment, messages, patch, where } from '../threads.js';
+import { askedAt, focusComment, messages, patch, where } from '../threads.js';
+import { openCompare } from '../canvas/compare.js';
 
 /**
  * Batch review: walk the comments an agent addressed, one keystroke each.
@@ -62,6 +63,7 @@ async function decide(ids, body) {
 }
 
 const accept = () => decide([current().id], { status: 'closed' });
+const compare = (c) => c && openCompare(c.item, { since: askedAt(c) });
 
 function reopen(note) {
   const text = note?.trim();
@@ -79,6 +81,7 @@ export function reviewKey(e) {
   } else if (k === 'j' || k === 'ArrowDown' || k === 'ArrowRight') go(S.review.i + 1);
   else if (k === 'k' || k === 'ArrowUp' || k === 'ArrowLeft') go(S.review.i - 1);
   else if (k === 'Escape') stopReview();
+  else if (k === 'b') compare(current());
   else return false;
   return true;
 }
@@ -109,6 +112,7 @@ function card(c) {
           {},
           h('button.btn.btn-solid', { onclick: accept }, 'Close', h('kbd', {}, '↵')),
           h('button.btn.btn-line', { onclick: () => ((reopening = true), emit('review')) }, 'Reopen', h('kbd', {}, 'R')),
+          c.status === 'addressed' ? h('button.btn.btn-line', { onclick: () => compare(c), title: 'The screen now and as it was when you asked' }, 'Before and after', h('kbd', {}, 'B')) : null,
         ),
     h('div.review-keys', {}, LABEL[c.status], '. ', h('kbd', {}, 'J'), ' ', h('kbd', {}, 'K'), ' to move, ', h('kbd', {}, 'Esc'), ' to leave.'),
   );

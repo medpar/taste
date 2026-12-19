@@ -36,6 +36,15 @@ export function ordered(list = S.comments) {
 }
 
 /** The latest word on a comment, when it is the agent's. */
+/** When the person last asked for this change: their last word before the agent's last reply, or the comment itself. */
+export function askedAt(c) {
+  const t = c.thread;
+  let i = t.length - 1;
+  while (i >= 0 && t[i].by !== 'agent') i--;
+  for (i--; i >= 0; i--) if (t[i].by !== 'agent') return t[i].at;
+  return c.created;
+}
+
 export const agentSaid = (c) => {
   const last = c.thread[c.thread.length - 1];
   return last?.by === 'agent' ? last : null;

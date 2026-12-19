@@ -1,0 +1,171 @@
+/* Before and after: an earlier version of a screen beside it or over it, and its bar. */
+
+.compare-ghost {
+  position: absolute;
+  pointer-events: none;
+}
+.compare-ghost.is-hidden .compare-body {
+  visibility: hidden;
+}
+.compare-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
+}
+.compare-body iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.compare-body iframe.is-ready {
+  opacity: 1;
+}
+.compare-ghost[data-mode="swipe"] .compare-body {
+  clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+  box-shadow: none;
+}
+
+/* The swipe divider: a line with a grip, and which side is which. */
+.compare-split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split, 50%);
+  width: calc(24px * var(--iz));
+  margin-left: calc(-12px * var(--iz));
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.compare-split::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: calc(2px * var(--iz));
+  margin-left: calc(-1px * var(--iz));
+  background: var(--select);
+}
+.compare-split::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(14px * var(--iz));
+  height: calc(36px * var(--iz));
+  border-radius: calc(7px * var(--iz));
+  background: var(--select);
+  box-shadow: 0 0 0 calc(2px * var(--iz)) #fff;
+  transform: translate(-50%, -50%);
+}
+.compare-split:focus-visible::after {
+  box-shadow: 0 0 0 calc(2px * var(--iz)) #fff, 0 0 0 calc(4px * var(--iz)) var(--select);
+}
+.compare-split span {
+  position: absolute;
+  top: calc(8px * var(--iz));
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.62);
+  white-space: nowrap;
+  transform: scale(var(--iz));
+}
+.compare-split span:first-child {
+  right: calc(100% + 4px * var(--iz));
+  transform-origin: 100% 0;
+}
+.compare-split span:last-child {
+  left: calc(100% + 4px * var(--iz));
+  transform-origin: 0 0;
+}
+
+.compare-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  transform: translateX(-50%);
+  animation: compare-in 160ms var(--ease);
+}
+@keyframes compare-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+.compare-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 4px;
+  line-height: 1.25;
+}
+.compare-title b {
+  max-width: 160px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compare-title span {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.compare-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.compare-pick {
+  height: 28px;
+  max-width: 190px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--chrome);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.compare-pick:hover {
+  border-color: var(--line-2);
+}
+.compare-pick:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}
+.compare-flip {
+  min-width: 112px;
+}
+.compare-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+.th-gap {
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .compare-bar {
+    animation: none;
+  }
+}

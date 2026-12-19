@@ -1,7 +1,8 @@
 import { copy, h, menu } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, comment, on, select } from '../store.js';
-import { STATUS, focusComment, messages, ordered, patch, removeComments, where } from '../threads.js';
+import { STATUS, askedAt, focusComment, messages, ordered, patch, removeComments, where } from '../threads.js';
+import { openCompare } from './compare.js';
 import { stageEl } from './stage.js';
 import { sendComments } from '../panels/handoff.js';
 
@@ -47,7 +48,8 @@ function verdict(c, send) {
     return h(
       'div.th-verdict',
       {},
-      h('span', {}, 'Your agent changed this.'),
+      h('button.btn.btn-line', { title: 'The screen now and as it was when you asked  ⇧H', onclick: () => openCompare(c.item, { since: askedAt(c) }) }, 'Before and after'),
+      h('span.th-gap'),
       h('button.btn.btn-line', { title: 'Reopen, with your reply if you wrote one', onclick: () => send('open') }, 'Reopen'),
       h('button.btn.btn-solid', { title: 'The change is right  ⌘↵', onclick: () => send('closed') }, 'Close'),
     );

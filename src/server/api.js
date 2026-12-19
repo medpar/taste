@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
 import { sendToAgent } from '../core/handoff.js';
+import { listVersions, restoreVersion } from '../core/versions.js';
 import { forkLive } from '../core/fork.js';
 import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
@@ -81,6 +82,11 @@ const routes = {
       if (reply) return replyComment(ctx.project, id, { by: 'you', text: reply, status });
       return updateComment(ctx.project, id, { status, body });
     });
+  },
+  'GET /api/versions': (ctx, req, url) => ({ versions: listVersions(ctx.project, resolveItem(ctx.project, url.searchParams.get('item') || '').id) }),
+  'POST /api/versions/restore': async (ctx, req) => {
+    const { item, v } = await readJson(req);
+    return restoreVersion(ctx.project, resolveItem(ctx.project, item).id, v);
   },
   'POST /api/handoff': async (ctx, req) => {
     const r = sendToAgent(ctx.project, await readJson(req));
