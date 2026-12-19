@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
+import { sendToAgent } from '../core/handoff.js';
 import { forkLive } from '../core/fork.js';
 import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
@@ -80,6 +81,12 @@ const routes = {
       if (reply) return replyComment(ctx.project, id, { by: 'you', text: reply, status });
       return updateComment(ctx.project, id, { status, body });
     });
+  },
+  'POST /api/handoff': async (ctx, req) => {
+    const r = sendToAgent(ctx.project, await readJson(req));
+    if (!r) throw new TasteError('No open comments to send.');
+    ctx.checkAgent?.();
+    return r;
   },
   'DELETE /api/comments': async (ctx, req) => {
     for (const id of (await readJson(req)).ids || []) deleteComment(ctx.project, id);

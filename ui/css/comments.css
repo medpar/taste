@@ -225,3 +225,62 @@
 .review-thread .th-msg {
   padding: 6px 0;
 }
+
+/* Handing comments to an agent, at the foot of the Comments tab. */
+.ho {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panel-foot .ho-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  text-align: left;
+}
+.ho-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--closed);
+  vertical-align: 1px;
+}
+.ho-status.is-live::before {
+  background: var(--addressed);
+}
+.ho-status.is-waiting::before {
+  background: var(--open);
+}
+.ho-status code {
+  font: 11.5px var(--mono);
+}
+.ho-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ho-auto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ho-auto input {
+  margin: 0;
+  accent-color: var(--select);
+}
+button.link {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+button.link:hover {
+  color: var(--ink);
+}

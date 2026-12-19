@@ -1,5 +1,5 @@
-import { api } from '../api.js';
-import { add, attempt, copy, h, menu } from '../dom.js';
+import { add, h, menu } from '../dom.js';
+import { handoff } from './handoff.js';
 import { icon } from '../icons.js';
 import { S, counts, describe, emit, item, select } from '../store.js';
 import { STATUS, agentSaid, ago, focusComment, ordered } from '../threads.js';
@@ -29,6 +29,7 @@ const matches = (c, q) => !q || [c.body, describe(c.anchor), item(c.item)?.title
 
 function row(c) {
   const said = agentSaid(c);
+  const taken = c.status === 'open' && S.agent?.taken?.ids.includes(c.id) && Date.now() - Date.parse(S.agent.taken.at) < 3600e3;
   const replies = c.thread.length;
   return h(
     'button.c-row',
@@ -38,7 +39,7 @@ function row(c) {
       'div',
       {},
       h('div.c-body', {}, c.body),
-      h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', ago(c.updated || c.created)].filter(Boolean).join(' · '), said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
+      h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ' · with your agent' : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
     ),
   );
 }
@@ -58,11 +59,6 @@ function groups(list) {
     out.push(row(c));
   }
   return out;
-}
-
-async function copyPrompt() {
-  const r = await attempt(() => api('GET', '/api/prompt'));
-  if (r) copy(r.text, 'Prompt copied. Paste it into your agent.');
 }
 
 export function renderComments(el) {
@@ -102,12 +98,7 @@ export function renderComments(el) {
     ),
     h('div.c-tools', {}, search, h('button.btn.c-scope', { title: 'Which comments to list', onclick: pickScope }, h('span', {}, SCOPE[scope]), icon('down', 12))),
     scroller,
-    h(
-      'div.panel-foot',
-      {},
-      h('button.btn.btn-solid', { onclick: copyPrompt, disabled: !counts().open }, 'Copy prompt for your agent'),
-      h('p', {}, counts().open ? `Tells it to read and fix the ${counts().open} open comment${counts().open > 1 ? 's' : ''}.` : 'Agents connected over MCP or the CLI read comments on their own.'),
-    ),
+    handoff(ordered(placed.filter((c) => c.status === 'open')).map((c) => c.id)),
   );
   draw();
 }

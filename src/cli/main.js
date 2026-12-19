@@ -8,6 +8,7 @@ import { TasteError } from '../core/util.js';
 import * as canvas from '../ops/canvas.js';
 import * as review from '../ops/review.js';
 import { tokens } from '../ops/tokens.js';
+import * as handoff from '../ops/handoff.js';
 
 const HELP = `taste: a design canvas your coding agents can read and write
 
@@ -24,6 +25,10 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste close <id...>                accept comments (the reviewer's step)
   taste reopen <id...> ["note"]      send comments back
   taste comment <item> "text"        leave a note for the reviewer on a screen
+  taste wait [--timeout s]           listen for the comments the person sends from
+                                     the canvas; prints them and exits (run it in
+                                     the background and run it again after)
+  taste send [id...] [--note "..."]  what the canvas's Send button does
 
   taste shot <item|page> [--scale 2] [--out file.png] [--selector ".card"]
   taste inspect <item> [selector] [--depth 6]
@@ -121,6 +126,16 @@ async function run(argv) {
       return review.changes(project, { since: flags.since, item: args[0], json: flags.json });
     case 'address':
       return review.address(project, idsAndText(args));
+    case 'wait': {
+      // Ctrl-C, or the agent stopping the command, still says that this process no longer listens.
+      const stop = new AbortController();
+      for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => (stop.abort(), setTimeout(() => process.exit(130), 700)));
+      return handoff.wait(project, { timeout: flags.timeout, signal: stop.signal });
+    }
+    case 'send': {
+      const { ids, text } = idsAndText(args);
+      return handoff.send(project, { ids, note: flags.note || text });
+    }
     case 'reply':
       return review.reply(project, { id: args[0], text: args.slice(1).join(' ') });
     case 'close':

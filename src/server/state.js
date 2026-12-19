@@ -3,6 +3,7 @@ import { listComponents } from '../core/components.js';
 import path from 'node:path';
 import { findChrome } from '../core/chrome.js';
 import { listComments } from '../core/comments.js';
+import { agentState } from '../core/handoff.js';
 import { withLayout } from '../core/layout.js';
 import { isFrame, itemPath, scan } from '../core/project.js';
 import { listSets, tokensVersion } from '../core/tokens/store.js';
@@ -51,6 +52,7 @@ export function buildState(ctx) {
     chrome: !!findChrome(),
     syncedAt: sync.$run || null,
     working: [...(ctx.working?.keys() || [])],
+    agent: agentState(project),
     components: listComponents(project).map((c) => ({ name: c.name, file: c.file, about: c.about, link: c.link, uses: c.uses.reduce((n, u) => n + u.count, 0), screens: c.uses.map((u) => u.item) })),
   };
 }

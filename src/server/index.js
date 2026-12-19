@@ -5,6 +5,7 @@ import { liveTarget, loadProject } from '../core/project.js';
 import { toCss } from '../core/tokens/export.js';
 import { allTokens } from '../core/tokens/store.js';
 import { TasteError, exists, isInside } from '../core/util.js';
+import { agentState } from '../core/handoff.js';
 import { handleApi, handleEvents } from './api.js';
 import { register, unregister } from './daemon.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
@@ -116,9 +117,18 @@ export async function startServer(opts) {
   if (!opts.ephemeral) register(ctx.project.root, ctx.port);
   ctx.shooter.refresh();
 
+  // Whether an agent waits for comments, and what was sent to it: the canvas shows both.
+  let agentWas = '';
+  ctx.checkAgent = () => {
+    const now = JSON.stringify(agentState(ctx.project));
+    if (now !== agentWas) ctx.emit({ type: 'agent', agent: JSON.parse((agentWas = now)) });
+  };
+  const agentTimer = opts.noWatch ? null : setInterval(ctx.checkAgent, 2000);
+
   ctx.url = `http://127.0.0.1:${ctx.port}`;
   ctx.close = async () => {
     watcher?.close();
+    clearInterval(agentTimer);
     ctx.sources.close();
     await ctx.shooter.close();
     if (!opts.ephemeral) unregister(ctx.project.root);

@@ -44,6 +44,9 @@ Point at what is wrong and say why. Your agent gets the file, the line and
 the element, changes it, checks it with a screenshot and says what it did.
 You look once and close it.
 
+Work in rounds: your agent runs `taste wait` in the background, you comment
+on the canvas and press Send, and it gets the comments the moment you do.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/public/diagrams/review-loop-dark.svg">
   <img src="site/public/diagrams/review-loop-light.svg" alt="A comment goes from open, when you write it, to addressed, when your agent has changed the file, to closed, when you accept it; reopening sends it back">
@@ -144,12 +147,13 @@ The CLI and the MCP server cover what a file cannot do.
 taste comments                 open comments with file, line and element
 taste address c3 "what changed"
 taste changes [--since ref]    design edits since a commit, with a diff of each screen
+taste wait                     listen: returns the comments you send from the canvas
 taste shot <screen>            render a screen to a PNG and look at it
 taste inspect <screen> [sel]   the layer tree, or one element's styles and tokens
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|rename|import|export|lint]
-taste tools                    the 47 MCP tools: read, write, pages, export, kit, review
+taste tools                    the 48 MCP tools: read, write, pages, export, kit, review
 ```
 
 The MCP covers every tool of Paper's MCP, mapped onto files: read a screen as

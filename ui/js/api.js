@@ -14,7 +14,7 @@ export async function api(method, path, body) {
 /** Loads the whole canvas state. It is small, so every change reloads it rather than patching. */
 export async function load() {
   const d = await api('GET', '/api/state');
-  Object.assign(S, { project: d.project, pages: d.pages, comments: d.comments, sources: d.sources, chrome: d.chrome, tokenInfo: d.tokens, syncedAt: d.syncedAt, components: d.components || [], working: d.working || [] });
+  Object.assign(S, { project: d.project, pages: d.pages, comments: d.comments, sources: d.sources, chrome: d.chrome, tokenInfo: d.tokens, syncedAt: d.syncedAt, components: d.components || [], working: d.working || [], agent: d.agent || null });
   if (!page()) {
     let saved = null;
     try {
@@ -49,6 +49,10 @@ export function connect() {
       S.working = m.ids || [];
       emit('working');
     } else if (m.type === 'focus') emit('agent-focus', m);
+    else if (m.type === 'agent') {
+      S.agent = m.agent;
+      emit('agent');
+    }
   };
   es.onopen = reload;
 }

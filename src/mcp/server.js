@@ -19,6 +19,7 @@ const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small f
 - Read a screen with taste_tree: every element has an @line:offset you pass to the node tools (taste_styles, taste_update_styles, taste_set_text, taste_write, taste_move…). Read exact values with taste_styles or taste_code, never from a screenshot.
 - Write one visual group per call, check it with taste_screenshot, and call taste_finish when you are done.
 - After a change asked for in a comment, mark it with taste_comment_update (action "address"). The person closes comments, never you.
+- When the person is reviewing on the canvas, call taste_wait to listen: it returns the comments they send with the Send button. Address them, then wait again.
 - Porting a design to the codebase: read it with taste_code and taste_styles, change the app, then run taste_sync to check the live screens.`;
 
 export async function serve(projectDir) {
@@ -76,10 +77,14 @@ export async function serve(projectDir) {
       case 'tools/call': {
         const tool = TOOLS.find((t) => t.name === params.name);
         if (!tool) return fail(-32602, `Unknown tool: ${params.name}`);
+        const stop = new AbortController();
+        waits.set(id, stop);
         try {
-          return reply({ content: toContent(await tool.run(project(), params.arguments || {})) });
+          return reply({ content: toContent(await tool.run(project(), params.arguments || {}, { signal: stop.signal })) });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: e instanceof TasteError ? e.message : `Taste failed: ${e.message}` }], isError: true });
+        } finally {
+          waits.delete(id);
         }
       }
       default:
@@ -88,6 +93,7 @@ export async function serve(projectDir) {
   }
 
   // Node tools render screens one call after another: keep one headless canvas between calls.
+  const waits = new Map();
   keepServers(true);
   const rl = readline.createInterface({ input: process.stdin });
   let pending = Promise.resolve();
@@ -99,9 +105,13 @@ export async function serve(projectDir) {
     } catch {
       return send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
     }
+    // A wait can last minutes: it runs beside the other calls, and the client can cancel it.
+    if (msg.method === 'notifications/cancelled') return waits.get(msg.params?.requestId)?.abort();
+    if (msg.method === 'tools/call' && msg.params?.name === 'taste_wait') return void handle(msg).catch((e) => process.stderr.write(`taste mcp: ${e.message}\n`));
     pending = pending.then(() => handle(msg)).catch((e) => process.stderr.write(`taste mcp: ${e.message}\n`));
   });
   await new Promise((r) => rl.on('close', r));
+  for (const w of waits.values()) w.abort();
   await pending;
   await closeServers();
 }

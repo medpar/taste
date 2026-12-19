@@ -46,6 +46,6 @@ export function render() {
 export function initRight() {
   right = document.getElementById('right');
   right.addEventListener('focusout', () => stale && setTimeout(() => stale && render()));
-  on('state sel panel review element', render);
+  on('state sel panel review element agent', render);
   render();
 }

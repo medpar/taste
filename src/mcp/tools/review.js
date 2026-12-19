@@ -1,6 +1,7 @@
 import * as canvas from '../../ops/canvas.js';
 import * as review from '../../ops/review.js';
 import { tokens } from '../../ops/tokens.js';
+import * as handoff from '../../ops/handoff.js';
 import { ITEM, PAGE, bool, list, num, obj, str, strs } from './shared.js';
 
 const each = (ids, fn) => ids.map(fn).join('\n');
@@ -23,6 +24,12 @@ export const REVIEW = [
       authors: bool('List the authors instead.'),
     }),
     run: (p, a) => (a.authors ? review.authors(p) : review.comments(p, a)),
+  },
+  {
+    name: 'taste_wait',
+    description: 'Listens for the person: returns the comments they send from the canvas with its Send button, with any note, as soon as they send them (or at once if they sent some while you were busy). Make the changes, mark each comment addressed, then call taste_wait again to keep listening. Returns after timeout seconds if nothing was sent.',
+    inputSchema: obj({ timeout: num('Seconds to wait, 10 to 3600. Default 600.') }),
+    run: (p, a, { signal } = {}) => handoff.wait(p, { timeout: Math.min(3600, Math.max(10, a.timeout || 600)), mcp: true, signal }),
   },
   {
     name: 'taste_comment',

@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { S, comment, on, select } from '../store.js';
 import { STATUS, focusComment, messages, ordered, patch, removeComments, where } from '../threads.js';
 import { stageEl } from './stage.js';
+import { sendComments } from '../panels/handoff.js';
 
 /**
  * The thread a comment pin opens on the canvas: the comment, the replies from
@@ -31,6 +32,7 @@ function step(c, dir) {
 
 function more(e, c) {
   menu(e.currentTarget, [
+    c.status === 'open' ? { label: 'Send to your agent', run: () => sendComments([c.id]) } : null,
     { label: 'Copy for your agent', run: () => copy(`${c.id} in taste/pages/${c.item}: ${c.body}`, 'Copied') },
     c.status !== 'open' ? { label: 'Reopen', run: () => patch([c.id], { status: 'open' }) } : null,
     c.status !== 'closed' ? { label: 'Close', run: () => patch([c.id], { status: 'closed' }) } : null,

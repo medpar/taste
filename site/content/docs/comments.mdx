@@ -34,11 +34,27 @@ its thread on the canvas.
 
 ## Hand it to your agent
 
-The comments panel has **Copy prompt for your agent**. Paste it in Claude
-Code, Codex or Gemini, or just say "read the Taste comments and fix them".
-The agent reads them with `taste comments` or the MCP, edits the files,
-checks its work with a screenshot, and marks each one addressed with a note
-on what changed.
+Your agent can read every comment at any time with `taste comments` or the
+MCP, so "fix the Taste comments" is enough. To work in rounds, let it listen:
+
+```bash
+taste wait            # returns when you press Send on the canvas
+```
+
+In the Claude desktop app or Claude Code, ask your agent to "run `taste wait`
+in the background". It is told the moment you send, reads the comments, makes
+the changes, marks each one addressed and runs `taste wait` again. Over MCP
+the agent calls `taste_wait` instead. **Copy prompt** at the foot of the
+Comments tab puts all of this in one message for any agent.
+
+The foot of the Comments tab says whether an agent is listening. **Send**
+hands it the open comments in the list, with an optional note such as "try
+two versions of the header". Narrow the list first to send fewer: the scope
+menu takes the page in view or the selected screens, and a thread's
+<kbd>⋯</kbd> menu sends one comment. Turn on **Send as I comment** and each
+comment goes to the agent as you add it. Sent while no agent listens, comments
+wait for the next `taste wait`. A comment the agent has taken reads "with
+your agent" in the list until it is addressed.
 
 Agents never close comments. That step is yours.
 
@@ -68,4 +84,6 @@ taste address c3 "Used the secondary button style"
 taste reply c3 "Which one, the ghost or the outline?"
 taste close c3                       # what you would do in review
 taste reopen c3 "Still too loud on mobile"
+taste send c3 --note "Keep the icon"  # what Send does
+taste wait                           # what your agent runs to listen
 ```

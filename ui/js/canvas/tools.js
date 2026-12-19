@@ -9,6 +9,7 @@ import * as frames from './frames.js';
 import { toolDown } from './pointer.js';
 import { keepLive, setHover, stageEl } from './stage.js';
 import { center, editNote, setHint } from './view.js';
+import { autoSend, sendComments } from '../panels/handoff.js';
 
 /** The tools that add things: comments on elements, sticky notes, pasted and dropped reference images. */
 
@@ -138,6 +139,7 @@ function openComposer(e, it, target) {
     if (!c) return;
     record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: () => api('POST', '/api/comments', { item: it.id, anchor: target.anchor, body }) });
     if (composer === mine) closeComposer();
+    if (autoSend()) sendComments([c.id]);
     await load().catch(() => {});
     select([it.id], { comment: c.id });
     S.filter = 'open';
