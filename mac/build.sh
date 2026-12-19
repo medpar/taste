@@ -47,6 +47,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
       <key>LSItemContentTypes</key><array><string>public.folder</string></array>
     </dict>
   </array>
+  <key>NSDocumentsFolderUsageDescription</key><string>Taste reads and writes the design files in your project's taste folder.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Taste reads and writes the design files in your project's taste folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Taste reads and writes the design files in your project's taste folder.</string>
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>TasteNode</key><string>$node</string>

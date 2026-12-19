@@ -38,6 +38,10 @@ CLI, Antigravity and Cursor. The Mac app is optional:
 bash mac/build.sh --install
 ```
 
+The first time the app opens a project, macOS asks whether Taste may access
+the folder it is in (Documents, Desktop). Choose Allow: the canvas reads and
+writes the files of that project's `taste/` folder and nothing else.
+
 ## Use it in a project
 
 ```bash

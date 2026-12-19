@@ -67,15 +67,26 @@ final class CanvasWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WK
         window.setFrameAutosaveName("taste." + project.path)
         window.makeKeyAndOrderFront(nil)
 
+        // The first time, macOS asks whether Taste may read the folder the project is in, and the server waits for the answer.
+        let waiting = DispatchWorkItem { [weak self] in
+            guard let self, self.web.isHidden else { return }
+            self.status.stringValue = "Opening \(project.lastPathComponent)\n\nIf macOS asks whether Taste may access this folder, choose Allow."
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: waiting)
+
         server.start(project: project) { [weak self] result in
             guard let self else { return }
+            waiting.cancel()
             switch result {
             case .success(let url):
                 self.web.load(URLRequest(url: url))
             case .failure(let failure):
                 self.web.isHidden = true
                 self.status.isHidden = false
-                self.status.stringValue = failure.message
+                let denied = failure.message.contains("EPERM") || failure.message.localizedCaseInsensitiveContains("operation not permitted")
+                self.status.stringValue = denied
+                    ? "Taste is not allowed to read \(project.lastPathComponent).\n\nTurn it on in System Settings, Privacy & Security, Files and Folders, then open the project again."
+                    : failure.message
             }
         }
     }

@@ -34,6 +34,8 @@ export async function serve(project, flags) {
   console.log(`${project.name} canvas: ${ctx.url}   (Ctrl+C to stop)`);
   if (flags.open) openUrl(ctx.url);
   const stop = async () => {
+    // Closing is polite; leaving is certain. A browser that will not quit must not keep the server alive.
+    setTimeout(() => process.exit(0), 2000).unref();
     await ctx.close();
     process.exit(0);
   };
