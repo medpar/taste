@@ -1,0 +1,86 @@
+import { Room } from './room.js';
+
+export { Room };
+
+/**
+ * Taste's relay: the cloud copy of projects their owners shared. A link is
+ * /s/<room><key>/: twelve characters name the room, twenty-four more say what
+ * the link may do. The canvas is Taste's own UI, served from ../ui; the paths
+ * it asks for (/api/state, /frame/...) reach the right room by the page that
+ * asked, which the Referer names.
+ */
+
+const LINK = /^\/s\/([a-z0-9]{12})([A-Za-z0-9]{24})(\/.*)?$/;
+const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const random = (n, set = ALNUM) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => set[b % set.length]).join('');
+const text = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// Links carry a key: pages never send it to another site.
+const PRIVATE = { 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' };
+
+function linkOf(request, url) {
+  const m = LINK.exec(url.pathname);
+  if (m) return { room: m[1], key: m[2], rest: m[3] || '/', direct: true };
+  const ref = request.headers.get('referer');
+  if (!ref) return null;
+  const r = new URL(ref);
+  const n = r.origin === url.origin && LINK.exec(r.pathname);
+  return n ? { room: n[1], key: n[2], rest: url.pathname, direct: false } : null;
+}
+
+async function asset(env, request, p) {
+  const res = await env.ASSETS.fetch(new URL(p, request.url));
+  return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), 'cache-control': 'no-cache' } });
+}
+
+/** Taste's canvas, told it is a shared copy and what this link may do. */
+async function canvas(env, request, info, link) {
+  const html = await (await env.ASSETS.fetch(new URL('/index.html', request.url))).text();
+  const meta = { role: info.role, project: info.name, owner: info.owner, link: `/s/${link.room}${link.key}/`, ready: info.ready };
+  const head = `<meta name="taste-cloud" content="${esc(JSON.stringify(meta))}">`;
+  return new Response(html.replace('<head>', `<head>\n${head}`), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PRIVATE } });
+}
+
+const bytes = (s) => new TextEncoder().encode(s);
+/** Compares two secrets in the same time whatever they hold. */
+const same = (a, b) => bytes(a).length === bytes(b).length && crypto.subtle.timingSafeEqual(bytes(a), bytes(b));
+
+/** POST /rooms: a new room, for the owner's Taste. Needs the relay's SHARE_KEY. */
+async function create(request, env, url) {
+  if (!env.SHARE_KEY) return text('Set SHARE_KEY first: npx wrangler secret put SHARE_KEY', 503);
+  if (!same(request.headers.get('authorization') || '', `Bearer ${env.SHARE_KEY}`)) return text('Wrong relay key.', 401);
+  const b = await request.json().catch(() => ({}));
+  const room = random(12, 'abcdefghijklmnopqrstuvwxyz0123456789');
+  const keys = { owner: random(24), edit: random(24), comment: random(24) };
+  await env.ROOMS.get(env.ROOMS.idFromName(room)).init({ keys, name: String(b.name || 'Untitled').slice(0, 80), owner: String(b.owner || '').slice(0, 40) });
+  return Response.json({ room, keys, url: url.origin });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const p = url.pathname;
+    if (p === '/') return text('Taste relay. Open a link someone shared from Taste.');
+    if (p.startsWith('/ui/')) return asset(env, request, p.slice(3));
+    if (p === '/rooms' && request.method === 'POST') return create(request, env, url);
+    // The script every screen loads to answer the canvas: the same for every room.
+    if (p === '/frame-agent.js' || p.endsWith('/frame-agent.js')) {
+      const parts = await Promise.all(['/js/frame/look.js', '/js/frame/agent.js'].map((f) => env.ASSETS.fetch(new URL(f, request.url)).then((r) => r.text())));
+      return new Response(parts.join('\n'), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' } });
+    }
+    const link = linkOf(request, url);
+    if (!link) return text('Not found', 404);
+    // Relative paths in the canvas need the trailing slash.
+    if (link.direct && !LINK.exec(p)[3]) return Response.redirect(`${url.origin}${p}/${url.search}`, 302);
+    const headers = new Headers(request.headers);
+    headers.set('x-taste-key', link.key);
+    headers.set('x-taste-rest', link.rest);
+    headers.set('x-taste-link', `/s/${link.room}${link.key}/`);
+    const res = await env.ROOMS.get(env.ROOMS.idFromName(link.room)).fetch(new Request(request, { headers }));
+    if (res.status === 101) return res;
+    if (link.rest === '/' && res.ok) return canvas(env, request, await res.json(), link);
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(PRIVATE)) out.headers.set(k, v);
+    return out;
+  },
+};

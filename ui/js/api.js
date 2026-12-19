@@ -1,11 +1,16 @@
 import { S, emit, page } from './store.js';
+import { CLOUD, me } from './cloud.js';
+import { joinRoom } from './collab/presence.js';
+
+/** In a shared copy every request says who makes it, so comments carry the right name. */
+const who = () => (CLOUD ? { 'x-taste-name': encodeURIComponent(me().name || 'Guest') } : {});
 
 /** When this canvas last wrote a file, so its own changes are not shown as an agent's. */
 export let wroteAt = 0;
 
 export async function api(method, path, body) {
   if (method !== 'GET') wroteAt = Date.now();
-  const r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(path, { method, headers: { ...who(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `${method} ${path} failed`);
   return data;
@@ -38,32 +43,38 @@ const reload = () => {
   timer = setTimeout(() => (S.busy ? reload() : load().catch(() => {})), S.busy ? 200 : 60);
 };
 
-/** Listens for file changes. The canvas follows whatever an agent writes, without a refresh. */
+/** What the canvas hears: a file changed, an agent works, a thumbnail is ready. */
+function heard(m) {
+  if (m.type === 'change') {
+    reload();
+    if (m.frames) emit('frames', m.frames);
+    if (m.tokens) emit('tokens-changed');
+  } else if (m.type === 'shot') emit('shot', m);
+  else if (m.type === 'working') {
+    const now = m.ids || [];
+    const done = S.working.filter((id) => !now.includes(id));
+    S.working = now;
+    emit('working');
+    if (done.length) emit('working-done', done);
+  } else if (m.type === 'focus') emit('agent-focus', m);
+  else if (m.type === 'agent') {
+    S.agent = m.agent;
+    emit('agent');
+  } else if (m.type === 'share') emit('share', m.share);
+}
+
+/** Listens for file changes. The canvas follows whatever an agent writes, without a refresh. A shared copy hears them from its room. */
 export function connect() {
+  if (CLOUD) return joinRoom(CLOUD.link + 'ws', heard);
   const es = new EventSource('/api/events');
-  es.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.type === 'change') {
-      reload();
-      if (m.frames) emit('frames', m.frames);
-      if (m.tokens) emit('tokens-changed');
-    } else if (m.type === 'shot') emit('shot', m);
-    else if (m.type === 'working') {
-      S.working = m.ids || [];
-      emit('working');
-    } else if (m.type === 'focus') emit('agent-focus', m);
-    else if (m.type === 'agent') {
-      S.agent = m.agent;
-      emit('agent');
-    }
-  };
+  es.onmessage = (e) => heard(JSON.parse(e.data));
   es.onopen = reload;
 }
 
 export async function upload(file, { page: slug, x, y, w, h }) {
   const q = new URLSearchParams({ page: slug, name: file.name || '', ...(x != null ? { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) } : {}) });
   wroteAt = Date.now();
-  const r = await fetch(`/api/upload?${q}`, { method: 'POST', headers: { 'content-type': file.type || 'image/png' }, body: file });
+  const r = await fetch(`/api/upload?${q}`, { method: 'POST', headers: { ...who(), 'content-type': file.type || 'image/png' }, body: file });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || 'Upload failed');
   return data;

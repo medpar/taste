@@ -4,6 +4,7 @@ import { record } from '../history.js';
 import { icon } from '../icons.js';
 import { S, emit, item, on, select } from '../store.js';
 import { fit } from './camera.js';
+import { CLOUD } from '../cloud.js';
 import { stageEl } from './stage.js';
 
 /**
@@ -137,7 +138,7 @@ function render(refit = false) {
   g.classList.toggle('is-hidden', st.mode === 'flip' && !st.before);
   g.querySelector('.item-label b').textContent = st.mode === 'side' ? 'Before' : '';
   g.querySelector('.item-label span').textContent = st.mode === 'side' ? label(x) : '';
-  const src = `/frame/${encodeURI(it.id)}?v=${encodeURIComponent(x.v)}`;
+  const src = `${CLOUD ? CLOUD.link : '/'}frame/${encodeURI(it.id)}?v=${encodeURIComponent(x.v)}`;
   const body = g.querySelector('.compare-body');
   if (body.dataset.src !== src) {
     body.dataset.src = src;

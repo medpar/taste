@@ -1,4 +1,5 @@
 import { api, load } from '../api.js';
+import { canEdit } from '../cloud.js';
 import { attempt, h } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, commentsOf, isFrame, items, select } from '../store.js';
@@ -82,7 +83,7 @@ function screenRow(it, redraw) {
         oncontextmenu: (e) => {
           e.preventDefault();
           if (!S.sel.includes(it.id)) select([it.id]);
-          itemMenu(e);
+          if (canEdit()) itemMenu(e);
         },
       },
       hasLayers(it)
@@ -97,13 +98,14 @@ function screenRow(it, redraw) {
             reveal([it.id]);
           },
           ondblclick: () => {
-            if (it.kind === 'note') return;
+            if (it.kind === 'note' || !canEdit()) return;
             renaming = it.id;
             redraw();
           },
         },
         h('span.row-glyph', {}, icon(GLYPH[it.kind] || 'html', 14)),
         renaming === it.id ? nameField(it, redraw) : h('span.row-name', {}, it.title),
+        S.working.includes(it.id) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
         it.changed ? h('span.row-dot', { title: 'Changed since the last sync' }) : null,
         n ? h('span.row-count.has-open', { title: `${n} open comment${n > 1 ? 's' : ''}` }, String(n)) : null,
       ),

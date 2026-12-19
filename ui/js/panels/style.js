@@ -1,4 +1,5 @@
 import { api } from '../api.js';
+import { canEdit } from '../cloud.js';
 import { add, h } from '../dom.js';
 import { S, emit, on } from '../store.js';
 import { setClasses } from '../canvas/edit.js';
@@ -34,7 +35,7 @@ const TEXT_TAGS = /^(p|h[1-6]|span|a|label|button|li|td|th|strong|em|small|b|i|b
 /** The panel for the picked element. Live screens get a read-only list instead. */
 export function styleBlock(it, el) {
   if (!tokens) loadTokens().then(() => S.element === el && document.getElementById('st-lists')?.replaceChildren(...lists()));
-  const editable = (it.kind === 'html' || it.kind === 'jsx') && el.node?.src?.at != null;
+  const editable = canEdit() && (it.kind === 'html' || it.kind === 'jsx') && el.node?.src?.at != null;
   const st = el.styles || {};
   const own = parseStyle(el.node?.inline || '');
   const block = h('div.dp', {}, h('div', { id: 'st-lists', hidden: true }, lists()));
@@ -49,7 +50,7 @@ export function styleBlock(it, el) {
     const by = el.node?.component?.split(' < ')[0];
     add(
       block,
-      h('p.st-note.is-lead', {}, it.kind === 'live' ? 'The running app, read only. Fork the screen to a draft to change it here.' : by ? ['Drawn by ', h('b', {}, by), '. Change its props in the screen file, or the component in ', h('span.mono', {}, `taste/kit/${by}`), '.'] : 'Not written in the screen file, so read only.'),
+      h('p.st-note.is-lead', {}, !canEdit() ? 'This link can comment, not edit: the styles are here to read and copy.' : it.kind === 'live' ? 'The running app, read only. Fork the screen to a draft to change it here.' : by ? ['Drawn by ', h('b', {}, by), '. Change its props in the screen file, or the component in ', h('span.mono', {}, `taste/kit/${by}`), '.'] : 'Not written in the screen file, so read only.'),
       ...computedSections(st, { textual }),
       section('Selection colours', selectionColors(it, el, colors)),
       exportSection(it, el),

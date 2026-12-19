@@ -1,0 +1,19 @@
+/**
+ * What each link may do. A comment link reads everything and works on
+ * comments; an edit link changes the design too; the owner's link, kept by
+ * the owner's Taste, also moves files in and out of the cloud copy. What
+ * needs the owner's computer (Chrome, live apps, the Finder) is not here.
+ */
+
+const ON_THE_OWNERS_COMPUTER = new Set(['POST /api/shot', 'POST /api/inspect', 'POST /api/export', 'POST /api/sync', 'POST /api/fork', 'POST /api/reveal', 'POST /api/variants']);
+const COMMENTING = new Set(['POST /api/comments', 'PATCH /api/comments', 'DELETE /api/comments', 'PUT /api/selection', 'POST /api/handoff']);
+
+/** Why `role` may not call `route`, or null when it may. */
+export function denied(role, route) {
+  if (ON_THE_OWNERS_COMPUTER.has(route) || route.endsWith(' /api/share')) return 'This runs on the computer of the project’s owner, not in a shared copy.';
+  if (route.startsWith('GET ')) return null;
+  if (role === 'comment' && !COMMENTING.has(route)) return 'This link can comment, not edit.';
+  return null;
+}
+
+export const ROLES = ['owner', 'edit', 'comment'];

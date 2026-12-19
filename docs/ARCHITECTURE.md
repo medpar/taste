@@ -98,6 +98,41 @@ operations for agents that prefer tools (about 4,000 characters of tool
 definitions in total). Reading and editing designs never goes through either:
 those are files.
 
+## Sharing
+
+Sharing has to keep the first rule: the files in the repository stay the
+design. So a shared project is a second copy of the `taste/` folder, kept in
+step with the first, not a document that moves to a server.
+
+The copy lives on a relay that the owner deploys to their own Cloudflare
+account (`cloud/`): a Worker, and one Durable Object per shared project.
+The object runs Taste's own `core` and `server` code, unchanged. Wrangler
+swaps `node:fs` for `cloud/src/memfs.js`, a synchronous file system held in
+memory and written through to the object's SQLite, so the API, the frames
+and the comment rules are the ones the local canvas uses. A screen in the
+cloud is drawn from the same files, with the project's stylesheets, fonts
+and images, which the owner's Taste uploads; JSX screens, which only the
+owner's computer can bundle, are uploaded as the canvas drew them.
+
+The owner's canvas server is the bridge. While it runs it holds a WebSocket
+to the project's object: its file watcher sends each change up, and the
+object asks it to pull what people changed there. On every connection it
+compares fingerprints of three states, here, in the cloud and at the last
+sync, so a side that changed while the other was away wins cleanly. When
+both changed, comments merge (every reply kept, the newer status) and any
+other file keeps the local copy, with the cloud's screen saved in the
+screen's history. The repository therefore always ends up with everyone's
+work, and an agent never has to know a project is shared.
+
+Presence (pointers, selections, following, the agent's working marks) goes
+over the object's hibernating WebSockets and is never written to a file.
+Links carry a 24-character key per role (owner, edit, comment); the object
+checks the role on every request, and what needs the owner's computer
+(Chrome, live apps, Finder) is refused in the cloud. Machine state stays
+outside the project: the relay's address and key in `~/.taste/cloud.json`,
+each project's room and keys in `~/.taste/shares.json`, both readable only by
+the user.
+
 ## Security
 
 The server binds to 127.0.0.1. Requests that change anything must come from
@@ -110,4 +145,5 @@ origin named in `taste.json`.
 
 It is not a vector editor: there is no pen tool and no layer tree. Shapes are
 HTML and CSS, edited by the agent (or by hand) in the file. It does not host
-anything and it has no accounts; sharing a canvas is pushing a branch.
+anything and it has no accounts: sharing runs on a relay you deploy yourself,
+and people are known by the name they type.

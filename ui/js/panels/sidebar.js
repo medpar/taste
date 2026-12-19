@@ -1,4 +1,5 @@
 import { api, load } from '../api.js';
+import { canEdit } from '../cloud.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
@@ -79,6 +80,7 @@ async function reorder(slugs) {
 
 function pageMenu(e, p) {
   e.preventDefault();
+  if (!canEdit()) return;
   const slugs = S.pages.map((x) => x.slug);
   const i = slugs.indexOf(p.slug);
   const move = (to) => {
@@ -110,7 +112,7 @@ function pageRow(p, live = false) {
       'aria-current': String(p.slug === S.page),
       draggable: true,
       onclick: () => setPage(p.slug),
-      ondblclick: () => ((renaming = p.slug), render()),
+      ondblclick: () => canEdit() && ((renaming = p.slug), render()),
       oncontextmenu: (e) => pageMenu(e, p),
       ondragstart: (e) => {
         dragging = p.slug;
@@ -137,6 +139,7 @@ function pageRow(p, live = false) {
     h('span.twisty'),
     h('span.row-glyph', {}, icon(p.icon || (live ? 'live' : 'page'), 14)),
     h('span.row-name', { title: p.title }, shortTitle(p, live)),
+    S.working.some((id) => id.startsWith(p.slug + '/')) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
     open ? h('span.row-count.has-open', { title: `${open} open comments` }, String(open)) : h('span.row-count', {}, String(p.items.length)),
     h('span.row-check', {}, p.slug === S.page ? icon('check', 14) : null),
   );
@@ -176,7 +179,7 @@ function render() {
   mount(
     left,
     sideTabs(),
-    sectionHead('pages', 'Pages', render, h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
+    sectionHead('pages', 'Pages', render, canEdit() && h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
     !isFolded('pages') ? pageRows(designs, 'Pages', false) : null,
     adding ? pageInput(null) : null,
     live.length ? h('div.side-rule') : null,
@@ -191,7 +194,7 @@ function render() {
 }
 
 export function initSidebar() {
-  on('state page sel layers element side kit', render);
+  on('state page sel layers element side kit working', render);
   on('tokens theme', () => S.side === 'tokens' && render());
   render();
 }

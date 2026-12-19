@@ -13,6 +13,9 @@ import { initTokens } from './panels/tokens/model.js';
 import { initToolbar } from './panels/toolbar.js';
 import { initTabs } from './panels/tabs.js';
 import { initTips } from './tips.js';
+import { CLOUD } from './cloud.js';
+import { initPresence } from './collab/presence.js';
+import { initShare } from './collab/share.js';
 
 /** Starts the canvas: wire the modules, load the project, then follow its files. */
 initStage(document.getElementById('stage'), document.getElementById('world'));
@@ -21,12 +24,14 @@ initThread();
 initCompare();
 initDraw();
 initToolbar();
-initTabs();
+if (!CLOUD) initTabs();
 initSidebar();
 initTokens();
 initRight();
 initKeys();
 initTips();
+initPresence(document.getElementById('stage'));
+initShare();
 on('sel', publishSelection);
 
 // The Mac app drags its window by the toolbar too, since the title bar is hidden.

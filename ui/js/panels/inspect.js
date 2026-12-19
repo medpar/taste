@@ -1,3 +1,4 @@
+import { canEdit } from '../cloud.js';
 import { api, load } from '../api.js';
 import { openCompare } from '../canvas/compare.js';
 import { keepVariant, showVariants, variantsOf, variationsDialog } from '../canvas/variants.js';
@@ -145,7 +146,7 @@ function elementBlock(it, el) {
       send();
     } else if (e.key === 'Escape') text.blur();
   });
-  const editableText = (it.kind === 'html' || it.kind === 'jsx') && el.node?.text != null;
+  const editableText = canEdit() && (it.kind === 'html' || it.kind === 'jsx') && el.node?.text != null;
   return [
     h(
       'div.i-block',

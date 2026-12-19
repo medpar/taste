@@ -102,6 +102,13 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 - **Tabs across projects.** Every page you open gets a tab, from any
   project, in one window: move between a redesign and the live app, or
   between two projects, with a click.
+- **Share and work together.** Send a comment link or an edit link. People
+  see the canvas live with everyone's pointers, comment and edit, also while
+  your computer is off, and their changes come back to your files. It runs on
+  a relay you deploy once to your own Cloudflare account.
+- **Watch your agent work.** A light runs around the screen your agent is
+  editing, for you and everyone in the project, and the screen repaints when
+  it is done.
 - **Local and light.** One Node process, one dependency, no account.
 
 ## Quick start
@@ -151,6 +158,7 @@ To work on Taste itself, clone the repository and run
 | `⇧S` | Sync the live screens |
 | `⇧H` | Compare a screen with its earlier versions |
 | `⇧V` | Variations of a screen |
+| Click an avatar, `Esc` | Follow someone in a shared project, stop |
 
 The full list is in the [canvas docs](https://medpar.github.io/taste/docs/canvas/).
 
@@ -172,6 +180,7 @@ taste inspect <screen> [sel]   the layer tree, or one element's styles and token
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|rename|import|export|lint]
+taste share                    whether the project is shared, and its two links
 taste tools                    the 52 MCP tools: read, write, pages, export, kit, review
 ```
 

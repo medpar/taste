@@ -136,6 +136,7 @@ function tab(t, here, multi) {
       h('span.tab-glyph', {}, icon(t.icon || (t.live ? 'live' : 'page'), 13)),
       multi ? h('span.tab-project', {}, t.project) : null,
       h('span.tab-name', {}, name),
+      hooks.busy?.(t) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
     ),
     h('button.tab-close', { title: native() ? 'Close tab  ⌘W' : 'Close tab', 'aria-label': `Close ${name}`, onclick: () => closeTab(t) }, icon('close', 12)),
   );

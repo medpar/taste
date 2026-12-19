@@ -16,7 +16,8 @@ export function h(tag, props, ...kids) {
     if (k === 'draggable') el.draggable = !!v;
     else if (v == null || v === false) continue;
     else if (k === 'class') el.className = `${el.className} ${v}`.trim();
-    else if (k === 'style') Object.assign(el.style, v);
+    // A string sets the whole declaration, custom properties included.
+    else if (k === 'style') typeof v === 'string' ? (el.style.cssText = v) : Object.assign(el.style, v);
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'html') el.innerHTML = v;
     else if (k.includes('-') || k === 'role' || k === 'for' || k === 'list') el.setAttribute(k, v === true ? '' : v);

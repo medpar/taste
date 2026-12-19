@@ -1,0 +1,132 @@
+---
+title: Sharing
+description: Send a link, see each other's pointers, and comment and edit together, also while your computer is off.
+---
+
+A shared project has a copy in the cloud that stays in step with your files.
+People open it from a link in any browser, with no account and nothing to
+install. They see the canvas live, with everyone's pointers, and comment or
+edit. What they change comes back to the files in your repository, where your
+agent reads it as usual.
+
+The cloud copy lives on a relay that you deploy once to your own Cloudflare
+account. Taste runs no shared service and keeps no copy of your work: the
+relay, its address and its key are yours. [Set it up](#set-up-your-relay)
+first, then share any project from its canvas.
+
+## Share a project
+
+Click **Share** at the top right of the canvas. The first time, it asks for:
+
+- **Relay**: the address of your relay, such as `https://taste-cloud.<you>.workers.dev`.
+- **Relay key**: the `SHARE_KEY` you gave it. Taste keeps both in
+  `~/.taste/cloud.json`, which only your account can read.
+- **Your name**: what others see next to your pointer.
+
+Click **Share**. Taste uploads the project's `taste/` folder, with the
+stylesheets, fonts and images its screens load, and the button turns into
+**Shared** with a dot: green while live, amber while it catches up, red while
+the relay cannot be reached. Changes made meanwhile wait on your computer and
+go when it answers again.
+
+## Two links
+
+The Share dialog has two links. Copy one and send it.
+
+| Link | Who it is for |
+| --- | --- |
+| **Comment** | Look around, comment, reply and resolve. The tools are select, hand and comment; nothing else changes. |
+| **Edit** | Everything above, and also move, retype and restyle screens, add notes and pages. |
+
+Anyone who has a link can open the project, so share links as you would a
+password. **New links** replaces the comment link, the edit link or both: the
+old ones stop working at once, and whoever was on them is told so. Nothing
+else changes, so you can send the new link to the people who should keep it.
+
+## Working together
+
+Someone who opens a link types their name and picks a colour. From then on:
+
+- Their pointer moves on your canvas with their name beside it, and the
+  screens they select are outlined in their colour.
+- Their initials sit at the top right. Click them to **follow**: your view
+  goes where theirs goes, across pages. Scroll, click the canvas or press
+  <kbd>Esc</kbd> to stop.
+- A comment or reply they write carries their name, in the thread and in the
+  file your agent reads. A comment link can delete only its own comments.
+- What they edit shows up on your canvas as they do it, and in your files a
+  moment later.
+
+While your agent works on a screen, everyone sees the same running light
+around it and an **AI** avatar at the top. When the agent finishes, the
+screen repaints once for everyone. Your agent needs nothing new: it works on
+your files, and Taste carries its changes over.
+
+## While your computer is off
+
+The cloud copy does not need your computer. People can keep commenting and
+editing while Taste is closed. When you open the project again, Taste brings
+the two copies up to date:
+
+- A file changed on one side only goes to the other.
+- A comment changed on both sides keeps every reply from both, and the
+  status from the side that changed last. Two new comments that took the same
+  number both stay: one gets the next number.
+- Any other file changed on both sides keeps your copy. If it is a screen, the
+  cloud's version goes into its [history](/docs/explore#history), so you can
+  compare the two and restore theirs.
+
+Some things need your computer and are not in the cloud copy: screenshots,
+exports, live screens of your running app, Sync and forking. A live screen
+shows its last screenshot there, and a JSX screen shows how your canvas drew
+it last; both update while your Taste is open.
+
+## Stop sharing
+
+**Stop sharing** in the Share dialog turns both links off and deletes the
+cloud copy. Your files stay as they are, with every change people made.
+Sharing again later makes a new copy with new links.
+
+## From the terminal
+
+```bash
+taste share                          # status and both links
+taste share --start [--name "Ana"]   # share through the relay saved in Share
+taste share --new comment            # a new comment link (or edit, or both)
+taste share --stop                   # turn both links off
+```
+
+Starting, renewing and stopping go through the open canvas, which keeps the
+copies in step; `taste share` alone also works with the canvas closed.
+
+## Set up your relay
+
+The relay is a small Cloudflare Worker in the `cloud/` folder of the Taste
+repository, with a Durable Object for each shared project. Cloudflare's free
+plan is enough. You need a Cloudflare account and Node 22.19 or newer.
+
+```bash
+cd cloud
+npm install
+npx wrangler login
+npx wrangler deploy
+```
+
+`wrangler deploy` prints the relay's address. Then give it a key, a long
+random string that lets your Taste create shared projects; paste it when asked:
+
+```bash
+openssl rand -base64 32
+npx wrangler secret put SHARE_KEY
+```
+
+Put the address and the key in the Share dialog. People who open a link never
+need the key; it stays on your computer and in your Cloudflare account.
+
+### What the relay keeps
+
+For each shared project the relay keeps the `taste/` folder (without
+`.cache`), the stylesheets, fonts and images that screens load from your
+repository, the latest screenshots, and the names people typed. It keeps no
+accounts and no email addresses. Its pages are marked not to be indexed by
+search engines. Stopping sharing deletes all of it.

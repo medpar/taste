@@ -1,3 +1,4 @@
+import { canEdit } from './cloud.js';
 /** One shared state object and a few events. No framework: modules read `S` and listen. */
 
 export const S = {
@@ -58,6 +59,8 @@ export const counts = (list = S.comments) => {
 
 export function setTool(tool) {
   if (S.tool === tool) return;
+  // A comment link looks and talks; it does not draw.
+  if (!canEdit() && !['select', 'hand', 'comment'].includes(tool)) return;
   S.tool = tool;
   emit('tool');
 }

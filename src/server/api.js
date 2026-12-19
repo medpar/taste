@@ -21,6 +21,7 @@ import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion
 import { renameToken, tokenUses } from '../core/tokens/rename.js';
 import { TasteError, writeFile } from '../core/util.js';
 import { nodeRoutes } from './api-nodes.js';
+import { shareRoutes } from './share.js';
 import { json, readBody, readJson, text } from './respond.js';
 import { buildState, pagesOf } from './state.js';
 
@@ -55,8 +56,9 @@ const item = (ctx, id) => {
   return pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === found.id);
 };
 
-const routes = {
+export const routes = {
   ...nodeRoutes,
+  ...shareRoutes,
   'GET /api/ping': (ctx) => ({ ok: true, root: ctx.project.root, name: ctx.project.name }),
   'GET /api/state': (ctx) => state(ctx),
   'GET /api/prompt': (ctx) => ({ text: agentPrompt(ctx.project) }),
@@ -78,9 +80,9 @@ const routes = {
 
   'POST /api/comments': async (ctx, req) => createComment(ctx.project, await readJson(req)),
   'PATCH /api/comments': async (ctx, req) => {
-    const { ids = [], status, reply, body } = await readJson(req);
+    const { ids = [], status, reply, body, by = 'you' } = await readJson(req);
     return ids.map((id) => {
-      if (reply) return replyComment(ctx.project, id, { by: 'you', text: reply, status });
+      if (reply) return replyComment(ctx.project, id, { by, text: reply, status });
       return updateComment(ctx.project, id, { status, body });
     });
   },

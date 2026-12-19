@@ -1,4 +1,5 @@
 import { h, isTyping } from '../dom.js';
+import { canEdit } from '../cloud.js';
 import { S, isFrame, item, items, select, setPanel } from '../store.js';
 import { commitBoxes, copyAt } from './actions.js';
 import { bounds, cam, fit, panBy, toWorld, zoomAt } from './camera.js';
@@ -25,7 +26,7 @@ export function initPointer(stageEl) {
   stage.addEventListener('contextmenu', (e) => {
     if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
     e.preventDefault();
-    openMenu(e);
+    if (canEdit()) openMenu(e);
   });
   stage.addEventListener('wheel', wheel, { passive: false });
   // Safari and the Mac app report a trackpad pinch as gesture events.
@@ -78,6 +79,7 @@ function down(e) {
   if (S.interact && S.interact !== it?.id) leaveInteract();
   if (S.tool !== 'select') return toolDown[S.tool]?.(e, it);
   if (!it) return marquee(e);
+  if (!canEdit()) return select(e.shiftKey ? [...new Set([...S.sel, it.id])] : [it.id]);
   if (e.target.dataset.handle) return resize(e, it, e.target.dataset.handle);
   drag(e, it);
 }

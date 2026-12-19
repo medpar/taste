@@ -11,6 +11,7 @@ import { tokens } from '../ops/tokens.js';
 import * as handoff from '../ops/handoff.js';
 import { history } from '../ops/history.js';
 import { keep, variants } from '../ops/variants.js';
+import { share } from '../ops/share.js';
 
 const HELP = `taste: a design canvas your coding agents can read and write
 
@@ -58,6 +59,10 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste brief [page] [--set "..."]   a page's brief: what it is for and the
                                      direction; --set writes it
   taste selection                    what is selected on the canvas
+  taste share                        whether the project is shared, and its links
+  taste share --start [--name n]     share it through your relay (set in Share)
+  taste share --new comment|edit|both  new links; the old ones stop working
+  taste share --stop                 turn both links off
 
   taste tokens [--group color]       list tokens
   taste tokens set <--name> <value> [--scope ".dark"] [--set s]
@@ -80,7 +85,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   Every command accepts --project <dir>. Items are named <page>/<file>;
   a unique part of the name is enough.`;
 
-const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle']);
+const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop']);
 
 /** Splits argv into positionals and --flags. A token name such as --p-chrome is a positional when it follows `set` or `rm`. */
 function parse(argv) {
@@ -195,6 +200,8 @@ async function run(argv) {
       return canvas.refs(project, { page: args[0] });
     case 'selection':
       return canvas.selection(project);
+    case 'share':
+      return share(project, { start: flags.start, stop: flags.stop, renew: flags.new, name: flags.name });
     case 'guide':
       return canvas.guide(project, { write: flags.write });
     case 'tokens': {

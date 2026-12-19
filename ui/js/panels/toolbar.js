@@ -7,6 +7,8 @@ import { fitAll, fitSelection } from '../canvas/view.js';
 import { startReview } from './review.js';
 import { showShortcuts } from './shortcuts.js';
 import { goHome } from '../tabbar.js';
+import { CLOUD, canEdit } from '../cloud.js';
+import { avatars, shareButton } from '../collab/share.js';
 
 // Grouped as a design tool groups them: moving around, making things, talking about them.
 const TOOLS = [
@@ -70,8 +72,12 @@ const native = () => document.documentElement.classList.contains('native') && wi
 
 function projectMenu(e) {
   menu(e.currentTarget, [
-    { label: 'Your designs', kbd: native() ? '⇧⌘H' : '', run: goHome },
-    { label: native() || navigator.platform.startsWith('Mac') ? 'Show in Finder' : 'Show folder', run: () => attempt(() => api('POST', '/api/reveal', {})) },
+    ...(CLOUD
+      ? [{ label: `Shared by ${CLOUD.owner || 'its owner'}`, disabled: true }]
+      : [
+          { label: 'Your designs', kbd: native() ? '⇧⌘H' : '', run: goHome },
+          { label: native() || navigator.platform.startsWith('Mac') ? 'Show in Finder' : 'Show folder', run: () => attempt(() => api('POST', '/api/reveal', {})) },
+        ]),
     '-',
     { label: 'Keyboard shortcuts', kbd: '?', run: showShortcuts },
     { label: 'Documentation', run: () => open('https://medpar.github.io/taste/docs', '_blank', 'noopener') },
@@ -94,12 +100,14 @@ function render() {
     h(
       'div.seg.seg-icons',
       { role: 'toolbar', 'aria-label': 'Tools' },
-      TOOLS.map((t) => (t === '|' ? h('span.seg-sep', { 'aria-hidden': 'true' }) : h('button', { title: `${t[1]}  ${t[2]}`, 'aria-label': t[1], 'aria-pressed': String(S.tool === t[0]), onclick: () => setTool(t[0]) }, icon(t[0])))),
+      TOOLS.filter((t) => canEdit() || t === '|' || ['select', 'hand', 'comment'].includes(t[0])).filter((t, i, a) => t !== '|' || (i > 0 && a[i - 1] !== '|' && i < a.length - 1)).map((t) => (t === '|' ? h('span.seg-sep', { 'aria-hidden': 'true' }) : h('button', { title: `${t[1]}  ${t[2]}`, 'aria-label': t[1], 'aria-pressed': String(S.tool === t[0]), onclick: () => setTool(t[0]) }, icon(t[0])))),
     ),
     h(
       'div.bar-end',
       {},
-      h('button.btn', { onclick: sync, disabled: syncing, title: 'Capture the live screens again and flag what changed' }, icon('sync'), syncing ? 'Syncing' : 'Sync'),
+      avatars(),
+      shareButton(),
+      CLOUD ? null : h('button.btn', { onclick: sync, disabled: syncing, title: 'Capture the live screens again and flag what changed' }, icon('sync'), syncing ? 'Syncing' : 'Sync'),
       h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  ⇧R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
       zoomLabel,
       h('button.icon-btn', { title: 'Panel  ⇧⌘\\', 'aria-label': 'Toggle panel', 'aria-pressed': String(!app.classList.contains('no-right')), onclick: () => (toggleSide('right'), render()) }, icon('right')),
@@ -116,7 +124,7 @@ export function initToolbar() {
     } catch {}
     if (saved === '0' || (saved === null && innerWidth < 900)) app.classList.add(`no-${which}`);
   }
-  on('state page tool panel review', render);
+  on('state page tool panel review peers share working', render);
   on('camera', () => zoomLabel && (zoomLabel.textContent = `${Math.round(cam.z * 100)}%`));
   render();
 }

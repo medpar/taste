@@ -67,6 +67,7 @@ const GROUPS = [
       ['History of a screen', '⇧H'],
       ['Variations of a screen', '⇧V'],
       ['Sync live screens', '⇧S'],
+      ['Stop following someone', 'Esc', 'in a shared project'],
       ['Undo, redo', '⌘Z ⇧⌘Z'],
       ['This sheet', '?'],
     ],

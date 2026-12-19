@@ -14,6 +14,7 @@ import { handleHome, isHomePath } from './home.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
 import { notFound, send, sendFile, sendFiles, text } from './respond.js';
 import { Shooter } from './shots.js';
+import { Host } from './share.js';
 import { Sources } from './sources.js';
 import { watch } from './watch.js';
 
@@ -118,6 +119,14 @@ export async function startServer(opts) {
   ctx.sources = new Sources(ctx);
   ctx.shooter = new Shooter(ctx);
   ctx.versions = opts.noWatch ? null : versionTracker(ctx.project);
+  // A shared project keeps its cloud copy in step while this canvas runs (server/share.js).
+  ctx.host = new Host(ctx);
+  const emit = ctx.emit;
+  ctx.emit = (evt) => {
+    emit(evt);
+    ctx.host.event(evt);
+  };
+  ctx.onFiles = (names) => ctx.host.changed(names);
   const watcher = opts.noWatch ? null : watch(ctx);
   ctx.watchInputs = watcher?.watchInputs;
   if (!opts.ephemeral) {
@@ -128,6 +137,7 @@ export async function startServer(opts) {
     } catch {}
   }
   ctx.shooter.refresh();
+  if (!opts.ephemeral && !opts.noWatch) ctx.host.start();
 
   // Whether an agent waits for comments, and what was sent to it: the canvas shows both.
   let agentWas = '';
@@ -139,6 +149,7 @@ export async function startServer(opts) {
 
   ctx.url = `http://127.0.0.1:${ctx.port}`;
   ctx.close = async () => {
+    ctx.host.stop();
     watcher?.close();
     clearInterval(agentTimer);
     ctx.sources.close();

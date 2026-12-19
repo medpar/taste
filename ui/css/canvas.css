@@ -452,24 +452,106 @@
   box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
 }
 
-/* A screen an agent is editing now: an outline and a label, until the agent says it is done. */
+/* A screen an agent is editing now: two lights run round its edge, a sheen
+   crosses it and its label shimmers, until the agent says it is done. */
+@property --run {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.item.is-working::before {
+  content: "";
+  position: absolute;
+  inset: calc(-3px * var(--iz));
+  padding: calc(2.5px * var(--iz));
+  border-radius: calc(4px * var(--iz));
+  background: conic-gradient(
+    from var(--run),
+    transparent 0turn,
+    color-mix(in srgb, var(--select) 30%, transparent) 0.12turn,
+    var(--select) 0.22turn,
+    #fff 0.245turn,
+    transparent 0.25turn,
+    transparent 0.5turn,
+    color-mix(in srgb, var(--select) 30%, transparent) 0.62turn,
+    var(--select) 0.72turn,
+    #fff 0.745turn,
+    transparent 0.75turn
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: run 2.6s linear infinite;
+}
 .item.is-working .item-body {
-  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
+  box-shadow:
+    0 0 0 calc(1px * var(--iz)) color-mix(in srgb, var(--select) 45%, transparent),
+    0 0 calc(28px * var(--iz)) color-mix(in srgb, var(--select) 22%, transparent);
+}
+.item.is-working .item-body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--select) 8%, transparent) 50%, transparent 65%) 0 0 / 300% 100%;
+  pointer-events: none;
+  animation: sheen 2.6s var(--ease) infinite;
 }
 .item.is-working .item-label b::after {
   content: " · agent working";
-  color: var(--select);
   font-weight: 500;
+  color: transparent;
+  background: linear-gradient(90deg, var(--select) 40%, color-mix(in srgb, var(--select) 25%, var(--ground)) 50%, var(--select) 60%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes run {
+  to {
+    --run: 1turn;
+  }
+}
+@keyframes sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
 }
 
-/* A screen an agent just rewrote says so for a moment. */
+/* A screen an agent just rewrote paints in from the top, and says so for a moment. */
 .item.is-updated .item-body {
   animation: updated 1.6s var(--ease);
 }
-.item.is-updated .item-label b::after {
+.item.is-updated:not(.is-working) .item-body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--addressed) 10%, transparent) 46%, color-mix(in srgb, var(--addressed) 28%, transparent) 50%, transparent 51%) 0 0 / 100% 300%;
+  pointer-events: none;
+  animation: paint 1s var(--ease) forwards;
+}
+.item.is-updated:not(.is-working) .item-label b::after {
   content: " updated";
   color: var(--addressed);
   font-weight: 600;
+}
+@keyframes paint {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 0;
+  }
 }
 @keyframes updated {
   0%,
@@ -478,6 +560,45 @@
   }
   100% {
     box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
+  }
+}
+/* Under reduced motion the sweeps across a screen go, but the running light
+   and the dots stay, slower: like a spinner, they say work is under way. */
+@media (prefers-reduced-motion: reduce) {
+  .item.is-working .item-body::after,
+  .item.is-updated .item-body::after {
+    display: none;
+  }
+  .item.is-working .item-label b::after {
+    color: var(--select);
+    background: none;
+  }
+  .item.is-working::before {
+    animation: run 4s linear infinite !important;
+  }
+  .is-busy {
+    animation: busy 1.6s ease-in-out infinite alternate !important;
+  }
+}
+
+/* A page or tab with a screen an agent is editing. */
+.is-busy {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--select);
+  animation: busy 1.2s ease-in-out infinite alternate;
+}
+@keyframes busy {
+  from {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

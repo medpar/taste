@@ -1,0 +1,30 @@
+# Taste's relay: a cloud copy of the projects you share, with live presence.
+# Deploy your own (see README.md); Taste never sends anything to a relay you
+# did not set up.
+name = "taste-cloud"
+main = "src/worker.js"
+compatibility_date = "2025-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Taste's core reads and writes files with node:fs. In the cloud those files
+# live in each room's SQLite storage, through this small memory disk.
+[alias]
+"node:fs" = "./src/memfs.js"
+"fs" = "./src/memfs.js"
+"esbuild" = "./src/no-esbuild.js"
+
+# The canvas UI, served as it is.
+[assets]
+directory = "../ui"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+not_found_handling = "none"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

@@ -5,6 +5,38 @@ import { dependents } from '../core/jsx.js';
 import { kindOf, pagesDir } from '../core/project.js';
 
 /**
+ * Tells the canvas about files that changed, by absolute path: one `change`
+ * event, and new thumbnails. The cloud copy of a shared project calls it too,
+ * after a write that came from someone else.
+ */
+export function announce(ctx, names) {
+  const root = ctx.project.root;
+  const evt = { type: 'change' };
+  const frames = new Set();
+  let all = false;
+  for (const abs of names) {
+    const rel = path.relative(root, abs);
+    const parts = rel.split(path.sep);
+    if (rel === 'taste.json') ctx.reload();
+    else if (parts[0] === 'tokens') evt.tokens = true;
+    else if (parts[0] === 'pages' && parts.length === 3 && parts[2] !== 'layout.json' && parts[2] !== 'page.json') {
+      if (['html', 'jsx'].includes(kindOf(parts[2]))) {
+        frames.add(`${parts[1]}/${parts[2]}`);
+        ctx.versions?.changed(`${parts[1]}/${parts[2]}`);
+      }
+    } else if (parts[0] === 'styles' || rel.startsWith('..')) all = all || abs.endsWith('.css');
+    for (const screen of dependents(abs)) frames.add(path.relative(pagesDir(ctx.project), screen).split(path.sep).join('/'));
+  }
+  if (all) evt.frames = 'all';
+  else if (frames.size) evt.frames = [...frames];
+  ctx.emit(evt);
+  if (evt.tokens || all) ctx.shooter.refresh();
+  else for (const id of frames) ctx.shooter.request(id);
+  if (names.some((n) => path.relative(root, n).startsWith('pages'))) ctx.shooter.refresh();
+  return evt;
+}
+
+/**
  * Watches the taste/ folder and tells the canvas what changed, in one event
  * per burst of writes: `{type: 'change', frames?: string[] | 'all', tokens?: true}`.
  * The canvas reloads its state on every change and reloads only the frames named.
@@ -34,28 +66,8 @@ export function watch(ctx) {
     const names = [...pending].filter((abs) => !(abs.startsWith(path.join(root, 'pages') + path.sep) && same(abs)));
     pending.clear();
     if (!names.length) return;
-    const evt = { type: 'change' };
-    const frames = new Set();
-    let all = false;
-    for (const abs of names) {
-      const rel = path.relative(root, abs);
-      const parts = rel.split(path.sep);
-      if (rel === 'taste.json') ctx.reload();
-      else if (parts[0] === 'tokens') evt.tokens = true;
-      else if (parts[0] === 'pages' && parts.length === 3 && parts[2] !== 'layout.json' && parts[2] !== 'page.json') {
-        if (['html', 'jsx'].includes(kindOf(parts[2]))) {
-          frames.add(`${parts[1]}/${parts[2]}`);
-          ctx.versions?.changed(`${parts[1]}/${parts[2]}`);
-        }
-      } else if (parts[0] === 'styles' || rel.startsWith('..')) all = all || abs.endsWith('.css');
-      for (const screen of dependents(abs)) frames.add(path.relative(pagesDir(ctx.project), screen).split(path.sep).join('/'));
-    }
-    if (all) evt.frames = 'all';
-    else if (frames.size) evt.frames = [...frames];
-    ctx.emit(evt);
-    if (evt.tokens || all) ctx.shooter.refresh();
-    else for (const id of frames) ctx.shooter.request(id);
-    if (names.some((n) => path.relative(root, n).startsWith('pages'))) ctx.shooter.refresh();
+    announce(ctx, names);
+    ctx.onFiles?.(names);
   };
 
   const touch = (abs) => {

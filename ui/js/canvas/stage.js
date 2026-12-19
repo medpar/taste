@@ -98,6 +98,8 @@ export function initStage(stageEl, worldEl) {
     // A screen an agent rewrote shows it for a moment, so the change is noticed.
     if (Array.isArray(which) && Date.now() - wroteAt > 2500) for (const id of which) if (Date.now() - (localEdits.get(id) || 0) > 3000) flash(id);
   });
+  // Screens an agent is done with show it, as a screen it rewrote does.
+  on('working-done', (ids) => ids.forEach(flash));
   on('tokens-changed', () => {
     for (const id of frames.mounted()) frames.send(id, { t: 'tokens', v: Date.now() });
   });

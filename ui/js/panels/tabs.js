@@ -32,9 +32,11 @@ export function initTabs() {
   let ready = null;
   initTabBar(document.getElementById('tabs'), {
     here,
+    busy: (t) => t.repo === S.project?.repo && S.working.some((id) => id.startsWith(t.page + '/')),
     show: (tab) => tab.repo === S.project?.repo && S.pages.some((p) => p.slug === tab.page) && (setPage(tab.page), true),
     pages: () => S.project && { repo: S.project.repo, name: S.project.name, pages: S.pages.map((p) => ({ slug: p.slug, title: p.title, icon: p.icon, live: isLivePage(p) })) },
   });
+  on('working', () => renderTabs());
   on('state page', async () => {
     if (!S.project) return;
     ready ||= loadTabs();

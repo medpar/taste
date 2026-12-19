@@ -33,17 +33,19 @@ decide most questions:
 | `bin/taste.js` | CLI entry point. |
 | `src/cli/` | Argument parsing and the `serve` and `open` commands. Thin: logic lives in `core` and `ops`. |
 | `src/ops/` | What a command does, written once: review, canvas, tokens. The CLI and the MCP both call these. `remote.js` talks to a running canvas. |
-| `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens. No HTTP in here. |
+| `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens, sharing (`share.js`: what syncs and how two copies merge; `relay.js`: the relay's client). No HTTP server in here. |
 | `src/core/tokens/` | Token store, CSS and JSON import, exports (CSS, Tailwind v4, DTCG, DESIGN.md), checks. |
-| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. |
+| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. `share.js` keeps a shared project's cloud copy in step; `uploads.js` sends what the cloud cannot make. |
 | `src/mcp/` | The stdio MCP server. Tools call the same `core` functions as the CLI. |
 | `src/agents/` | Registers the MCP with Claude Code, Codex, Gemini, Antigravity and Cursor. |
 | `ui/` | The canvas. Plain ES modules and CSS, served as they are. |
+| `ui/js/collab/` | Sharing: the Share dialog and avatars (`share.js`), and pointers, selections and following (`presence.js`). `ui/js/cloud.js` says whether the canvas is a cloud copy and what its link may do. |
 | `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), modes and commands (`view.js`), the comment and note tools. |
 | `ui/js/panels/` | Toolbar, sidebar, and the right panel's tabs: comments, review, tokens, inspect. |
 | `ui/home.html`, `ui/js/home/` | Your designs: the dashboard the Mac app opens on and `taste home` serves. Its list is `~/.taste/projects.json` (`src/core/home.js`), its server `src/server/home.js`. |
 | `ui/js/frame/agent.js` | The script injected into every artboard iframe (hit-testing, anchors, size). |
 | `mac/` | The macOS shell: a small Swift app around the same canvas. |
+| `cloud/` | The relay for sharing: a Cloudflare Worker with one Durable Object per shared project, which runs Taste's own `core` and `server` code over a file system kept in the object's SQLite (`memfs.js`, swapped in for `node:fs` by wrangler's `alias`). Its own `package.json` (wrangler); nothing in Taste depends on it. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |
 | `test/` | `node --test` suites: tokens, canvas files, the server and the MCP. |
 | `site/` | The website and docs (Fumadocs on Next.js, a static export). Its own `package.json`; nothing in Taste depends on it. `content/docs/` holds the pages; `format.md` is generated from `docs/FORMAT.md`. `npm run shots` and `npm run diagrams` redraw the images the README uses too. |

@@ -176,6 +176,15 @@ note. A comment on the screen as a whole has `anchor.point` instead of an
 element. `line` is the line of the element in the screen file; it is looked up
 again from the anchor each time, so it follows edits.
 
+`author` and each reply's `by` are `you` or `agent` for work on this
+computer. In a shared project they hold the name a person typed when they
+opened the link, such as `"Ana Ruiz"`. Read any other value as a person.
+
+Sharing writes nothing else into the project: which relay a project is shared
+through, and its links, live in `~/.taste/shares.json` on the owner's
+computer. When a screen changed both here and in the cloud copy, this copy
+wins and the cloud's is kept in the screen's history under `.cache/`.
+
 ## Tokens
 
 ```json
