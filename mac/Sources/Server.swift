@@ -38,8 +38,12 @@ final class Server {
         return ([built, "/opt/homebrew/bin/node", "/usr/local/bin/node"].first { FileManager.default.isExecutableFile(atPath: $0) }) ?? built
     }
 
+    /// The copy inside the app, or the one in the folder the app was built from when the app carries none.
     static var cli: String {
-        Bundle.main.object(forInfoDictionaryKey: "TasteCLI") as? String ?? ""
+        if let inside = Bundle.main.resourceURL?.appendingPathComponent("taste/bin/taste.js").path, FileManager.default.fileExists(atPath: inside) {
+            return inside
+        }
+        return Bundle.main.object(forInfoDictionaryKey: "TasteCLI") as? String ?? ""
     }
 
     func start(project: URL, done: @escaping (Result<URL, Failure>) -> Void) {

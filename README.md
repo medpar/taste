@@ -40,9 +40,14 @@ bash mac/build.sh --install
 
 `taste open` starts the canvas from your terminal and shows it in the app, so
 nothing asks for permission, and the canvas stops by itself half a minute
-after you close the window. Opened from the Dock or Finder instead, the app
-starts the canvas itself, and the first time macOS asks whether Taste may
-access the folder the project is in (Documents, Desktop). Choose Allow.
+after you close the window.
+
+Opened from the Dock or Finder instead, the app starts the canvas itself from
+the copy of Taste it carries. A folder you open through Finder or File, Open
+is readable without a question. macOS asks about Documents or Desktop once
+when the app reopens a project there on its own, or when a project reads
+outside its own folder (a `node_modules` linked from another checkout, say).
+Rebuild the app after changing Taste's source, since it carries a copy.
 
 ## Use it in a project
 

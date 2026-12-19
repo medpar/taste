@@ -92,6 +92,11 @@ npm run mac          # build mac/build/Taste.app
 node bin/taste.js help
 ```
 
+The installed app carries a copy of `bin/`, `src/` and `ui/`. `taste open`
+serves from this folder, but a canvas the app starts itself (opened from the
+Dock or Finder) runs that copy: after changing the source, rebuild and
+reinstall with `bash mac/build.sh --install`.
+
 ## Git
 
 Commits are authored by the repo owner alone. Never add a co-author trailer, a

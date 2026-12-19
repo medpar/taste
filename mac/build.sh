@@ -22,6 +22,13 @@ swiftc -O -swift-version 5 "$here/icon.swift" -o "$out/icon"
 "$out/icon" "$out/Taste.iconset"
 iconutil -c icns "$out/Taste.iconset" -o "$app/Contents/Resources/Taste.icns"
 
+# The canvas runtime travels inside the app, so the app never reads its own code from the folder it was
+# built in. Built in Documents, it would otherwise need access to Documents just to start.
+runtime="$app/Contents/Resources/taste"
+mkdir -p "$runtime"
+cp -R "$repo/bin" "$repo/src" "$repo/ui" "$repo/package.json" "$runtime/"
+[ -d "$repo/node_modules" ] && cp -R "$repo/node_modules" "$runtime/"
+
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -59,7 +66,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 
 # An ad-hoc signature is enough to run on the Mac that built it.
-codesign --force --sign - "$app" >/dev/null 2>&1
+codesign --force --deep --sign - "$app" >/dev/null 2>&1
 echo "Built $app"
 
 if [ "${1:-}" = "--install" ]; then

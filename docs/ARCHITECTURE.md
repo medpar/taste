@@ -36,7 +36,9 @@ Running canvases are listed in `~/.taste/servers.json`. `taste open` starts
 the server from the terminal (`serve --exit-when-idle`) and then opens the
 app, which looks the project up in that list and shows the canvas it finds;
 it starts a server of its own (`serve --exit-with-parent`) only when there is
-none, as when it is opened from the Dock. A server started for a window
+none, as when it is opened from the Dock. For that the app carries a copy of
+the runtime (`Contents/Resources/taste`), so it never reads its code from the
+folder it was built in. A server started for a window
 leaves 30 seconds after the last window stops listening, and takes its
 Chrome with it.
 
