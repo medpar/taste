@@ -2,29 +2,19 @@ import { api, load } from '../api.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
-import { S, commentsOf, emit, isFrame, items, on, select, setPage } from '../store.js';
-import { itemMenu } from '../canvas/menus.js';
-import { fitAll, reveal } from '../canvas/view.js';
+import { S, emit, on, setPage } from '../store.js';
 import { renderKit } from './kit.js';
-import { layersOf } from './layers.js';
 import { briefBlock } from './brief.js';
+import { isFolded, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
 
-const GLYPH = { html: 'html', jsx: 'jsx', live: 'live', image: 'image', note: 'note' };
 let adding = false;
 
 function addPage() {
   adding = true;
   render();
-}
-
-async function tidyUp() {
-  const r = await attempt(() => api('POST', '/api/tidy', { page: S.page }));
-  if (!r) return;
-  await load().catch(() => {});
-  fitAll();
 }
 
 let renaming = null; // slug of the page whose name is being edited
@@ -139,6 +129,7 @@ function pageRow(p) {
       },
       ondragend: () => (dragging = null),
     },
+    h('span.twisty'),
     h('span.row-glyph', {}, icon(p.icon || 'page', 14)),
     h('span.row-name', {}, p.title),
     open ? h('span.row-count.has-open', { title: `${open} open comments` }, String(open)) : h('span.row-count', {}, String(p.items.length)),
@@ -171,58 +162,17 @@ function render() {
     if (typing != null) left.querySelector('.tk-search')?.focus(), left.querySelector('.tk-search')?.setSelectionRange(typing, typing);
     return;
   }
+  const pagesOpen = !isFolded('pages');
   mount(
     left,
     sideTabs(),
-    h('div.side-head', {}, 'Pages', h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
-    h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map((p) => [p.divider ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p)])),
+    sectionHead('pages', 'Pages', render, h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
+    pagesOpen ? h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map((p) => [p.divider ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p)])) : null,
     adding ? pageInput(null) : null,
     h('div.side-rule'),
-    briefBlock(),
+    briefBlock(render),
     h('div.side-rule'),
-    h(
-      'div.side-head',
-      {},
-      'On this page',
-      items().filter(isFrame).length > 1 ? h('button.icon-btn', { title: 'Tidy up: lay the screens out in rows', 'aria-label': 'Tidy up screens', onclick: tidyUp }, icon('tidy')) : null,
-    ),
-    h(
-      'div.side-scroll',
-      {},
-      items().length
-        ? h(
-            'div.rows',
-            {},
-            items().map((it) => {
-              const n = open(commentsOf(it.id));
-              const alone = S.sel.length === 1 && S.sel[0] === it.id;
-              return [
-                h(
-                  'button.row',
-                  {
-                    class: S.sel.includes(it.id) ? 'is-selected' : '',
-                    title: `taste/pages/${it.id}`,
-                    onclick: (e) => {
-                      select(e.shiftKey ? [...new Set([...S.sel, it.id])] : [it.id]);
-                      reveal([it.id]);
-                    },
-                    oncontextmenu: (e) => {
-                      e.preventDefault();
-                      if (!S.sel.includes(it.id)) select([it.id]);
-                      itemMenu(e);
-                    },
-                  },
-                  h('span.row-glyph', {}, icon(GLYPH[it.kind] || 'html')),
-                  h('span.row-name', {}, it.title),
-                  it.changed ? h('span.row-dot', { title: 'Changed since the last sync' }) : null,
-                  n ? h('span.row-count.has-open', { title: `${n} open comments` }, String(n)) : null,
-                ),
-                alone && isFrame(it) ? layersOf(it) : null,
-              ];
-            }),
-          )
-        : h('div.empty', {}, 'Nothing here yet.'),
-    ),
+    ...screensSection(render),
   );
   const scroller = left.querySelector('.side-scroll');
   if (scroller) scroller.scrollTop = scrollTop;

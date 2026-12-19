@@ -23,7 +23,20 @@ select {
   padding: 0 10px;
   border-radius: 6px;
   white-space: nowrap;
-  transition: background-color 140ms var(--ease);
+  transition: background-color 140ms var(--ease), box-shadow 140ms var(--ease), transform 100ms var(--ease);
+}
+.btn:active,
+.icon-btn:active {
+  transform: scale(0.97);
+}
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.seg button:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}
+.btn-line:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent);
 }
 .btn:hover {
   background: var(--chrome-2);
@@ -56,6 +69,24 @@ select {
 .btn-danger {
   color: var(--danger);
 }
+.btn-danger-solid {
+  background: var(--danger);
+  color: #fff;
+}
+.btn-danger-solid:hover {
+  background: color-mix(in srgb, var(--danger) 88%, #000);
+}
+/* A text button, for a secondary action inside a sentence or a toast. */
+button.link {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+button.link:hover {
+  color: var(--ink);
+}
 .btn kbd {
   font: 11px var(--font);
   opacity: 0.6;
@@ -68,7 +99,12 @@ select {
   height: 28px;
   border-radius: 6px;
   color: var(--ink-2);
-  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), transform 100ms var(--ease);
+}
+.icon-btn:disabled {
+  color: var(--ink-3);
+  opacity: 0.5;
+  pointer-events: none;
 }
 .icon-btn:hover {
   background: var(--chrome-2);
@@ -163,12 +199,22 @@ select {
 .menu {
   position: fixed;
   z-index: 60;
-  min-width: 180px;
-  padding: 4px;
-  border-radius: 9px;
+  min-width: 200px;
+  padding: 5px;
+  border-radius: 10px;
   background: var(--chrome);
   box-shadow: var(--pop);
-  animation: pop 140ms var(--ease);
+  transform-origin: var(--origin, top left);
+  animation: menu-in 120ms var(--ease);
+}
+.menu:focus {
+  outline: 0;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 .menu button {
   display: flex;
@@ -178,18 +224,25 @@ select {
   width: 100%;
   height: 26px;
   padding: 0 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   text-align: left;
 }
 .menu button:hover,
-.menu button:focus-visible {
+.menu button:focus-visible,
+.menu button.is-active {
   background: var(--select);
   color: #fff;
   outline: 0;
 }
 .menu button kbd {
   font: 12px var(--font);
-  opacity: 0.6;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+.menu button:hover kbd,
+.menu button:focus-visible kbd,
+.menu button.is-active kbd {
+  color: rgba(255, 255, 255, 0.75);
 }
 .menu hr {
   height: 1px;
@@ -258,7 +311,13 @@ select {
   transform: translateX(-50%);
   pointer-events: none;
 }
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
 .toast {
+  pointer-events: auto;
   max-width: 460px;
   padding: 7px 12px;
   border-radius: 8px;
@@ -270,6 +329,30 @@ select {
 .toast.is-error {
   background: var(--danger);
   color: #fff;
+}
+
+/* Tooltips: the label, then the shortcut in a lighter tone. */
+.tip {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  gap: 8px;
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #f4f4f5;
+  background: #1f2023;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  animation: fade 120ms var(--ease);
+}
+.tip-keys {
+  flex: none;
+  color: #9a9ca3;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
 @keyframes pop {

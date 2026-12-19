@@ -47,11 +47,27 @@ html.native.fullscreen .bar {
 }
 .bar-title {
   display: flex;
-  align-items: baseline;
-  gap: 7px;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
-  padding: 0 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
   white-space: nowrap;
+  transition: background-color 120ms var(--ease);
+}
+.bar-title:hover,
+.bar-title[aria-expanded="true"] {
+  background: var(--chrome-2);
+}
+.bar-title:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.bar-title > svg {
+  flex: none;
+  margin-right: 2px;
+  color: var(--ink-3);
 }
 .bar-title b {
   font-weight: 600;
@@ -106,10 +122,54 @@ html.native.fullscreen .bar {
   justify-content: space-between;
   flex: none;
   height: 34px;
-  padding: 0 6px 0 14px;
+  padding: 0 6px 0 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-2);
+}
+/* A section's name folds it; the chevron lines up with the rows' chevrons. */
+.side-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px 0 0;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  transition: color 140ms var(--ease);
+}
+.side-title:hover {
+  color: var(--ink);
+}
+.side-title:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}
+/* The chevron of a row or section: points right when folded, down when open. */
+.twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--ink-3);
+}
+.twisty svg {
+  transition: transform 160ms var(--ease);
+}
+.twisty.is-open svg {
+  transform: rotate(90deg);
+}
+button.twisty:hover {
+  color: var(--ink);
+  background: var(--chrome-3);
+}
+button.twisty:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -1px;
 }
 .side-scroll {
   flex: 1;
@@ -132,13 +192,36 @@ html.native.fullscreen .bar {
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 8px 0 2px;
   border-radius: 6px;
   text-align: left;
   white-space: nowrap;
+  transition: background-color 120ms var(--ease);
+}
+/* A screen's row holds two controls: its chevron and the rest, which selects it. */
+.row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.row-main:focus-visible,
+button.row:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+button.row > .row-glyph {
+  margin-right: 2px;
 }
 .row:hover {
   background: var(--chrome-2);
@@ -154,9 +237,16 @@ html.native.fullscreen .bar {
   text-overflow: ellipsis;
 }
 .row-glyph {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 16px;
+  height: 16px;
   color: var(--ink-3);
+}
+.row.is-selected .row-glyph,
+.row[aria-current="true"] .row-glyph {
+  color: var(--ink-2);
 }
 .row-count {
   flex: none;
@@ -234,7 +324,6 @@ html.native.fullscreen .bar {
   align-items: center;
   gap: 4px;
   height: 24px;
-  margin: 0 8px;
   padding-right: 8px;
   border-radius: 5px;
   font-size: 12px;
@@ -249,20 +338,6 @@ html.native.fullscreen .bar {
 .layer.is-picked {
   background: color-mix(in srgb, var(--select) 16%, transparent);
   color: var(--ink);
-}
-.layer-twisty {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border-radius: 3px;
-  color: var(--ink-3);
-  transition: transform 140ms var(--ease);
-}
-.layer-twisty.is-open {
-  transform: rotate(90deg);
 }
 .layer-name {
   overflow: hidden;
@@ -288,6 +363,7 @@ html.native.fullscreen .bar {
   flex: none;
   place-items: center;
   width: 16px;
+  height: 16px;
   color: var(--ink-3);
 }
 .layer.is-picked .layer-icon {

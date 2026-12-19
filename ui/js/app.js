@@ -11,6 +11,7 @@ import { initRight } from './panels/right.js';
 import { initSidebar } from './panels/sidebar.js';
 import { initTokens } from './panels/tokens/model.js';
 import { initToolbar } from './panels/toolbar.js';
+import { initTips } from './tips.js';
 
 /** Starts the canvas: wire the modules, load the project, then follow its files. */
 initStage(document.getElementById('stage'), document.getElementById('world'));
@@ -23,6 +24,7 @@ initSidebar();
 initTokens();
 initRight();
 initKeys();
+initTips();
 on('sel', publishSelection);
 
 // The Mac app drags its window by the toolbar, since the title bar is hidden.

@@ -3,6 +3,7 @@ import { attempt, h } from '../dom.js';
 import { record } from '../history.js';
 import { emit, items, page } from '../store.js';
 import { sendComments } from './handoff.js';
+import { isFolded, sectionHead } from './outline.js';
 
 /**
  * The page's brief, in the left panel: what the page is for, who uses it and
@@ -68,9 +69,11 @@ function askAgent(p) {
 }
 
 /** The brief block for the page in view. */
-export function briefBlock() {
+export function briefBlock(redraw) {
   const p = page();
   if (!p) return null;
+  const head = sectionHead('brief', 'Brief', redraw);
+  if (isFolded('brief')) return h('div.brief', {}, head);
   if (editing && editing.page !== p.slug) editing = null;
   const refs = items().some((i) => i.kind === 'image' || i.kind === 'note');
   let body;
@@ -83,5 +86,5 @@ export function briefBlock() {
       h('p', {}, 'Who is this page for, and what direction should it take? Your agent reads the brief before it designs here.'),
       h('div', {}, h('button.btn.btn-line', { onclick: () => start(p) }, 'Write a brief'), refs ? h('button.btn.btn-line', { onclick: () => askAgent(p), title: 'Your agent drafts it from the references on this page' }, 'Ask your agent') : null),
     );
-  return h('div.brief', {}, h('div.side-head', {}, 'Brief'), body);
+  return h('div.brief', {}, head, body);
 }
