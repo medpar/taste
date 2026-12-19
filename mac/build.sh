@@ -75,5 +75,10 @@ if [ "${1:-}" = "--install" ]; then
   mkdir -p "$(dirname "$dest")"
   rm -rf "$dest"
   cp -R "$app" "$dest"
+  # Finder and the Dock cache an app's icon: register the new copy and restart the Dock so they show this one.
+  touch "$dest"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest" || true
+  killall Dock 2>/dev/null || true
   echo "Installed $dest"
+  pgrep -qf "$dest/Contents/MacOS/Taste" && echo "Quit and reopen Taste to run this build."
 fi
