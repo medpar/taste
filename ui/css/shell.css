@@ -431,6 +431,7 @@ button.row > .row-glyph {
 .kit-detail p {
   margin: 0;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .kit-path {
   align-self: start;
@@ -443,8 +444,8 @@ button.row > .row-glyph {
   background: none;
   color: var(--ink-3);
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: left;
+  overflow-wrap: anywhere;
   cursor: copy;
 }
 .kit-path:hover {
@@ -468,6 +469,37 @@ button.row > .row-glyph {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The component it mirrors in the codebase; a click copies the import. */
+.kit-code {
+  display: flex;
+  cursor: copy;
+  flex-direction: column;
+  align-items: start;
+  min-width: 0;
+  margin: -2px 0 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition: background-color 140ms var(--ease);
+}
+.kit-code b {
+  font-weight: 500;
+}
+.kit-code .mono {
+  font-size: 11px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.kit-code:hover {
+  background: var(--chrome-2);
+}
+.kit-code:focus-visible {
+  outline: 2px solid var(--select);
+}
 .kit-uses {
   display: flex;
   flex-direction: column;
@@ -478,55 +510,4 @@ button.row > .row-glyph {
 }
 .kit-uses .row {
   margin-left: -8px;
-}
-
-/* The page's brief in the left panel. */
-.brief {
-  flex: none;
-  padding-bottom: 6px;
-}
-.brief-text {
-  display: -webkit-box;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 1.45;
-  text-align: left;
-  color: var(--ink-2);
-  white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  transition: background-color 140ms var(--ease);
-}
-.brief-text:hover {
-  background: var(--chrome-2);
-  color: var(--ink);
-}
-.brief-text:focus-visible {
-  outline: 2px solid var(--select);
-  outline-offset: -2px;
-}
-.brief-edit {
-  display: block;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  font-size: 12px;
-  line-height: 1.45;
-  resize: none;
-}
-.brief-hint,
-.brief-empty p {
-  margin: 6px 14px 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--ink-3);
-}
-.brief-empty div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 14px 0;
 }

@@ -96,7 +96,9 @@ ${design}
   you touch that element.
 - A change to a kit component changes every screen that uses it. Change one
   instance with its props (\`taste_update_props\`), the component itself with
-  \`taste_component_write\`.
+  \`taste_component_write\`. When a kit component mirrors one in the
+  codebase, link it with \`taste_component_link\` (file and export) as you
+  write it: the link, not a comment, is what the canvas and later ports read.
 - Start from the real thing. \`taste fork <live item>\` turns a running screen
   into a draft you can edit, with the app's own class names.
 - \`taste refs\` lists the reference images and notes of a page with their

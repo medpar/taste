@@ -111,7 +111,8 @@ export function renderTokens() {
       ...(groups.length
         ? groups.map(([g, items]) => h('section.tk-group', {}, h('div.tk-group-head', {}, GROUP[g], h('span', {}, String(items.length))), items.map((t) => row(t, flagged.has(t.name)))))
         : [h('div.empty', {}, data.tokens.length ? 'No token matches.' : [h('b', {}, 'No tokens yet'), 'Import the CSS variables or token JSON your project has, or add the first one with +.'])]),
-      checks(data.findings),
+      // replaceChildren prints null as text, so an empty result is left out.
+      ...[checks(data.findings)].filter(Boolean),
     );
   };
   draw();

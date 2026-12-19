@@ -4,7 +4,6 @@ import { record } from '../history.js';
 import { icon } from '../icons.js';
 import { S, emit, on, setPage } from '../store.js';
 import { renderKit } from './kit.js';
-import { briefBlock } from './brief.js';
 import { isFolded, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
 
@@ -173,8 +172,6 @@ function render() {
     pagesOpen ? h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map((p) => [p.divider ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p)])) : null,
     adding ? pageInput(null) : null,
     h('div.side-rule'),
-    briefBlock(render),
-    h('div.side-rule'),
     ...screensSection(render),
   );
   const scroller = left.querySelector('.side-scroll');
@@ -183,7 +180,7 @@ function render() {
 }
 
 export function initSidebar() {
-  on('state page sel layers element side kit brief', render);
+  on('state page sel layers element side kit', render);
   on('tokens theme', () => S.side === 'tokens' && render());
   render();
 }

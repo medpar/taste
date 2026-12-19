@@ -6,7 +6,6 @@ import { createComment, deleteComment, replyComment, updateComment } from '../co
 import { sendToAgent } from '../core/handoff.js';
 import { listVersions, restoreVersion } from '../core/versions.js';
 import { keepVariant, makeVariants } from '../core/variants.js';
-import { writeBrief } from '../core/briefs.js';
 import { forkLive } from '../core/fork.js';
 import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
@@ -84,11 +83,6 @@ const routes = {
       if (reply) return replyComment(ctx.project, id, { by: 'you', text: reply, status });
       return updateComment(ctx.project, id, { status, body });
     });
-  },
-  'PUT /api/brief': async (ctx, req) => {
-    const { page, text } = await readJson(req);
-    writeBrief(ctx.project, page, text || '');
-    return { page };
   },
   'POST /api/variants': async (ctx, req) => {
     const b = await readJson(req);

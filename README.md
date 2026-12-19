@@ -80,8 +80,8 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 - **Back to your code.** Change a screen on the canvas, then ask your agent
   to bring it into the code: `taste changes` shows it every edit since the
   last commit, line by line.
-- **Briefs.** Each page can say who it is for and the direction. Your agent
-  reads it before it designs there, and can draft it from a moodboard.
+- **Briefs.** Each page can have a `brief.md` saying who it is for and the
+  direction. Your agent reads it before it designs there.
 - **Variations.** Ask for a few directions at once. Each becomes a copy
   below the screen; your agent fills them in, you keep one.
 - **History.** Every screen keeps its earlier versions. Compare one side by

@@ -86,7 +86,7 @@ export const FILES = [
   },
   {
     name: 'taste_component_write',
-    description: 'Creates or replaces a kit component: a module with one default-exported React function component, inline styles and tokens. Every screen that uses it renders again.',
+    description: 'Creates or replaces a kit component: a module with one default-exported React function component, inline styles and tokens. Every screen that uses it renders again. If it mirrors a component in the codebase, link it with taste_component_link.',
     inputSchema: obj({ name: str('PascalCase, such as Button.'), code: str('The module.') }, ['code']),
     run: (p, a) => files.writeKit(p, a),
   },
