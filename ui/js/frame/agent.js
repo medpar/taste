@@ -250,6 +250,31 @@
 
   const height = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
 
+  // Motion holds still on the canvas: a running animation gives the frame a layer of its own, and WebKit
+  // (Safari, the Mac app) then draws the whole canvas at 1x and stretches it as you zoom in. Using the
+  // screen plays it again.
+  let moving = false;
+  const held = new Set();
+  function still() {
+    if (moving || !document.getAnimations) return;
+    for (const a of document.getAnimations()) {
+      if (a.playState !== 'running') continue;
+      if (a.effect && a.effect.getComputedTiming().endTime === Infinity) {
+        a.cancel();
+        held.add(a);
+      } else
+        try {
+          a.finish();
+        } catch {}
+    }
+  }
+  function motion(on) {
+    moving = on;
+    if (on) held.forEach((a) => a.play());
+    if (on) held.clear();
+    else still();
+  }
+
   let last = 0;
   let queued = false;
   /** Tells the canvas the layout may have moved, at most a few times a second. */
@@ -259,6 +284,7 @@
     setTimeout(() => {
       queued = false;
       last = Date.now();
+      still();
       post({ t: 'layout', height: height(), title: document.title });
     }, Math.max(60, 260 - (Date.now() - last)));
   }
@@ -320,6 +346,8 @@
         rects[id] = el ? rectOf(el) : null;
       }
       post({ t: 'rects', rects });
+    } else if (m.t === 'motion') {
+      motion(!!m.on);
     } else if (m.t === 'tokens') {
       const link = document.querySelector('link[data-taste-tokens]');
       if (link) link.href = '/tokens.css?v=' + m.v;
@@ -329,8 +357,10 @@
   addEventListener('keydown', (e) => e.key === 'Escape' && post({ t: 'escape' }));
   addEventListener('resize', layout);
   addEventListener('scroll', layout, true);
+  addEventListener('animationstart', () => moving || layout(), true);
 
   function start() {
+    still();
     post({ t: 'ready', height: height(), title: document.title });
     new MutationObserver(layout).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);

@@ -7,6 +7,11 @@
   background: var(--ground);
   touch-action: none;
   outline: none;
+  /* A layer of its own, so WebKit (Safari, the Mac app) paints the scaled world
+     into it at full resolution. Without it, a panel that scrolls beside the canvas
+     makes WebKit give the world its own layer, drawn at 1x and stretched: every
+     screen blurs as you zoom in. */
+  will-change: opacity;
 }
 .stage.tool-hand,
 .stage.is-space {
@@ -139,14 +144,34 @@
 .item.is-selected.is-single .handle {
   display: block;
 }
-.handle-e {
-  top: 50%;
-  right: calc(-4px * var(--iz));
-  width: calc(8px * var(--iz));
-  height: calc(32px * var(--iz));
-  margin-top: calc(-16px * var(--iz));
-  border-radius: calc(3px * var(--iz));
+/* A screen resizes from its whole right edge: no handle drawn, a line while the pointer is on it. */
+.item-frame .handle-e {
+  display: block;
+  top: 0;
+  bottom: 0;
+  right: calc(-5px * var(--iz));
+  width: calc(10px * var(--iz));
+  background: none;
+  box-shadow: none;
   cursor: ew-resize;
+}
+.item-frame .handle-e::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: calc(2px * var(--iz));
+  margin-left: calc(-1px * var(--iz));
+  background: var(--select);
+  opacity: 0;
+}
+.item-frame .handle-e:hover::after,
+.item.is-resizing .handle-e::after {
+  opacity: 1;
+}
+.item-frame.is-interactive .handle-e {
+  display: none;
 }
 .handle-se {
   right: calc(-5px * var(--iz));

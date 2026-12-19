@@ -165,6 +165,7 @@ function resize(e, it, handle) {
   const before = boxOf(it);
   const ratio = it.w / it.h;
   S.busy = true;
+  el.classList.add('is-resizing');
   track(e, {
     move(ev) {
       const p = toWorld(ev.clientX, ev.clientY);
@@ -172,7 +173,10 @@ function resize(e, it, handle) {
       if (handle === 'se') it.h = it.kind === 'image' && !ev.shiftKey ? Math.round(it.w / ratio) : Math.max(60, Math.round(from.h + p.y - start.y));
       updateEl(el, it);
     },
-    up: () => commitBoxes([it], [before], 'resize'),
+    up: () => {
+      el.classList.remove('is-resizing');
+      commitBoxes([it], [before], 'resize');
+    },
   });
 }
 

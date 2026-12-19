@@ -61,7 +61,7 @@ export const nodeRoutes = {
   'POST /api/focus': async (ctx, req) => {
     const b = await readJson(req);
     const it = b.id ? screen(ctx, b.id) : null;
-    ctx.emit({ type: 'focus', id: it?.id || null, page: b.page || it?.page || null });
+    ctx.emit({ type: 'focus', id: it?.id || null, page: b.page || it?.page || null, node: (it && typeof b.node === 'string' && b.node) || null });
     return { ok: true };
   },
 };

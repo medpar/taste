@@ -130,10 +130,11 @@ export function projects(project) {
 }
 
 /** Brings a screen or page into view on the open canvas. */
-export async function focus(project, { item, page }) {
+export async function focus(project, { item, page, node }) {
   const id = item ? resolveItem(project, item).id : undefined;
-  const r = await ifOpen(project, (url) => call(url, 'POST', '/api/focus', { id, page }));
-  return r ? `Showing ${id || page} on the canvas.` : 'The canvas is not open. Run `taste open` to see it.';
+  if (node && !id) throw new TasteError('Name the screen the element is in: item and node.');
+  const r = await ifOpen(project, (url) => call(url, 'POST', '/api/focus', { id, page, node }));
+  return r ? `Showing ${node ? `${node} in ` : ''}${id || page} on the canvas.` : 'The canvas is not open. Run `taste open` to see it.';
 }
 
 /** Starts a Taste project in a folder that has none: a taste/ folder with a first page. */

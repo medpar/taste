@@ -2,6 +2,8 @@ import { h } from '../dom.js';
 import { S, isFrame, item, items, select } from '../store.js';
 import { commitBoxes, renameTo, setNoteText } from './actions.js';
 import { bounds, cam, fit, viewRect } from './camera.js';
+import { setElement } from './edit.js';
+import * as frames from './frames.js';
 import { place } from './items.js';
 import { elOf, lod, paint, rectsOf, stageEl } from './stage.js';
 
@@ -20,6 +22,7 @@ export function interact(id) {
   const it = item(id);
   if (!it || !isFrame(it)) return;
   S.interact = id;
+  frames.send(id, { t: 'motion', on: true });
   select([id]);
   lod();
   paint();
@@ -28,6 +31,7 @@ export function interact(id) {
 
 export function leaveInteract() {
   if (!S.interact) return false;
+  frames.send(S.interact, { t: 'motion', on: false });
   S.interact = null;
   paint();
   setHint();
@@ -130,6 +134,24 @@ export function center() {
 }
 
 /** Brings a comment's element into view, close enough to read. */
+/** Zooms in on one element of a screen and picks it: an agent pointing at something. `node` is @line:offset or a selector. */
+export async function revealNode(id, node) {
+  const it = item(id);
+  if (!it) return;
+  reveal([id]);
+  const m = /^@?(\d+):(\d+)$/.exec(node.trim());
+  const q = m ? { at: +m[2] } : { anchor: { selector: node, tag: '*' } };
+  for (let n = 0; n < 20; n++) {
+    const r = await frames.pickNode(id, q);
+    if (r?.rect) {
+      setElement(id, r);
+      const [x, y, w, hgt] = r.rect;
+      return fit({ x: it.x + x, y: it.y + y, w, h: hgt }, { max: 4, pad: 96 });
+    }
+    await new Promise((ok) => setTimeout(ok, 150));
+  }
+}
+
 export function revealComment(c) {
   const it = item(c.item);
   if (!it) return;

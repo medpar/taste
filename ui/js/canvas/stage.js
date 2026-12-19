@@ -7,7 +7,7 @@ import * as frames from './frames.js';
 import { createEl, renderMarks, updateEl } from './items.js';
 import { initPointer } from './pointer.js';
 import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
-import { leaveInteract, reveal } from './view.js';
+import { leaveInteract, reveal, revealNode } from './view.js';
 
 export { keepLive, lod };
 
@@ -76,9 +76,9 @@ export function initStage(stageEl, worldEl) {
   });
   on('editing working', paint);
   // An agent asked to show something: go to its page and bring it into view.
-  on('agent-focus', ({ id, page: slug }) => {
+  on('agent-focus', ({ id, page: slug, node }) => {
     if (slug && slug !== S.page) setPage(slug);
-    if (id) requestAnimationFrame(() => (select([id]), reveal([id])));
+    if (id) requestAnimationFrame(() => (node ? revealNode(id, node) : (select([id]), reveal([id]))));
   });
   on('frame-rects', ({ id, rects: r }) => {
     rects.set(id, r);

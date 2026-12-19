@@ -74,8 +74,8 @@ export const FILES = [
   },
   {
     name: 'taste_open',
-    description: 'Shows a screen or page on the open canvas, so the person sees what you are talking about.',
-    inputSchema: obj({ item: ITEM, page: PAGE }),
+    description: 'Shows a screen or page on the open canvas, so the person sees what you are talking about. With node, zooms in on that element and picks it.',
+    inputSchema: obj({ item: ITEM, page: PAGE, node: str('An element of item: @line:offset or a CSS selector.') }),
     run: (p, a) => files.focus(p, a),
   },
   {
