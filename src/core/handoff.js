@@ -31,7 +31,8 @@ const alive = (pid) => {
 /** Queues comments for the agent. Without ids, every open comment goes. */
 export function sendToAgent(project, { ids, note = '' } = {}) {
   const open = listComments(project, { status: 'open' }).map((c) => c.id);
-  const list = (ids?.length ? ids : open).filter((id) => open.includes(id));
+  // No ids: every open comment. An empty list: none, only the note.
+  const list = (ids == null ? open : ids).filter((id) => open.includes(id));
   if (!list.length && !note.trim()) return null;
   const q = readQueue(project);
   q.seq += 1;

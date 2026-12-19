@@ -62,7 +62,12 @@ ${design}
    way, then wait again. While you wait, the canvas shows that you are
    listening.
 
-## Variations and history
+## Briefs, variations and history
+
+- A page may have a brief, taste/pages/<page>/brief.md: who uses the page,
+  for what, and the direction. Read it (\`taste brief <page>\`) before you
+  design on a page, and keep to it. Asked to write one, draw it from the
+  page's references and notes (\`taste refs <page>\`).
 
 - When the person asks for variations ("try these directions, one in each
   copy below"), the copies already exist: files such as \`01-home.v2.html\`

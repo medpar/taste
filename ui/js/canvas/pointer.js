@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, isTyping } from '../dom.js';
 import { S, isFrame, item, items, select, setPanel } from '../store.js';
 import { commitBoxes, copyAt } from './actions.js';
 import { bounds, cam, fit, panBy, toWorld, zoomAt } from './camera.js';
@@ -66,7 +66,8 @@ function track(e, { move, up }) {
 function down(e) {
   if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, input, [contenteditable="true"]')) return;
   const active = document.activeElement;
-  if (active && active !== stage && stage.contains(active)) active.blur();
+  // A click on the canvas ends typing anywhere, in the panels too.
+  if (active && active !== stage && (stage.contains(active) || isTyping(active))) active.blur();
   if (e.button === 1 || (e.button === 0 && (space || S.tool === 'hand'))) {
     e.preventDefault();
     return pan(e);

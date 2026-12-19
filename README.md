@@ -80,6 +80,8 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 - **Back to your code.** Change a screen on the canvas, then ask your agent
   to bring it into the code: `taste changes` shows it every edit since the
   last commit, line by line.
+- **Briefs.** Each page can say who it is for and the direction. Your agent
+  reads it before it designs there, and can draft it from a moodboard.
 - **Variations.** Ask for a few directions at once. Each becomes a copy
   below the screen; your agent fills them in, you keep one.
 - **History.** Every screen keeps its earlier versions. Compare one side by
@@ -155,13 +157,14 @@ taste address c3 "what changed"
 taste changes [--since ref]    design edits since a commit, with a diff of each screen
 taste history <item>           earlier versions of a screen; print or restore one
 taste variant <item> "label"   variations of a screen, one per direction, below it
+taste brief [page]             a page's brief: who it is for and the direction
 taste wait                     listen: returns the comments you send from the canvas
 taste shot <screen>            render a screen to a PNG and look at it
 taste inspect <screen> [sel]   the layer tree, or one element's styles and tokens
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|rename|import|export|lint]
-taste tools                    the 51 MCP tools: read, write, pages, export, kit, review
+taste tools                    the 52 MCP tools: read, write, pages, export, kit, review
 ```
 
 The MCP covers every tool of Paper's MCP, mapped onto files: read a screen as

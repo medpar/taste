@@ -25,8 +25,8 @@ export async function sendComments(ids, note = '') {
   const r = await attempt(() => api('POST', '/api/handoff', { ids, note }));
   if (!r) return null;
   const n = r.ids.length;
-  const what = n ? `${n} comment${n > 1 ? 's' : ''}` : 'Your note';
-  toast(S.agent?.listening ? `Sent ${what} to your agent` : `${what} will go to your agent when it runs taste wait`);
+  const what = n ? `${n} comment${n > 1 ? 's' : ''}` : 'your note';
+  toast(S.agent?.listening ? `Sent ${what} to your agent` : `${what[0].toUpperCase()}${what.slice(1)} will go to your agent when it runs taste wait`);
   return r;
 }
 

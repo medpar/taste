@@ -53,3 +53,20 @@ test('variants sit below the original, and keeping one replaces it', async (t) =
   assert.equal(variantsOf(project, 'app/home.html').length, 0);
   assert.equal(readVersion(project, 'app/home.html', listVersions(project, 'app/home.html')[0].v).includes('Welcome'), true);
 });
+
+test('a brief reaches the agent with the comments of its page', async (t) => {
+  const { writeBrief, readBrief } = await import('../src/core/briefs.js');
+  const { createComment } = await import('../src/core/comments.js');
+  const { sendToAgent } = await import('../src/core/handoff.js');
+  const { wait } = await import('../src/ops/handoff.js');
+  const project = tempProject(t);
+  writeBrief(project, 'app', 'Dispatchers plan the day. Calm and dense.');
+  assert.equal(readBrief(project, 'app'), 'Dispatchers plan the day. Calm and dense.');
+  createComment(project, { item: 'app/home.html', body: 'Quieter button' });
+  sendToAgent(project, {});
+  assert.match(await wait(project, { timeout: 1 }), /Brief of the app page[\s\S]*Calm and dense[\s\S]*Quieter button/);
+  // An empty list sends only the note.
+  assert.deepEqual(sendToAgent(project, { ids: [], note: 'Write the brief' }).ids, []);
+  writeBrief(project, 'app', '');
+  assert.equal(readBrief(project, 'app'), null);
+});

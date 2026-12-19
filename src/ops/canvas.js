@@ -9,6 +9,7 @@ import { addLive, addNote, addPage } from '../core/items.js';
 import { tidy as tidyPage } from '../core/layout.js';
 import { isFrame, itemPath, resolveItem } from '../core/project.js';
 import { TasteError, writeFile } from '../core/util.js';
+import { writeBrief } from '../core/briefs.js';
 import { running } from '../server/daemon.js';
 import { pagesOf } from '../server/state.js';
 import { call, withServer } from './remote.js';
@@ -99,8 +100,9 @@ export function refs(project, { page } = {}) {
   for (const p of pagesOf(project)) {
     if (page && p.slug !== page) continue;
     const items = p.items.filter((i) => i.kind === 'image' || i.kind === 'note');
-    if (!items.length) continue;
+    if (!items.length && !p.brief) continue;
     lines.push(`${p.slug}`);
+    if (p.brief) lines.push(`  brief  taste/pages/${p.slug}/brief.md`, ...p.brief.split('\n').map((l) => '         ' + l));
     for (const it of items) {
       if (it.kind === 'image') lines.push(`  image  ${it.path}`);
       else lines.push(`  note   ${it.path}`, ...fs.readFileSync(itemPath(project, it.id), 'utf8').trim().split('\n').map((l) => '         ' + l));
@@ -138,4 +140,19 @@ export function tidy(project, { page } = {}) {
   const pages = pagesOf(project).filter((p) => !page || p.slug === page);
   if (!pages.length) throw new TasteError(`No page "${page}". Run \`taste status\` to list them.`);
   return pages.map((p) => `${p.title}: ${tidyPage(project, p)} screens moved`).join('\n');
+}
+
+/** A page's brief: prints it, or with `text` writes it (an empty text removes it). */
+export function brief(project, { page, text } = {}) {
+  const pages = pagesOf(project);
+  if (text != null) {
+    const p = pages.find((x) => x.slug === page);
+    if (!p) throw new TasteError(`No page "${page}". Run \`taste status\` to list them.`);
+    writeBrief(project, p.slug, text);
+    return text.trim() ? `Wrote taste/pages/${p.slug}/brief.md.` : `Removed the brief of ${p.slug}.`;
+  }
+  const list = page ? pages.filter((p) => p.slug === page) : pages;
+  if (page && !list.length) throw new TasteError(`No page "${page}". Run \`taste status\` to list them.`);
+  const out = list.filter((p) => p.brief).map((p) => `${p.slug} (taste/pages/${p.slug}/brief.md)\n${p.brief}`);
+  return out.length ? out.join('\n\n') : `${page ? `The ${page} page has no brief` : 'No page has a brief'} yet. Write one with \`taste brief <page> --set "..."\`, or edit taste/pages/<page>/brief.md.`;
 }

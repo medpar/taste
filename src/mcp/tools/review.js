@@ -34,6 +34,12 @@ export const REVIEW = [
     run: (p, a, { signal } = {}) => handoff.wait(p, { timeout: Math.min(3600, Math.max(10, a.timeout || 600)), mcp: true, signal }),
   },
   {
+    name: 'taste_brief',
+    description: "A page's brief: what it is for, who uses it and the direction (taste/pages/<page>/brief.md). Read it before designing on a page. With text, writes it, such as a brief drawn from the page's references when the person asks for one.",
+    inputSchema: obj({ page: PAGE, text: str('The new brief, in a few short lines of markdown. Empty removes it.') }),
+    run: (p, a) => canvas.brief(p, a),
+  },
+  {
     name: 'taste_variants',
     description: 'Makes variants of a screen to explore several directions side by side: one per label (such as ["Quieter header", "Table first"]) or count copies, in a row below the original. Each starts as a copy; then change each toward its label and check it with taste_screenshot. Leave the original alone: the person keeps one.',
     inputSchema: obj({ item: ITEM, labels: strs('What each variant tries, in a few words.'), count: num('How many, when there are no labels. 1 to 6.') }, ['item']),

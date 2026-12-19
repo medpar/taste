@@ -51,7 +51,9 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste add note <page> "text"
   taste discover [--page screens]    a live screen for every Next.js route
   taste tidy [page]                  lay the screens out again in rows
-  taste refs [page]                  reference images and notes
+  taste refs [page]                  reference images, notes and the brief
+  taste brief [page] [--set "..."]   a page's brief: what it is for and the
+                                     direction; --set writes it
   taste selection                    what is selected on the canvas
 
   taste tokens [--group color]       list tokens
@@ -132,6 +134,8 @@ async function run(argv) {
       return review.comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
     case 'changes':
       return review.changes(project, { since: flags.since, item: args[0], json: flags.json });
+    case 'brief':
+      return canvas.brief(project, { page: args[0], text: typeof flags.set === 'string' ? flags.set : flags.set === true ? '' : undefined });
     case 'variant':
     case 'variants':
       return variants(project, { item: args[0], labels: args.slice(1), count: flags.count });
@@ -149,7 +153,7 @@ async function run(argv) {
     }
     case 'send': {
       const { ids, text } = idsAndText(args);
-      return handoff.send(project, { ids, note: flags.note || text });
+      return handoff.send(project, { ids: ids.length ? ids : undefined, note: flags.note || text });
     }
     case 'reply':
       return review.reply(project, { id: args[0], text: args.slice(1).join(' ') });

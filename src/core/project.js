@@ -115,7 +115,11 @@ export function scan(project) {
       .map((f) => readItem(project, d.name, f.name))
       .filter(Boolean)
       .sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
-    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, items });
+    let brief = null;
+    try {
+      brief = fs.readFileSync(path.join(dir, d.name, 'brief.md'), 'utf8').trim() || null;
+    } catch {}
+    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, brief, items });
   }
   return pages.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
 }

@@ -12,7 +12,9 @@ taste/
   pages/<page>/              one folder per page of the canvas
     page.json                {"title": "Workspace", "order": 1, "icon": "design", "divider": true}
     layout.json              where each item sits (written by the canvas)
+    brief.md                 who the page is for and the direction (optional)
     01-home.html             a draft screen
+    01-home.v2.html          a variation of it (variant-of= in its first line)
     02-list.tsx              a draft screen as a React component
     03-settings.live.json    a live screen, rendered from the running app
     direction.note.md        a sticky note
@@ -82,6 +84,10 @@ A draft made by `taste fork` names the CSS captured from its source:
 ships different CSS, so a later fork never changes how an earlier draft looks.
 `from=` records the live screen a fork came from. In JSX the same comment is
 written `{/* taste width=390 */}` or `// taste width=390`.
+
+A page may have a `brief.md`: a few lines of markdown on who uses the page,
+for what, and the direction. It is not an item on the canvas; the left panel
+shows it, and agents read it before designing on the page.
 
 A variation of a screen is a file beside it, `01-home.v2.html` by
 convention, with `variant-of="01-home.html"` (the original's file name, in

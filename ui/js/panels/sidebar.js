@@ -7,6 +7,7 @@ import { itemMenu } from '../canvas/menus.js';
 import { fitAll, reveal } from '../canvas/view.js';
 import { renderKit } from './kit.js';
 import { layersOf } from './layers.js';
+import { briefBlock } from './brief.js';
 import { renderTokens } from './tokens/list.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
@@ -177,6 +178,8 @@ function render() {
     h('div.rows', { role: 'list', 'aria-label': 'Pages' }, S.pages.map((p) => [p.divider ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p)])),
     adding ? pageInput(null) : null,
     h('div.side-rule'),
+    briefBlock(),
+    h('div.side-rule'),
     h(
       'div.side-head',
       {},
@@ -227,7 +230,7 @@ function render() {
 }
 
 export function initSidebar() {
-  on('state page sel layers element side kit', render);
+  on('state page sel layers element side kit brief', render);
   on('tokens theme', () => S.side === 'tokens' && render());
   render();
 }
