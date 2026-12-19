@@ -40,14 +40,17 @@ test('an edit on the canvas touches only the tag it was made on', (t) => {
   assert.throws(() => restoreFile(project, id, { content: before, expect: 'stale' }), /changed since/);
 });
 
-test('JSX keeps computed classes and refuses style edits', (t) => {
+test('JSX keeps computed classes and writes styles into the style object', (t) => {
   const project = tempProject(t, { 'pages/app/card.tsx': 'export default () => (\n  <div className={styles.card}>\n    <p className="lead">Hi</p>\n  </div>\n);\n' });
   const id = 'app/card.tsx';
   const src = read(project, id);
   assert.throws(() => editElement(project, id, { at: src.indexOf('<div'), tag: 'div', classes: 'x' }), /computed in code/);
-  assert.throws(() => editElement(project, id, { at: src.indexOf('<p'), tag: 'p', style: { color: 'red' } }), /HTML drafts/);
   editElement(project, id, { at: src.indexOf('<p'), tag: 'p', text: 'Use {braces}', classes: 'lead big' });
   assert.match(read(project, id), /<p className="lead big">Use \{'\{'\}braces\{'\}'\}<\/p>/);
+  editElement(project, id, { at: src.indexOf('<p'), tag: 'p', style: { color: 'red', 'font-size': '18px' } });
+  assert.match(read(project, id), /<p className="lead big" style=\{\{ color: 'red', fontSize: 18 \}\}>/);
+  editElement(project, id, { at: src.indexOf('<p'), tag: 'p', style: { color: null, fontSize: null } });
+  assert.match(read(project, id), /<p className="lead big">/);
 });
 
 test('drafts, copies across pages and an undoable delete', (t) => {
@@ -80,8 +83,8 @@ test('pages are renamed, ordered, and come back from the trash', (t) => {
 
 test('inspect output is short enough to read in one call', () => {
   const item = { id: 'app/home.html', kind: 'html' };
-  const tree = formatTree(item, { nodes: [{ d: 0, tag: 'main', cls: '', layer: 'Screen', w: 390, h: 800, line: 2, text: '' }, { d: 1, tag: 'h1', cls: 'title', w: 300, h: 40, line: 3, text: 'Welcome' }] });
-  assert.equal(tree, 'app/home.html  (html)\n  main [Screen] 390x800 :2\n    h1.title 300x40 :3 "Welcome"');
+  const tree = formatTree(item, { nodes: [{ d: 0, tag: 'main', cls: '', layer: 'Screen', w: 390, h: 800, tl: '2:40', text: '' }, { d: 1, tag: 'h1', cls: 'title', w: 300, h: 40, tl: '3:49', text: 'Welcome' }] });
+  assert.equal(tree, 'app/home.html  (html)\n  main [Screen] 390x800 @2:40\n    h1.title 300x40 @3:49 "Welcome"');
   const styles = formatStyles(item, 'h1', { tag: 'h1', classes: 'title', rect: [16, 24, 300, 40], line: 3, text: 'Welcome', inline: '', styles: { color: 'rgb(0, 0, 0)', 'font-size': '32px' }, match: { color: ['--ink'] } });
   assert.match(styles, /color: rgb\(0, 0, 0\)   = var\(--ink\)/);
   assert.match(styles, /font-size: 32px$/m);

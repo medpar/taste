@@ -16,6 +16,7 @@ import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintTokens } from '../core/tokens/lint.js';
 import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion } from '../core/tokens/store.js';
 import { TasteError, writeFile } from '../core/util.js';
+import { nodeRoutes } from './api-nodes.js';
 import { json, readBody, readJson, text } from './respond.js';
 import { buildState, pagesOf } from './state.js';
 
@@ -34,12 +35,24 @@ async function state(ctx) {
   return buildState(ctx);
 }
 
+/** "2x", "512w", "512h", "720p" or a plain number. */
+function exportScale(v) {
+  if (v == null || v === '') return { scale: 2, label: '2x' };
+  if (typeof v === 'number') return { scale: v, label: `${v}x` };
+  const m = /^(\d+(?:\.\d+)?)(x|w|h|p)$/.exec(String(v).trim());
+  if (!m) throw new TasteError(`"${v}" is not a scale. Use 2x, 512w, 512h or 720p.`);
+  const n = +m[1];
+  if (m[2] === 'x') return { scale: Math.min(n, 4), label: `${n}x` };
+  return { fit: { n, unit: m[2] }, label: `${n}${m[2]}` };
+}
+
 const item = (ctx, id) => {
   const found = pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === id) || resolveItem(ctx.project, id);
   return pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === found.id);
 };
 
 const routes = {
+  ...nodeRoutes,
   'GET /api/ping': (ctx) => ({ ok: true, root: ctx.project.root, name: ctx.project.name }),
   'GET /api/state': (ctx) => state(ctx),
   'GET /api/prompt': (ctx) => ({ text: agentPrompt(ctx.project) }),
@@ -174,6 +187,7 @@ const routes = {
     return { id: it.id, kind: it.kind, route: it.route, url: it.url, result: await ctx.shooter.evaluate(it, expr) };
   },
   // Saves screens as PNG files, or as one PDF, in ~/Downloads/Taste.
+  // Saves screens, or one element of a screen, as image files or one PDF in ~/Downloads/Taste.
   'POST /api/export': async (ctx, req) => {
     const b = await readJson(req);
     const list = (b.ids || []).map((id) => item(ctx, id)).filter((it) => ['html', 'jsx', 'live'].includes(it.kind));
@@ -181,15 +195,29 @@ const routes = {
     for (const it of list) if (it.kind === 'live') await ctx.sources.ensure(it);
     const dir = path.join(os.homedir(), 'Downloads', 'Taste');
     const name = (s) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'screen';
-    if (b.format === 'pdf') {
-      const file = path.join(dir, `${name(b.name || ctx.project.name)}.pdf`);
-      writeFile(file, await ctx.shooter.pdf(list, { scale: b.scale || 2 }));
+    const { scale, fit, label } = exportScale(b.scale);
+    const format = String(b.format || 'png').toLowerCase();
+    if (format === 'pdf') {
+      const file = path.join(dir, `${name(b.name || (list.length === 1 ? list[0].title : ctx.project.name))}.pdf`);
+      writeFile(file, await ctx.shooter.pdf(list, { scale: scale || 2 }));
       return { files: [file] };
     }
+    if (format === 'svg') {
+      const files = [];
+      for (const it of list) {
+        const markup = await ctx.shooter.evaluate(it, `(() => { const el = document.querySelector(${JSON.stringify(b.selector || 'svg')}); return el && el.tagName.toLowerCase() === 'svg' ? new XMLSerializer().serializeToString(el) : null; })()`);
+        if (!markup) throw new TasteError('SVG export works on an <svg> element. Name one with node.');
+        const file = path.join(dir, `${name(it.title)}${b.selector ? '-element' : ''}.svg`);
+        writeFile(file, markup);
+        files.push(file);
+      }
+      return { files };
+    }
+    if (!['png', 'jpg', 'jpeg', 'webp'].includes(format)) throw new TasteError(`Taste exports png, jpg, webp, svg and pdf, not ${format}.`);
     const files = [];
     for (const it of list) {
-      const shot = await ctx.shooter.full(it, { scale: b.scale || 2, selector: list.length === 1 ? b.selector : undefined });
-      const file = path.join(dir, `${name(it.title)}${b.selector ? '-element' : ''}@${b.scale || 2}x.png`);
+      const shot = await ctx.shooter.full(it, { scale: scale || 2, fit, format, selector: b.selector });
+      const file = path.join(dir, `${name(it.title)}${b.selector ? '-element' : ''}@${label}.${path.extname(shot.path).slice(1)}`);
       writeFile(file, fs.readFileSync(shot.path));
       files.push(file);
     }

@@ -4,6 +4,7 @@ import { listComments } from '../core/comments.js';
 import { NOTES_HEADING, projectGuide } from '../core/guide.js';
 import { discoverRoutes } from '../core/init.js';
 import { formatStyles, formatTree } from '../core/inspect.js';
+import { toSelector } from '../core/query.js';
 import { addLive, addNote, addPage } from '../core/items.js';
 import { tidy as tidyPage } from '../core/layout.js';
 import { isFrame, itemPath, resolveItem } from '../core/project.js';
@@ -24,7 +25,7 @@ export async function shot(project, { ref, scale, out, selector }) {
   if (!items.length) throw new TasteError(`Page "${ref}" has no screens.`);
   const files = await withServer(project, async (url) => {
     const res = [];
-    for (const it of items) res.push(await call(url, 'POST', '/api/shot', { id: it.id, scale: scale ? +scale : 1, selector: page ? undefined : selector }));
+    for (const it of items) res.push(await call(url, 'POST', '/api/shot', { id: it.id, scale: scale ? +scale : 1, selector: page || !selector ? undefined : toSelector(selector) }));
     return res;
   });
   if (out && files.length === 1) {
@@ -42,7 +43,7 @@ export async function inspect(project, { ref, selector, styles, depth }) {
   const item = resolveItem(project, ref);
   if (!isFrame(item.kind)) throw new TasteError(`${item.id} is not a screen.`);
   const wantStyles = !!(styles || selector) && styles !== false && !depth;
-  const r = await withServer(project, (url) => call(url, 'POST', '/api/inspect', { id: item.id, selector, styles: wantStyles, depth: depth ? +depth : undefined }));
+  const r = await withServer(project, (url) => call(url, 'POST', '/api/inspect', { id: item.id, selector: selector && toSelector(selector), styles: wantStyles, depth: depth ? +depth : undefined }));
   return wantStyles ? formatStyles(item, selector, r.result) : formatTree(item, r.result);
 }
 

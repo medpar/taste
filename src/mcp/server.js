@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { loadProject } from '../core/project.js';
 import { TasteError } from '../core/util.js';
 import { openRoots } from '../server/daemon.js';
+import { closeServers, keepServers } from '../ops/remote.js';
 import { TOOLS, toContent } from './tools.js';
 
 /**
@@ -13,7 +14,12 @@ import { TOOLS, toContent } from './tools.js';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
-const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small files in the taste/ folder: edit them directly with your file tools, and use these tools only for comments, screenshots, live-screen sync and tokens. Start with taste_status, read taste_guide once, then taste_comments. After a change, check it with taste_screenshot and mark the comment with taste_comment_update (action "address"). The person closes comments, never you.`;
+const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small files in the taste/ folder that you may also edit with your file tools.
+- Start with taste_status, read taste_guide once per session, then taste_comments for the person's feedback.
+- Read a screen with taste_tree: every element has an @line:offset you pass to the node tools (taste_styles, taste_update_styles, taste_set_text, taste_write, taste_move…). Read exact values with taste_styles or taste_code, never from a screenshot.
+- Write one visual group per call, check it with taste_screenshot, and call taste_finish when you are done.
+- After a change asked for in a comment, mark it with taste_comment_update (action "address"). The person closes comments, never you.
+- Porting a design to the codebase: read it with taste_code and taste_styles, change the app, then run taste_sync to check the live screens.`;
 
 export async function serve(projectDir) {
   const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
@@ -81,6 +87,8 @@ export async function serve(projectDir) {
     }
   }
 
+  // Node tools render screens one call after another: keep one headless canvas between calls.
+  keepServers(true);
   const rl = readline.createInterface({ input: process.stdin });
   let pending = Promise.resolve();
   rl.on('line', (line) => {
@@ -95,4 +103,5 @@ export async function serve(projectDir) {
   });
   await new Promise((r) => rl.on('close', r));
   await pending;
+  await closeServers();
 }

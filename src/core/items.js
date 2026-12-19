@@ -109,14 +109,37 @@ function nextPrefix(dir) {
 }
 
 /** A new, empty draft screen. The canvas makes one with the frame tool; agents fill it in. */
-export function addDraft(project, { page, title = 'Untitled', width, height, box, html = '' }) {
+export function addDraft(project, { page, title = 'Untitled', width, height, box, html = '', jsx }) {
   const dir = pageDir(project, page);
-  const file = freeName(dir, nextPrefix(dir) + (slug(title) || 'untitled'), '.html');
+  const file = freeName(dir, nextPrefix(dir) + (slug(title) || 'untitled'), jsx != null ? '.tsx' : '.html');
   const w = Math.round(width || box?.w || project.config.viewport.width);
-  const meta = `<!-- taste width=${w}${height ? ` height=${Math.round(height)}` : ''} title="${title.replace(/"/g, "'")}" -->`;
-  writeFile(path.join(dir, file), `${meta}\n${html || '<main data-layer="Screen"></main>'}\n`);
+  const attrs = `taste width=${w}${height ? ` height=${Math.round(height)}` : ''} title="${title.replace(/"/g, "'")}"`;
+  // A JSX draft keeps its imports first; the meta comment goes on the line after them.
+  const body = jsx != null ? String(jsx).trim() || '<main layer-name="Screen"></main>' : html || '<main data-layer="Screen"></main>';
+  const text = jsx != null ? withMeta(body, `// ${attrs}`) : `<!-- ${attrs} -->\n${body}`;
+  writeFile(path.join(dir, file), `${text}\n`);
   if (box) patchLayout(project, slug(page), { [file]: { ...box, w, mw: w } });
   return `${slug(page)}/${file}`;
+}
+
+function withMeta(code, meta) {
+  const lines = code.split('\n');
+  let n = 0;
+  while (n < lines.length && /^\s*(import\b|$)/.test(lines[n])) n++;
+  return [...lines.slice(0, n), meta, ...lines.slice(n)].join('\n');
+}
+
+/** Moves an item to another page, keeping its file name when it is free there. */
+export function moveItem(project, id, to) {
+  const next = copyItem(project, id, { page: to });
+  fs.rmSync(itemPath(project, id));
+  const { page, file } = splitId(id);
+  const layout = readLayout(project, page);
+  if (layout[file]) {
+    delete layout[file];
+    writeLayout(project, page, layout);
+  }
+  return next;
 }
 
 /** Copies an item into a page (the same one or another), next to the original or at `box`. */

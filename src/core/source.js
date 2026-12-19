@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { itemPath, kindOf, splitId } from './project.js';
+import { setJsxStyle } from './jsxstyle.js';
 import { TasteError, sha1, writeFile } from './util.js';
 
 /**
@@ -74,16 +75,11 @@ function setAttr(head, name, value) {
   return `${head.slice(0, close).replace(/\s*$/, '')} ${quoted}${head.slice(close)}`;
 }
 
-const attrOf = (head, name) => {
+export const attrOf = (head, name) => {
   const m = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i').exec(head);
   return m ? (m[2] ?? m[3]).replace(/&quot;/g, '"') : null;
 };
 
-/**
- * Applies one edit to the element whose opening tag starts at `at`.
- * @param {{at: number, tag: string, text?: string, style?: Record<string, string|null>, classes?: string, version?: string}} edit
- * @returns {{previous: string, version: string}} the file as it was, for undo, and the new version
- */
 /** Reads a draft for an edit, after checking it is a draft and has not changed since the canvas read it. */
 export function openDraft(project, id, version) {
   const kind = kindOf(splitId(id).file);
@@ -103,6 +99,13 @@ export function tagAt(src, at, name) {
   return tag;
 }
 
+/**
+ * Applies one edit to the element whose opening tag starts at `at`: its text
+ * (or inner `html`), inline styles, classes, or other attributes (`attrs`,
+ * where null removes one; `data-layer` is the layer name).
+ * @param {{at: number, tag: string, text?: string, html?: string, style?: Record<string, string|null>, classes?: string, attrs?: Record<string, string|null>, version?: string}} edit
+ * @returns {{previous: string, version: string}} the file as it was, for undo, and the new version
+ */
 export function editElement(project, id, edit) {
   const { abs, src, jsx } = openDraft(project, id, edit.version);
   const at = edit.at | 0;
@@ -111,17 +114,24 @@ export function editElement(project, id, edit) {
   let head = src.slice(at, end);
   let body = null;
 
-  if (edit.text != null) {
+  if (edit.text != null || edit.html != null) {
     const range = innerRange(src, at, tag, end);
-    if (!range) throw new TasteError('This element has no text of its own to edit.');
+    if (!range) throw new TasteError('This element has no content of its own to edit.');
     const inner = src.slice(range[0], range[1]);
-    if (/<[a-zA-Z]/.test(inner) || (jsx && /[{}]/.test(inner))) throw new TasteError('This text mixes in other elements; edit it in the file.');
+    if (edit.html == null && (/<[a-zA-Z]/.test(inner) || (jsx && /[{}]/.test(inner)))) throw new TasteError('This text mixes in other elements; pass html to replace all of it, or edit it in the file.');
     const lead = /^\s*/.exec(inner)[0];
     const trail = /\s*$/.exec(inner)[0];
-    body = { range, text: lead + escapeText(String(edit.text), jsx) + trail };
+    // Rich text (spans, links, line breaks) goes in as markup; plain text is escaped.
+    body = { range, text: lead + (edit.html != null ? String(edit.html).trim() : escapeText(String(edit.text), jsx)) + trail };
   }
-  if (edit.style) {
-    if (jsx) throw new TasteError('Style edits are written to HTML drafts. Ask your agent to change this JSX screen.');
+  if (edit.attrs) {
+    for (const [name, value] of Object.entries(edit.attrs)) {
+      if (!/^[a-zA-Z_:][\w:.-]*$/.test(name)) continue;
+      head = setAttr(head, name, value);
+    }
+  }
+  if (edit.style && jsx) head = setJsxStyle(head, edit.style);
+  else if (edit.style) {
     const map = parseStyle(attrOf(head, 'style'));
     for (const [k, v] of Object.entries(edit.style)) {
       const prop = k.trim().toLowerCase();

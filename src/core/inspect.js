@@ -18,7 +18,9 @@ export function treeExpression(selector, depth = 6, max = 400) {
     if (!root) return { error: 'No element matches ${String(selector || '').replace(/['\\]/g, '')}' };
     const out = [];
     const clean = (s) => (s || '').trim().replace(/\\s+/g, ' ');
-    const walk = (el, d) => {
+    const jsx = !!document.querySelector('#root [data-tl]');
+    // Wrappers drawn by a kit component cost no depth when the screen's own elements sit inside them.
+    const walk = (el, d, b = d) => {
       for (const c of el.children) {
         if (out.length >= ${max}) return;
         if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR)$/.test(c.tagName)) continue;
@@ -27,8 +29,11 @@ export function treeExpression(selector, depth = 6, max = 400) {
         const own = c.children.length === 0 ? clean(c.textContent).slice(0, 60) : '';
         const cls = typeof c.className === 'string' ? clean(c.className).split(' ').slice(0, 3).join('.') : '';
         const tl = c.getAttribute('data-tl');
-        out.push({ d, tag: c.tagName.toLowerCase(), cls, layer: c.getAttribute('data-layer') || c.getAttribute('layer-name') || '', text: own, w: Math.round(r.width), h: Math.round(r.height), line: tl ? parseInt(tl, 10) : null, kids: c.children.length });
-        if (d + 1 < ${depth} && c.tagName !== 'svg') walk(c, d + 1);
+        out.push({ d, tag: c.tagName.toLowerCase(), cls, layer: c.getAttribute('data-layer') || c.getAttribute('layer-name') || '', text: own, w: Math.round(r.width), h: Math.round(r.height), line: tl ? parseInt(tl, 10) : null, tl, kids: c.children.length });
+        // Inside a JSX screen, what a component draws on its own stays folded, unless the tree starts there.
+        const drawn = !tl && jsx && !c.querySelector('[data-tl]') && c !== root;
+        const budget = tl || drawn ? b + 1 : b;
+        if (budget < ${depth} && !drawn && c.tagName !== 'svg') walk(c, d + 1, budget);
         else if (c.children.length && c.tagName !== 'svg') out[out.length - 1].more = c.querySelectorAll('*').length;
       }
     };
@@ -88,13 +93,13 @@ export function stylesExpression(selector) {
   })()`;
 }
 
-/** The tree as indented lines: `div.card [Card] 320x180 :12 "Text"`. */
+/** The tree as indented lines: `div.card [Card] 320x180 @12:340 "Text"`, where `@line:offset` names the element for the node tools. */
 export function formatTree(item, r) {
   if (r.error) return r.error;
   const lines = [`${item.id}  (${item.kind}${item.kind === 'live' ? `, ${item.route || item.url}` : ''})`];
   for (const n of r.nodes) {
     const name = `${n.tag}${n.cls ? '.' + n.cls : ''}`;
-    lines.push(`${'  '.repeat(n.d + 1)}${name}${n.layer ? ` [${n.layer}]` : ''} ${n.w}x${n.h}${n.line ? ` :${n.line}` : ''}${n.text ? ` "${n.text}"` : ''}${n.more ? ` (+${n.more} inside)` : ''}`);
+    lines.push(`${'  '.repeat(n.d + 1)}${name}${n.layer ? ` [${n.layer}]` : ''} ${n.w}x${n.h}${n.tl ? ` @${n.tl}` : ''}${n.text ? ` "${n.text}"` : ''}${n.more ? ` (+${n.more} inside)` : ''}`);
   }
   if (r.truncated) lines.push('  … cut at 400 elements; pass a selector to look deeper');
   return lines.join('\n');

@@ -41,12 +41,19 @@ ${design}
 
 1. \`taste comments\` lists the open comments. Each gives the screen file, the
    line, and the element it is attached to.
-2. Make the change in that file. One screen is one file; keep the edit small.
-3. \`taste shot <item>\` writes a PNG. Open it and check your work before
-   moving on. \`taste shot <item> --selector ".card"\` shoots one element, and
-   \`taste inspect <item> [selector]\` prints the layer tree or the computed
-   styles of an element, with the tokens its values match.
-4. \`taste address <id> "what you changed"\` marks the comment for review.
+2. Read the screen. \`taste tool tree '{"items":["<item>"]}'\` prints its layer
+   tree; every element of the file carries an \`@line:offset\` that names it
+   for the node tools. Elements without one are drawn by a kit component.
+3. Make the change: in the file with your own tools, or with the node tools,
+   which find the element in the render and change only its tag
+   (\`taste_update_styles\`, \`taste_set_text\`, \`taste_write\`,
+   \`taste_move\`, \`taste_duplicate\`, \`taste_delete\`). Write one
+   visual group at a time.
+4. \`taste shot <item>\` writes a PNG. Open it and check your work before
+   moving on. \`taste shot <item> --selector "@12:340"\` shoots one element, and
+   \`taste_styles\` gives an element's computed styles with the tokens its
+   values match.
+5. \`taste address <id> "what you changed"\` marks the comment for review.
    Never close a comment yourself. The person closes it in review, or reopens
    it with a note that you will find in \`taste comments\`.
 
@@ -57,18 +64,25 @@ ${design}
   literals and contrast problems.
 - A new screen is a new file in a page folder; it appears on the canvas by
   itself. Its first line may set its size and name:
-  \`<!-- taste width=390 title="Home, mobile" -->\`.
+  \`<!-- taste width=390 title="Home, mobile" -->\` (\`// taste width=390\`
+  after the imports of a JSX screen).
 - The person may edit on the canvas: text, styles, and the tree itself
   (delete, duplicate, reorder, draw a rectangle or a line of text). Those
-  edits are written into the screen file as plain HTML (an inline \`style\`, a
-  \`class\`, a \`data-layer\` name), so read the file again before you change it,
-  and turn inline values into tokens or classes when you touch that element.
+  edits are written into the screen file as plain markup (an inline \`style\`,
+  a \`class\`, a \`data-layer\` or \`layer-name\`), so read the file again
+  before you change it, and turn inline values into tokens or classes when
+  you touch that element.
+- A change to a kit component changes every screen that uses it. Change one
+  instance with its props (\`taste_update_props\`), the component itself with
+  \`taste_component_write\`.
 - Start from the real thing. \`taste fork <live item>\` turns a running screen
   into a draft you can edit, with the app's own class names.
 - \`taste refs\` lists the reference images and notes of a page with their
   paths. Read the ones next to the screen you are working on.
-- Bringing a design back to the codebase: port the draft using the codebase's
-  components and classes (the draft already uses them), then run
+- Bringing a design back to the codebase: read exact values with
+  \`taste_code\` and \`taste_styles\` (never from a screenshot), port the
+  draft using the codebase's components and classes (a kit component may be
+  linked to its source with \`taste_component_link\`), then run
   \`taste sync\` so the live screens on the canvas show the result.
 
 ## Live sources
@@ -93,6 +107,8 @@ taste tokens [set|import|export|lint]
 taste refs [page]                 reference images and notes
 taste tidy [page]                 lay the screens out again in rows
 taste selection                   what the person has selected right now
+taste tools [name]                every MCP tool, or one tool's arguments
+taste tool <name> '{json}'        run any MCP tool from the shell
 \`\`\`
 
 ${NOTES_HEADING}

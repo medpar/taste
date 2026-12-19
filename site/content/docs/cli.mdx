@@ -33,7 +33,7 @@ named `<page>/<file>`, and a unique part of the name is enough:
 
 | Command | What it does |
 | --- | --- |
-| `taste shot <item\|page> [--scale 2] [--out file.png] [--selector ".card"]` | Render a screen, a page or one element to a PNG. |
+| `taste shot <item\|page> [--scale 2] [--out file.png] [--selector ".card"]` | Render a screen, a page or one element (a selector or `@line:offset`) to a PNG. |
 | `taste inspect <item> [selector] [--depth 6]` | The layer tree of a screen, or one element's computed styles and the tokens they match. |
 | `taste export <item\|page> [--format png\|pdf] [--scale 2]` | Save to `~/Downloads/Taste`. |
 | `taste sync [page]` | Capture live screens again and list what changed. |
@@ -64,3 +64,5 @@ named `<page>/<file>`, and a unique part of the name is enough:
 | `taste guide [--write]` | The agent guide for this project. |
 | `taste mcp` | Run the MCP server on stdio. |
 | `taste agents [install\|print]` | Register the MCP with your coding agents. |
+| `taste tools [name]` | Every MCP tool, or the arguments of one. |
+| `taste tool <name> '{json}'` | Run an MCP tool from the shell, such as `taste tool tree '{"items":["home"]}'`. Arguments may also be `--key value` flags. |

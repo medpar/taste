@@ -10,7 +10,7 @@ taste/
   AGENTS.md                  the guide for coding agents (generated, with a kept "Project notes" section)
   DESIGN.md                  the design system in prose, with tokens in the front matter (optional)
   pages/<page>/              one folder per page of the canvas
-    page.json                {"title": "Workspace", "order": 1}
+    page.json                {"title": "Workspace", "order": 1, "icon": "design", "divider": true}
     layout.json              where each item sits (written by the canvas)
     01-home.html             a draft screen
     02-list.tsx              a draft screen as a React component
@@ -18,6 +18,7 @@ taste/
     direction.note.md        a sticky note
     reference.png            a reference image (png, jpg, webp, gif, svg, avif)
   kit/                       components shared by JSX screens
+    links.json               where each component lives in the codebase (optional)
   tokens/<set>.tokens.json   design tokens, one file per set
   comments/c12.json          one review comment per file
   styles/*.css               CSS used by drafts: your own, and CSS captured by `taste fork`
@@ -26,6 +27,17 @@ taste/
 
 An item's id is `<page>/<file>`, for example `workspace/01-home.html`.
 Items are ordered by file name, so a numeric prefix sets the order.
+
+## page.json
+
+| Key | Meaning |
+| --- | --- |
+| `title` | The page's name. The folder name is used when it is missing. |
+| `order` | Its place in the page list, from 1. |
+| `icon` | An icon in the page list in place of the default one: `arrow`, `padlock`, `check`, `cross`, `info`, `question`, `design`, `vector`, `images`, `table`, `presentation`, `blueprint`, `swatches`, `bar-chart`, `line-chart`, `pie-chart` or `paper`. |
+| `divider` | `true` draws a separator above the page, grouping the pages below it. |
+
+All four are optional.
 
 ## taste.json
 
@@ -93,13 +105,20 @@ with Bring to front and Send to back; it is left out when it is 0.
 
 ## Edits made on the canvas
 
-A person can change the text, the inline style and the classes of an element
-in an HTML draft, and the text and classes in a JSX draft. The canvas writes
-the change into the screen file at the element's opening tag and nothing
-else: text replaces the element's own text, a style becomes part of its
-`style="..."` attribute, and classes replace `class` (or a literal
-`className`). Elements whose content mixes text and other elements, and
-classes computed in code, are left to an agent.
+A person (on the canvas) or an agent (with the node tools) can change the
+text, the inline style, the classes and other attributes of an element of a
+draft. The change is written into the screen file at the element's opening
+tag and nothing else: text replaces the element's own text, a style becomes
+part of its `style="..."` attribute in HTML or of its literal
+`style={{ ... }}` object in JSX (entries computed in code are kept as they
+are), and classes replace `class` (or a literal `className`). Elements whose
+content mixes text and other elements, and classes computed in code, are
+left to an agent's own edit of the file.
+
+Agents name elements by `@line:offset`, the place where the opening tag
+starts in the file, which `taste_tree` prints for each element. Taste reads
+it from a `data-tl` attribute it adds to every element when it serves a
+screen; the attribute is never written to the file.
 
 The canvas can also change the tree of a draft: delete an element, duplicate
 it, move it before or after a sibling, and insert a rectangle
@@ -110,6 +129,17 @@ names an element in the layer list, and an agent may keep, rename or drop it.
 
 Deleted items and pages are moved to `.cache/trash/<time>/`, so an undo on the
 canvas can bring them back.
+
+## kit/links.json
+
+```json
+{ "Button": { "filePath": "src/components/ui/button.tsx", "exportName": "Button" } }
+```
+
+Links a kit component to the component it mirrors in the codebase, so an
+agent porting a design uses the real one. `importSource` (a package or an
+import path) may replace or go with `filePath`; `exportName` is `default` for
+a default export.
 
 ## Comments
 

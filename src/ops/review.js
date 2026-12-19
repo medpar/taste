@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { counts, createComment, digest, listComments, replyComment, updateComment } from '../core/comments.js';
+import { counts, createComment, describeAnchor, digest, getComment, listComments, replyComment, updateComment } from '../core/comments.js';
 import { resolveItem } from '../core/project.js';
 import { allTokens, listSets } from '../core/tokens/store.js';
 import { TasteError } from '../core/util.js';
@@ -30,12 +30,52 @@ export async function status(project) {
   return lines.join('\n');
 }
 
-export function comments(project, { status: st = 'open', page, json } = {}) {
+/**
+ * Comments, filtered: by status, page, screen, author (who started the
+ * thread or anyone who wrote in it), text, newest first, and paged.
+ */
+export function comments(project, { status: st = 'open', page, item, author, participant, search, sort = 'page', limit, offset = 0, json } = {}) {
   const all = listComments(project);
-  const wanted = st === 'todo' ? all.filter((c) => c.status === 'open') : listComments(project, { status: st, page });
-  const list = page ? wanted.filter((c) => c.item?.startsWith(page + '/')) : wanted;
+  let list = st === 'todo' ? all.filter((c) => c.status === 'open') : listComments(project, { status: st === 'all' ? undefined : st, page });
+  if (page) list = list.filter((c) => c.item?.startsWith(page + '/'));
+  if (item) list = list.filter((c) => c.item === item || c.item?.includes(item));
+  if (author) list = list.filter((c) => c.author === author);
+  if (participant) list = list.filter((c) => c.author === participant || (c.thread || []).some((m) => m.by === participant));
+  if (search) {
+    const q = search.toLowerCase();
+    list = list.filter((c) => [c.body, ...(c.thread || []).map((m) => m.text)].some((t) => (t || '').toLowerCase().includes(q)));
+  }
+  if (sort === 'created' || sort === 'updated') list = [...list].sort((a, b) => String(b[sort]).localeCompare(String(a[sort])));
+  const total = list.length;
+  if (limit) list = list.slice(offset, offset + limit);
   if (json) return JSON.stringify(list, null, 2);
-  return digest(project, list, { all });
+  const more = total > offset + list.length ? `\n(${total - offset - list.length} more: pass offset ${offset + list.length})` : '';
+  return digest(project, list, { all }) + more;
+}
+
+/** One comment with its whole thread. */
+export function thread(project, { id }) {
+  const c = getComment(project, id);
+  const where = describeAnchor(c.anchor);
+  const lines = [`${c.id}  ${c.status}  on ${c.item}  by ${c.author}  ${c.created}`, ...(where.trim() ? [`  ${where}`] : []), '', c.body];
+  for (const m of c.thread || []) lines.push('', `${m.by}  ${m.at}${m.status ? `  → ${m.status}` : ''}`, m.text);
+  return lines.join('\n');
+}
+
+/** Everyone who wrote in a comment thread, with how many threads they started and replied in. */
+export function authors(project) {
+  const by = new Map();
+  for (const c of listComments(project)) {
+    const a = by.get(c.author) || { started: 0, replied: 0 };
+    a.started++;
+    by.set(c.author, a);
+    for (const who of new Set((c.thread || []).map((m) => m.by))) {
+      const b = by.get(who) || { started: 0, replied: 0 };
+      b.replied++;
+      by.set(who, b);
+    }
+  }
+  return [...by].map(([name, n]) => `${name}  started ${n.started}, replied in ${n.replied}`).join('\n') || 'No comments yet.';
 }
 
 const each = (ids, fn) => {

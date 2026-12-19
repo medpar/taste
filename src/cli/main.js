@@ -46,6 +46,11 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste tokens export [--format css|tailwind|dtcg|design-md|json] [--write|--out f]
   taste tokens lint                  contrast, duplicates, literals, unused
 
+  taste tools [name]                 every tool the MCP has, or one tool's arguments
+  taste tool <name> ['{json}']       run an MCP tool, such as
+                                     taste tool taste_tree '{"items":["home"]}'
+                                     (or pass arguments as --key value)
+
   taste guide [--write]              the agent guide for this project
   taste mcp                          run the MCP server on stdio
   taste agents [install|print]       register the MCP with your coding agents
@@ -97,10 +102,14 @@ async function run(argv) {
   if (cmd === 'agents') return (await import('../agents/install.js')).agents(args[0] || 'print');
   if (cmd === 'login') return (await import('./serve.js')).login(args[0]);
 
+  if (cmd === 'tools') return listTools(args[0]);
+
   const project = loadProject(flags.project);
   if (cmd === 'serve' || cmd === 'open') return (await import('./serve.js')).serve(project, { ...flags, open: cmd === 'open' && !flags['no-open'] });
 
   switch (cmd) {
+    case 'tool':
+      return runTool(project, args, flags);
     case 'status':
       return review.status(project);
     case 'comments':
@@ -150,6 +159,39 @@ async function run(argv) {
     default:
       throw new TasteError(`Unknown command "${cmd}". Run \`taste help\`.`);
   }
+}
+
+async function listTools(name) {
+  const { TOOLS } = await import('../mcp/tools.js');
+  if (!name) return TOOLS.map((t) => `${t.name.padEnd(24)} ${t.description.split(/(?<=\.)\s/)[0]}`).join('\n');
+  const t = TOOLS.find((x) => x.name === name || x.name === `taste_${name}`);
+  if (!t) throw new TasteError(`No tool "${name}". Run \`taste tools\`.`);
+  const props = Object.entries(t.inputSchema.properties || {}).map(([k, v]) => `  ${k}${t.inputSchema.required?.includes(k) ? '' : '?'}: ${[].concat(v.type || 'object').join('|')}${v.enum ? ` (${v.enum.filter(Boolean).join(', ')})` : ''}${v.description ? `  ${v.description}` : ''}`);
+  return [t.name, t.description, '', ...(props.length ? props : ['  no arguments'])].join('\n');
+}
+
+/** Runs an MCP tool from the shell: arguments as one JSON object, or as --key value flags. */
+async function runTool(project, args, flags) {
+  const { TOOLS } = await import('../mcp/tools.js');
+  const name = args[0];
+  const t = TOOLS.find((x) => x.name === name || x.name === `taste_${name}`);
+  if (!t) throw new TasteError(`No tool "${name}". Run \`taste tools\`.`);
+  let input = {};
+  if (args[1]) {
+    try {
+      input = JSON.parse(args.slice(1).join(' '));
+    } catch {
+      throw new TasteError(`Arguments must be one JSON object, such as '{"item": "home"}'.`);
+    }
+  }
+  for (const [k, v] of Object.entries(flags)) {
+    if (k === 'project') continue;
+    const type = [].concat(t.inputSchema.properties?.[k]?.type || 'string');
+    input[k] = type.includes('array') ? String(v).split(',') : type.includes('number') ? +v : type.includes('boolean') ? v !== 'false' : v;
+  }
+  const out = await t.run(project, input);
+  if (typeof out === 'string') return out;
+  return [out.text, ...(out.images || [])].join('\n');
 }
 
 export async function main(argv) {

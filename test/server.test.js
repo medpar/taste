@@ -49,8 +49,8 @@ test('speaks MCP over stdio', async (t) => {
   assert.equal((await next()).result.serverInfo.name, 'taste');
   send({ id: 2, method: 'tools/list' });
   const { tools } = (await next()).result;
-  assert.ok(tools.length <= 12, 'the tool list stays small');
-  assert.ok(JSON.stringify(tools).length < 6000, 'tool definitions stay cheap to load');
+  for (const name of ['taste_tree', 'taste_styles', 'taste_update_styles', 'taste_write', 'taste_move', 'taste_finish', 'taste_export', 'taste_set_tokens', 'taste_update_props']) assert.ok(tools.some((x) => x.name === name), name);
+  assert.ok(JSON.stringify(tools).length < 30000, 'tool definitions stay cheap to load');
   send({ id: 3, method: 'tools/call', params: { name: 'taste_status', arguments: {} } });
   assert.match((await next()).result.content[0].text, /app\/home\.html/);
 });

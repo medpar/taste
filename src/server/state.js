@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { listComponents } from '../core/components.js';
 import path from 'node:path';
 import { findChrome } from '../core/chrome.js';
 import { listComments } from '../core/comments.js';
@@ -49,5 +50,7 @@ export function buildState(ctx) {
     tokens: { sets: listSets(project), version: tokensVersion(project) },
     chrome: !!findChrome(),
     syncedAt: sync.$run || null,
+    working: [...(ctx.working?.keys() || [])],
+    components: listComponents(project).map((c) => ({ name: c.name, file: c.file, about: c.about, link: c.link, uses: c.uses.reduce((n, u) => n + u.count, 0), screens: c.uses.map((u) => u.item) })),
   };
 }

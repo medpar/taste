@@ -22,9 +22,30 @@ export function renamePage(project, page, title) {
   patchMeta(project, page, { title: title.trim() });
 }
 
-/** Writes the order of the pages, first to last. */
+/** Page icons, as the page list draws them. */
+export const ICONS = ['arrow', 'padlock', 'check', 'cross', 'info', 'question', 'design', 'vector', 'images', 'table', 'presentation', 'blueprint', 'swatches', 'bar-chart', 'line-chart', 'pie-chart', 'paper'];
+
+/** Sets a page's icon in the page list; null brings back the default one. */
+export function setPageIcon(project, page, icon) {
+  if (icon != null && !ICONS.includes(icon)) throw new TasteError(`Unknown icon "${icon}". One of: ${ICONS.join(', ')}.`);
+  patchMeta(project, page, { icon: icon || undefined });
+}
+
+/**
+ * Writes the order of the pages, first to last. The list may hold the string
+ * "divider" between pages: the page after it is drawn below a separator.
+ */
 export function orderPages(project, slugs) {
-  slugs.forEach((page, i) => patchMeta(project, page, { order: i + 1 }));
+  let order = 0;
+  let divider = false;
+  for (const entry of slugs) {
+    if (entry === 'divider' || entry?.type === 'divider') {
+      divider = order > 0;
+      continue;
+    }
+    patchMeta(project, entry, { order: ++order, divider: divider || undefined });
+    divider = false;
+  }
 }
 
 /** Moves a page to taste/.cache/trash. Returns the record `restorePage` takes. */

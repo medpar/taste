@@ -146,7 +146,7 @@ export class Shooter {
    * A full-resolution PNG for an agent to look at, or of one element of the
    * screen when `selector` is given. Returns its path.
    */
-  async full(item, { scale = 1, selector } = {}) {
+  async full(item, { scale = 1, selector, format = 'png', fit } = {}) {
     const page = await this.open(item);
     try {
       let clip;
@@ -154,10 +154,16 @@ export class Shooter {
         clip = await page.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: Math.max(1, r.width), height: Math.max(1, r.height) }; })()`);
         if (!clip) throw new TasteError(`No element matches "${selector}" in ${item.id}.`);
       }
-      const shot = await page.screenshot({ fullPage: item.kind !== 'live' || item.fullPage, format: 'png', scale, clip });
-      const file = this.file(selector ? `${item.id}~${sha1(selector).slice(0, 8)}` : item.id, 'png');
+      // A size to fit ("512w", "720p") becomes a scale once the box is known.
+      if (fit) {
+        const [w, h] = clip ? [clip.width, clip.height] : await page.eval('[document.documentElement.scrollWidth, document.documentElement.scrollHeight]');
+        scale = fit.unit === 'w' ? fit.n / w : fit.unit === 'h' ? fit.n / h : fit.n / Math.min(w, h);
+      }
+      const ext = format === 'jpg' || format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+      const shot = await page.screenshot({ fullPage: item.kind !== 'live' || item.fullPage, format: ext === 'jpg' ? 'jpeg' : ext, quality: ext === 'png' ? undefined : 92, scale, clip });
+      const file = this.file(selector ? `${item.id}~${sha1(selector).slice(0, 8)}` : item.id, ext);
       writeFile(file, shot.data);
-      return { path: file, width: Math.round(shot.width * scale), height: Math.round(shot.height * scale) };
+      return { path: file, width: Math.round(shot.width * scale), height: Math.round(shot.height * scale), scale };
     } finally {
       await page.close();
       this.scheduleClose();

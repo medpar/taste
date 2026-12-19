@@ -110,7 +110,7 @@ export function scan(project) {
       .map((f) => readItem(project, d.name, f.name))
       .filter(Boolean)
       .sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
-    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, items });
+    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, items });
   }
   return pages.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
 }
@@ -127,7 +127,9 @@ export function resolveItem(project, ref) {
   const norm = ref.replace(/^taste\/pages\//, '').replace(/^pages\//, '');
   const exact = all.find((i) => i.id === norm || i.path === ref);
   if (exact) return exact;
-  const hits = all.filter((i) => i.id.includes(norm));
+  let hits = all.filter((i) => i.id.includes(norm));
+  // "workspace/03" means the page workspace, not live-workspace: a match from the start of the id wins.
+  if (hits.length > 1 && hits.some((i) => i.id.startsWith(norm))) hits = hits.filter((i) => i.id.startsWith(norm));
   if (hits.length === 1) return hits[0];
   if (!hits.length) throw new TasteError(`No item matches "${ref}". Run \`taste status\` to list them.`);
   throw new TasteError(`"${ref}" matches ${hits.length} items: ${hits.slice(0, 6).map((i) => i.id).join(', ')}`);

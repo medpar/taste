@@ -1,0 +1,89 @@
+import * as canvas from '../../ops/canvas.js';
+import * as review from '../../ops/review.js';
+import { tokens } from '../../ops/tokens.js';
+import { ITEM, PAGE, bool, list, num, obj, str, strs } from './shared.js';
+
+const each = (ids, fn) => ids.map(fn).join('\n');
+
+/** The review loop, tokens and live screens: what only Taste has, next to Paper's comment and token tools. */
+export const REVIEW = [
+  {
+    name: 'taste_comments',
+    description: 'Review comments from the person, each with its screen, file line and element. Filters: status (default open), page, item, author, participant, search; sort by page or newest; limit and offset page through. authors=true lists who wrote instead.',
+    inputSchema: obj({
+      status: { type: 'string', enum: ['open', 'addressed', 'closed', 'all'] },
+      page: PAGE,
+      item: ITEM,
+      author: str('Only threads this person started, such as "you".'),
+      participant: str('Only threads this person wrote in.'),
+      search: str('Text in any message.'),
+      sort: { type: 'string', enum: ['page', 'created', 'updated'] },
+      limit: num('At most this many.'),
+      offset: num('Skip this many.'),
+      authors: bool('List the authors instead.'),
+    }),
+    run: (p, a) => (a.authors ? review.authors(p) : review.comments(p, a)),
+  },
+  {
+    name: 'taste_comment',
+    description: 'One comment with its whole thread.',
+    inputSchema: obj({ id: str('Such as c12.') }, ['id']),
+    run: (p, a) => review.thread(p, a),
+  },
+  {
+    name: 'taste_comment_update',
+    description: 'After changing a screen: action "address" with what changed (the person then reviews and closes it). "reply" asks or answers without changing status; "reopen" puts an addressed comment back to open. Never close comments yourself.',
+    inputSchema: obj({ ids: strs('Comment ids, such as ["c12"].'), action: { type: 'string', enum: ['address', 'reply', 'reopen'] }, text: str('What you changed, or your reply.') }, ['ids', 'action', 'text']),
+    run: (p, a) =>
+      a.action === 'address' ? review.address(p, a) : a.action === 'reopen' ? review.setStatus(p, { ids: a.ids, status: 'open', text: a.text, by: 'agent' }) : each(a.ids, (id) => review.reply(p, { id, text: a.text })),
+  },
+  {
+    name: 'taste_tokens',
+    description: 'Design tokens. action list (filter by name with * wildcards, groups such as color or space, format css|tailwind|dtcg|json|design-md), import (file or text), export (format, write=true saves it), lint (contrast, duplicates, literals, unused).',
+    inputSchema: obj(
+      {
+        action: { type: 'string', enum: ['list', 'import', 'export', 'lint'] },
+        filter: str('Name pattern, such as --color-* or text.'),
+        groups: strs('color, type, space, radius, shadow, motion, other.'),
+        format: { type: 'string', enum: ['css', 'tailwind', 'dtcg', 'json', 'design-md'] },
+        file: str('File to import.'),
+        text: str('CSS or JSON to import.'),
+        set: str('Token set to import into.'),
+        write: bool('Save the export into taste/tokens/export.'),
+      },
+      ['action'],
+    ),
+    run: (p, a) => tokens(p, { ...a, format: a.action === 'list' ? a.format || 'text' : a.format }),
+  },
+  {
+    name: 'taste_set_tokens',
+    description: 'Creates, changes, renames and deletes tokens in one call. value creates or changes one (var(--other) aliases); scope sets a mode such as ".dark"; newName renames; delete removes. Reuse tokens before adding new ones.',
+    inputSchema: obj(
+      {
+        tokens: list(
+          obj({ name: str('Such as --color-accent.'), value: { type: ['string', 'number'] }, scope: str('Mode selector, such as .dark.'), type: str('color, dimension, fontFamily, fontWeight, shadow, duration, easing or number. Inferred when left out.'), description: str('What it is for.'), newName: str('Rename to.'), delete: bool('Remove it.'), set: str('Token set, for a new token.') }, ['name']),
+        ),
+      },
+      ['tokens'],
+    ),
+    run: (p, a) => tokens(p, { action: 'batch', entries: a.tokens }),
+  },
+  {
+    name: 'taste_sync',
+    description: 'Captures the live screens of the running app again and lists which ones changed. Run after porting a design to the codebase to check the result.',
+    inputSchema: obj({ page: PAGE }),
+    run: (p, a) => canvas.sync(p, a),
+  },
+  {
+    name: 'taste_fork',
+    description: 'Turns a live screen into an editable HTML draft that uses the app\'s own classes: the starting point for redesigning an existing screen.',
+    inputSchema: obj({ item: str('A live screen.'), as: str('Name for the draft.') }, ['item']),
+    run: (p, a) => canvas.fork(p, { ref: a.item, as: a.as }),
+  },
+  {
+    name: 'taste_references',
+    description: 'Reference images and sticky notes the person put on the canvas, with file paths. Open the images on the page you are working on.',
+    inputSchema: obj({ page: PAGE }),
+    run: (p, a) => canvas.refs(p, a),
+  },
+];

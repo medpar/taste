@@ -8,10 +8,19 @@ import { TasteError, writeFile } from '../core/util.js';
 
 const DEFAULT_OUT = { css: 'tokens/export/tokens.css', tailwind: 'tokens/export/theme.css', dtcg: 'tokens/export/tokens.dtcg.json', json: 'tokens/export/tokens.json', 'design-md': 'DESIGN.md' };
 
-function list(project, { group, filter } = {}) {
+/** `*` matches any run of characters; a pattern without one matches anywhere in the name. */
+const matches = (pattern, name) => (pattern.includes('*') ? new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name) : name.includes(pattern));
+
+const pick = (project, { group, groups, filter }) => {
   let tokens = allTokens(project);
-  if (group) tokens = tokens.filter((t) => t.group === group);
-  if (filter) tokens = tokens.filter((t) => t.name.includes(filter));
+  const wanted = [group, ...(groups || [])].filter(Boolean);
+  if (wanted.length) tokens = tokens.filter((t) => wanted.includes(t.group) || wanted.includes(t.type));
+  if (filter) tokens = tokens.filter((t) => matches(filter, t.name));
+  return tokens;
+};
+
+function list(project, opts = {}) {
+  const tokens = pick(project, opts);
   if (!tokens.length) return 'No tokens. Import some: taste tokens import <file.css|file.json>';
   const lines = [];
   for (const g of GROUPS) {
@@ -27,8 +36,10 @@ function list(project, { group, filter } = {}) {
 }
 
 /** `taste tokens <action>`: list, set, rm, import, export, lint. */
-export async function tokens(project, { action = 'list', name, value, scope, set, type, description, file, text, replace, format = 'css', out, write, group, filter } = {}) {
-  if (action === 'list') return list(project, { group, filter });
+export async function tokens(project, { action = 'list', name, value, scope, set, type, description, file, text, replace, format = 'css', out, write, group, groups, filter, entries } = {}) {
+  if (action === 'list' && format && format !== 'css' && format !== 'text') return exportTokens(project, pick(project, { group, groups, filter }), format);
+  if (action === 'list') return list(project, { group, groups, filter });
+  if (action === 'batch') return batch(project, entries || []);
   if (action === 'set') {
     const t = setToken(project, { name, value, scope, set, type, description });
     return `${t.name}: ${scope ? `[${scope}] ${t.scopes?.[scope]}` : t.value}  (set ${t.set})`;
@@ -58,4 +69,42 @@ export async function tokens(project, { action = 'list', name, value, scope, set
   }
   if (action === 'lint') return lintReport(lintTokens(project, allTokens(project)));
   throw new TasteError('Usage: taste tokens [list|set|rm|import|export|lint]');
+}
+
+/**
+ * Creates, changes, renames and deletes tokens in one call. Each entry names
+ * a token; `value` creates or changes it, `newName` renames it, `delete`
+ * removes it. Errors are reported per entry.
+ */
+function batch(project, entries) {
+  if (!entries.length) throw new TasteError('Give at least one token.');
+  const out = [];
+  for (const e of entries) {
+    try {
+      const name = e.name.startsWith('--') ? e.name : `--${e.name}`;
+      const have = allTokens(project).find((t) => t.name === name && (!e.set || t.set === e.set));
+      if (e.delete) {
+        removeToken(project, name, e.set);
+        out.push(`${name}: deleted`);
+        continue;
+      }
+      if (e.newName) {
+        if (!have) throw new TasteError('no such token');
+        const to = e.newName.startsWith('--') ? e.newName : `--${e.newName}`;
+        setToken(project, { name: to, value: e.value ?? have.value, set: have.set, type: have.type, description: e.description ?? have.description });
+        for (const [scope, v] of Object.entries(have.scopes || {})) setToken(project, { name: to, value: v, scope, set: have.set });
+        removeToken(project, name, have.set);
+        out.push(`${name}: renamed to ${to}`);
+        continue;
+      }
+      if (e.value == null && e.description == null) throw new TasteError('give value, newName, description or delete');
+      // Paper's kinds (spacing, radius, fontSize…) are all dimensions here, so only Taste's own types pass through.
+      const type = ['color', 'easing', 'duration', 'fontFamily', 'fontWeight', 'dimension', 'number', 'shadow'].includes(e.type) ? e.type : undefined;
+      const t = setToken(project, { name, value: e.value != null ? String(e.value) : have?.value, scope: e.scope, set: e.set || have?.set, type, description: e.description });
+      out.push(`${t.name}: ${have ? 'updated' : 'created'} ${e.scope ? `[${e.scope}] ` : ''}${e.value ?? ''}`.trimEnd());
+    } catch (err) {
+      out.push(`${e.name}: error, ${err.message}`);
+    }
+  }
+  return out.join('\n');
 }

@@ -34,19 +34,70 @@ brings that guide up to date after you update Taste.
 
 ## MCP tools
 
+The MCP has every tool Paper's MCP has, mapped onto files, plus the review
+loop, live screens and token checks that only Taste has. Every tool also runs
+from the shell: `taste tools` lists them and `taste tool <name> '{json}'` runs
+one.
+
+An element is named by `@line:offset`: where its opening tag starts in the
+screen file. `taste_tree` prints it next to every element. A CSS selector
+works too.
+
+### Read
+
 | Tool | What it is for |
 | --- | --- |
-| `taste_status` | Pages, screens with their file paths, comment counts. Called first. |
+| `taste_status` | Pages, screens with their files and sizes, comment counts, tokens. Called first. |
 | `taste_guide` | How the `taste/` folder works and how to edit designs in it. |
-| `taste_comments` | Open comments, each with the screen file, line and element. |
-| `taste_comment_update` | Mark comments addressed with what changed, or reply. Never close. |
+| `taste_selection` | What you have selected on the canvas, with the element's `@line:offset`. |
+| `taste_tree` | The layer tree of screens, or of one element, as short text. |
+| `taste_children` | The direct children of elements, with their position in the parent. |
+| `taste_node_info` | Size, position, parent, children, text and file line of elements. |
+| `taste_styles` | Exact computed styles and the token each value matches. |
+| `taste_find` | Elements by text and computed style across screens, tokens included. |
+| `taste_code` | An element's markup from the file, or a React component made from it. |
 | `taste_screenshot` | Render a screen, or one element of it, to check the work. |
-| `taste_inspect` | The layer tree of a screen, or one element's computed styles and matching tokens. |
+| `taste_image` | The image an element shows, with its file. |
+| `taste_fonts` | Fonts in use and whether each one loads. |
+
+### Write
+
+| Tool | What it is for |
+| --- | --- |
+| `taste_create_screen` | A new HTML or JSX draft on a page. |
+| `taste_write` | New markup inside, before, after or in place of an element. |
+| `taste_update_styles` | Inline styles on many elements in one call, in HTML and JSX. |
+| `taste_set_text` | Plain or rich text of elements. |
+| `taste_set_attributes` | href, src, alt, aria and other attributes. |
+| `taste_rename` | Layer names. |
+| `taste_delete`, `taste_duplicate`, `taste_move` | Change the tree. |
+| `taste_finish` | Clear the "agent working" mark you see on screens being edited. |
+
+### Pages, files and components
+
+| Tool | What it is for |
+| --- | --- |
+| `taste_create_page`, `taste_update_pages`, `taste_arrange_pages` | Pages, their icons, order and dividers. |
+| `taste_export` | PNG, JPG, WebP, SVG or PDF (one or combined) in `~/Downloads/Taste`. |
+| `taste_add_live` | A live screen of a route of the running app. |
+| `taste_rename_screen`, `taste_move_screens` | Rename items or move them to another page. |
+| `taste_trash`, `taste_restore` | Move items to the trash and bring them back. |
+| `taste_note` | A sticky note for you on a page. |
+| `taste_projects`, `taste_open` | Canvases open on this machine; show a screen on yours. |
+| `taste_components`, `taste_component_write`, `taste_component_link` | The kit: read, write, and link a component to its source in the codebase. |
+| `taste_update_props` | Props of component instances, or back to their defaults. |
+
+### Review, tokens and live screens
+
+| Tool | What it is for |
+| --- | --- |
+| `taste_comments`, `taste_comment` | Comments with filters, search and paging; one whole thread. |
+| `taste_comment_update` | Mark comments addressed with what changed, reply or reopen. Never close. |
+| `taste_tokens` | List (with patterns and formats), import, export and lint tokens. |
+| `taste_set_tokens` | Create, change, rename and delete tokens in one call. |
 | `taste_sync` | Capture live screens again and list what changed. |
 | `taste_fork` | Turn a live screen into an editable draft. |
-| `taste_tokens` | List, set, import, export and check tokens. |
 | `taste_references` | The reference images and notes on the canvas. |
-| `taste_selection` | What you have selected on the canvas right now. |
 
 ## What a session looks like
 
@@ -70,5 +121,6 @@ The guide (`taste guide`) asks agents to:
   on the canvas;
 - use the project's tokens and classes, and fold inline styles you added
   into them when they touch that element;
-- check every change with a screenshot or `taste inspect`;
+- check every change with a screenshot or `taste_styles`, and call
+  `taste_finish` when they are done;
 - mark comments addressed, and leave closing them to you.

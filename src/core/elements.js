@@ -53,6 +53,52 @@ export function duplicateElement(project, id, { at, tag: name, version }) {
 }
 
 /**
+ * Inserts markup inside the element at `at` (as its last child), or before or
+ * after it, in `src`. Returns the new source and where the markup starts.
+ */
+function insertMarkup(src, at, tag, raw, where = 'inside', from = '') {
+  const end = elementEnd(src, at, tag);
+  const open = tagEnd(src, at);
+  if (where === 'inside' && (src[open - 1] === '/' || VOID.test(tag))) where = 'after';
+  if (where === 'before' || where === 'after') {
+    const indent = indentAt(src, at);
+    const markup = reindent(raw, from, indent);
+    const pos = where === 'before' ? at : end;
+    const own = ownsLine(src, at);
+    const text = where === 'before' ? markup + (own ? `\n${indent}` : ' ') : (own ? `\n${indent}` : ' ') + markup;
+    const offset = where === 'before' ? 0 : text.length - markup.length;
+    return { next: src.slice(0, pos) + text + src.slice(pos), pos: pos + offset };
+  }
+  // Inside: before the closing tag, one step deeper than the element.
+  const close = src.lastIndexOf('</', end - 1);
+  const childIndent = indentAt(src, at) + '  ';
+  const markup = reindent(raw, from, childIndent);
+  const closeOwnsLine = ownsLine(src, close);
+  const pos = closeOwnsLine ? lineStart(src, close) : close;
+  const text = closeOwnsLine ? `${childIndent}${markup}\n` : `\n${childIndent}${markup}\n${indentAt(src, at)}`;
+  const offset = closeOwnsLine ? childIndent.length : childIndent.length + 1;
+  return { next: src.slice(0, pos) + text + src.slice(pos), pos: pos + offset };
+}
+
+/** Moves the lines after the first from one indentation to another, so pasted or moved markup lines up. */
+function reindent(markup, from, to) {
+  const lines = markup.split('\n');
+  return lines.map((l, i) => (i === 0 || !l.trim() ? l : to + (l.startsWith(from) ? l.slice(from.length) : l.trimStart()))).join('\n');
+}
+
+/** The stretch an element occupies, widened to its whole line when it has the line to itself. */
+function span(src, at, tag) {
+  let start = at;
+  let end = elementEnd(src, at, tag);
+  const markupEnd = end;
+  if (ownsLine(src, at) && /^[ \t]*(\r?\n|$)/.test(src.slice(end))) {
+    start = lineStart(src, at);
+    end += /^[ \t]*\r?\n?/.exec(src.slice(end))[0].length;
+  }
+  return { start, end, markup: src.slice(at, markupEnd) };
+}
+
+/**
  * Inserts markup inside the element (as its last child), or before or after it.
  * Returns where the new markup starts, so the canvas can select it.
  */
@@ -61,29 +107,53 @@ export function insertElement(project, id, { at, tag: name, version, html, where
   const markup = String(html || '').trim();
   if (!/^<[a-zA-Z]/.test(markup)) throw new TasteError('Only an element can be inserted.');
   const newTag = /^<([a-zA-Z][\w:.-]*)/.exec(markup)[1];
+  const r = insertMarkup(src, at, tagAt(src, at, name), markup, where, '');
+  return write(abs, src, r.next, r.pos, newTag);
+}
+
+/** Adds markup at the end of an HTML fragment, or before </body> in a full document: the screen's top level. A JSX screen has one root, so new markup goes inside it instead. */
+export function appendToScreen(project, id, { html, version }) {
+  const { abs, src } = openDraft(project, id, version);
+  const markup = String(html || '').trim();
+  if (!/^<[a-zA-Z]/.test(markup)) throw new TasteError('Only an element can be inserted.');
+  const body = src.search(/<\/body\s*>/i);
+  const pos = body >= 0 ? body : src.replace(/\s*$/, '').length;
+  const text = (src.slice(0, pos).endsWith('\n') ? '' : '\n') + markup + '\n';
+  return write(abs, src, src.slice(0, pos) + text + src.slice(pos), pos + text.indexOf('<'), /^<([a-zA-Z][\w:.-]*)/.exec(markup)[1]);
+}
+
+/**
+ * Moves elements, in document order, before or after another one, or inside
+ * it as its last children. The markup moves as it is, re-indented to its new
+ * place. `from` lists the elements to move: `[{at, tag}]`.
+ */
+export function moveElements(project, id, { from, to, where = 'after', version }) {
+  const { abs, src } = openDraft(project, id, version);
+  const destTag = tagAt(src, to.at, to.tag);
+  const spans = from.map((f) => ({ ...span(src, f.at, tagAt(src, f.at, f.tag)), at: f.at })).sort((a, b) => a.start - b.start);
+  for (const s of spans) if (to.at >= s.at && to.at < s.end) throw new TasteError('An element cannot move inside itself.');
+  let rest = src;
+  let dest = to.at;
+  for (const s of [...spans].reverse()) {
+    rest = rest.slice(0, s.start) + rest.slice(s.end);
+    if (dest >= s.end) dest -= s.end - s.start;
+  }
+  const indent = indentAt(src, spans[0].at);
+  // Each element's lines are made relative to its own indentation before they are joined.
+  const markup = spans.map((s) => reindent(s.markup, indentAt(src, s.at), indent)).join(`\n${indent}`);
+  const r = insertMarkup(rest, dest, destTag, markup, where, indent);
+  return write(abs, src, r.next, r.pos, /^<([a-zA-Z][\w:.-]*)/.exec(markup)[1]);
+}
+
+/** Puts new markup in place of an element. */
+export function replaceElement(project, id, { at, tag: name, html, version }) {
+  const { abs, src } = openDraft(project, id, version);
+  const markup = String(html || '').trim();
+  if (!/^<[a-zA-Z<]/.test(markup)) throw new TasteError('Only elements can replace an element.');
   const tag = tagAt(src, at, name);
   const end = elementEnd(src, at, tag);
-  const open = tagEnd(src, at);
-  if (where === 'inside' && (src[open - 1] === '/' || VOID.test(tag))) where = 'after';
-
-  let pos;
-  let text;
-  if (where === 'before' || where === 'after') {
-    const indent = indentAt(src, at);
-    pos = where === 'before' ? at : end;
-    const own = ownsLine(src, at);
-    text = where === 'before' ? markup + (own ? `\n${indent}` : ' ') : (own ? `\n${indent}` : ' ') + markup;
-    const offset = where === 'before' ? 0 : text.length - markup.length;
-    return write(abs, src, src.slice(0, pos) + text + src.slice(pos), pos + offset, newTag);
-  }
-  // Inside: before the closing tag, one step deeper than the element.
-  const close = src.lastIndexOf('</', end - 1);
-  const childIndent = indentAt(src, at) + '  ';
-  const closeOwnsLine = ownsLine(src, close);
-  pos = closeOwnsLine ? lineStart(src, close) : close;
-  text = closeOwnsLine ? `${childIndent}${markup}\n` : `\n${childIndent}${markup}\n${indentAt(src, at)}`;
-  const offset = closeOwnsLine ? childIndent.length : childIndent.length + 1;
-  return write(abs, src, src.slice(0, pos) + text + src.slice(pos), pos + offset, newTag);
+  const text = reindent(markup, '', indentAt(src, at));
+  return write(abs, src, src.slice(0, at) + text + src.slice(end), at, /^<([a-zA-Z][\w:.-]*)/.exec(markup)?.[1] || null);
 }
 
 /** Swaps two sibling elements, which is how an element moves earlier or later among its siblings. */

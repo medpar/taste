@@ -142,9 +142,13 @@ taste inspect <screen> [sel]   the layer tree, or one element's styles and token
 taste sync                     capture live screens again, list what changed
 taste fork <live screen>       an editable draft from a running screen
 taste tokens [set|import|export|lint]
+taste tools                    the 46 MCP tools: read, write, pages, export, kit, review
 ```
 
-See [Agents](https://medpar.github.io/taste/docs/agents/) and the
+The MCP covers every tool of Paper's MCP, mapped onto files: read a screen as
+a layer tree, find elements by text or token, change styles, text and the
+tree element by element, create pages and screens, export, and edit the
+component kit. See [Agents](https://medpar.github.io/taste/docs/agents/) and the
 [command reference](https://medpar.github.io/taste/docs/cli/).
 
 ## More
