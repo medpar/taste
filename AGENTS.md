@@ -41,6 +41,7 @@ decide most questions:
 | `ui/` | The canvas. Plain ES modules and CSS, served as they are. |
 | `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), modes and commands (`view.js`), the comment and note tools. |
 | `ui/js/panels/` | Toolbar, sidebar, and the right panel's tabs: comments, review, tokens, inspect. |
+| `ui/home.html`, `ui/js/home/` | Your designs: the dashboard the Mac app opens on and `taste home` serves. Its list is `~/.taste/projects.json` (`src/core/home.js`), its server `src/server/home.js`. |
 | `ui/js/frame/agent.js` | The script injected into every artboard iframe (hit-testing, anchors, size). |
 | `mac/` | The macOS shell: a small Swift app around the same canvas. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |

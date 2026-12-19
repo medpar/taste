@@ -18,12 +18,40 @@ const port = 4617;
 const base = `http://127.0.0.1:${port}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const project = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-shots-'));
-fs.cpSync(path.join(root, 'examples/demo'), project, { recursive: true, filter: (src) => !src.includes(`${path.sep}.cache`) });
-const taste = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/taste.js'), ...args, '--project', project], { encoding: 'utf8' });
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-shots-'));
+// The list of your designs is the scratch one, never the list of whoever runs this.
+const env = { ...process.env, TASTE_HOME: path.join(scratch, 'home') };
+const copyDemo = (name, title, keep = () => true) => {
+  const dir = path.join(scratch, name);
+  fs.cpSync(path.join(root, 'examples/demo'), dir, { recursive: true, filter: (src) => !src.includes(`${path.sep}.cache`) && keep(path.relative(path.join(root, 'examples/demo/taste/pages'), src)) });
+  const config = path.join(dir, 'taste/taste.json');
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf8')), name: title }, null, 2));
+  return dir;
+};
+const project = copyDemo('tidewater', 'Tidewater');
+const taste = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/taste.js'), ...args, '--project', project], { encoding: 'utf8', env });
 taste('add', 'note', 'app', 'Dispatch reads this from across the room. Times first.');
 
-const server = spawn(process.execPath, [path.join(root, 'bin/taste.js'), 'serve', '--project', project, '--port', String(port), '--strict-port'], { stdio: 'ignore' });
+// Two more designs for the dashboard: one whose first screen is a form, one that is only a moodboard.
+const berth = copyDemo('berth-planner', 'Berth planner', (rel) => !/^app[\\/]0[13]-/.test(rel));
+const board = copyDemo('harbour-moodboard', 'Harbour moodboard', (rel) => !/^app\b/.test(rel));
+{
+  const warm = spawn(process.execPath, [path.join(root, 'bin/taste.js'), 'serve', '--project', berth, '--port', '0'], { stdio: 'ignore', env });
+  const thumb = path.join(berth, 'taste/.cache/shots/app/02-berth-settings.html.webp');
+  for (let i = 0; i < 150 && !fs.existsSync(thumb); i++) await sleep(200);
+  warm.kill();
+  const ago = (days) => new Date(Date.now() - days * 864e5);
+  for (const [dir, days] of [
+    [berth, 2],
+    [board, 9],
+  ]) {
+    for (const f of fs.readdirSync(path.join(dir, 'taste'), { recursive: true })) fs.utimesSync(path.join(dir, 'taste', f), ago(days), ago(days));
+  }
+  fs.mkdirSync(env.TASTE_HOME, { recursive: true });
+  fs.writeFileSync(path.join(env.TASTE_HOME, 'projects.json'), JSON.stringify({ [berth]: { opened: ago(1).toISOString() }, [board]: { opened: ago(6).toISOString() } }));
+}
+
+const server = spawn(process.execPath, [path.join(root, 'bin/taste.js'), 'serve', '--project', project, '--port', String(port), '--strict-port'], { stdio: 'ignore', env });
 for (let i = 0; i < 50; i++) {
   if (await fetch(`${base}/api/ping`).then((r) => r.ok, () => false)) break;
   await sleep(200);
@@ -135,10 +163,15 @@ try {
       fs.writeFileSync(path.join(out, `${name}-${scheme}.webp`), shot.data);
       console.log(`${name}-${scheme}.webp`);
     }
+    // Your designs, as the canvas serves it.
+    await page.goto(`${base}/home`, { settle: 1200 });
+    const shot = await page.screenshot({ format: 'webp', quality: 90, scale: 2 });
+    fs.writeFileSync(path.join(out, `home-${scheme}.webp`), shot.data);
+    console.log(`home-${scheme}.webp`);
   }
   await page.close();
 } finally {
   await browser.close?.();
   server.kill();
-  fs.rmSync(project, { recursive: true, force: true });
+  fs.rmSync(scratch, { recursive: true, force: true });
 }

@@ -35,6 +35,9 @@ function jsonConfig(file, entry = { command: COMMAND, args: ARGS }) {
 
 const quote = (s) => JSON.stringify(s);
 
+/** Whether a JSON config already lists the server. */
+const listed = (file) => !!readJSON(file, {})?.mcpServers?.taste;
+
 const AGENTS = [
   {
     name: 'Claude Code',
@@ -49,6 +52,7 @@ const AGENTS = [
       return 'registered';
     },
     manual: `claude mcp add taste -s user -- ${COMMAND} ${ARGS.join(' ')}`,
+    registered: () => listed(home('.claude.json')),
   },
   {
     name: 'Codex',
@@ -65,27 +69,49 @@ const AGENTS = [
       writeFile(file, next);
       return re.test(text) ? 'updated' : 'registered';
     },
+    registered: () => exists(home('.codex', 'config.toml')) && /^\[mcp_servers\.taste\]/m.test(fs.readFileSync(home('.codex', 'config.toml'), 'utf8')),
     manual: `add to ~/.codex/config.toml:\n    [mcp_servers.taste]\n    command = ${quote(COMMAND)}\n    args = [${ARGS.map(quote).join(', ')}]`,
   },
   {
     name: 'Gemini CLI',
     present: () => exists(home('.gemini')),
     install: () => jsonConfig(home('.gemini', 'settings.json')),
+    registered: () => listed(home('.gemini', 'settings.json')),
     manual: 'add "taste" under mcpServers in ~/.gemini/settings.json',
   },
   {
     name: 'Antigravity',
     present: () => exists(home('.gemini', 'antigravity')),
     install: () => jsonConfig(home('.gemini', 'antigravity', 'mcp_config.json')),
+    registered: () => listed(home('.gemini', 'antigravity', 'mcp_config.json')),
     manual: 'add "taste" under mcpServers in ~/.gemini/antigravity/mcp_config.json',
   },
   {
     name: 'Cursor',
     present: () => exists(home('.cursor')),
     install: () => jsonConfig(home('.cursor', 'mcp.json')),
+    registered: () => listed(home('.cursor', 'mcp.json')),
     manual: 'add "taste" under mcpServers in ~/.cursor/mcp.json',
   },
 ];
+
+/** The agents on this machine and whether each one has Taste, for the dashboard's settings. */
+export function agentList() {
+  return AGENTS.map((a) => {
+    let registered = false;
+    try {
+      registered = !!a.registered();
+    } catch {}
+    return { name: a.name, present: !!a.present(), registered };
+  });
+}
+
+/** Registers Taste with one agent. */
+export function connectAgent(name) {
+  const a = AGENTS.find((x) => x.name === name);
+  if (!a) throw new Error(`No agent called ${name}.`);
+  return a.install();
+}
 
 export function agents(action = 'print') {
   const json = JSON.stringify({ mcpServers: { taste: { command: COMMAND, args: ARGS } } }, null, 2);

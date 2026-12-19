@@ -2,13 +2,14 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { launch } from '../core/chrome.js';
 import { TasteError } from '../core/util.js';
-import { running } from '../server/daemon.js';
+import { background, running } from '../server/daemon.js';
 import { startServer } from '../server/index.js';
+import { startHome } from '../server/home.js';
+import { seed } from '../core/home.js';
 
-const openUrl = (url) => spawn(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open', [url], { stdio: 'ignore', detached: true, shell: process.platform === 'win32' }).unref();
+export const openUrl = (url) => spawn(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open', [url], { stdio: 'ignore', detached: true, shell: process.platform === 'win32' }).unref();
 
 /** The Mac app, when it is installed. */
 export function macApp() {
@@ -18,21 +19,6 @@ export function macApp() {
 
 /** How long a canvas started for a window stays up with no window connected to it. */
 const IDLE_MS = +process.env.TASTE_IDLE_MS || 30000;
-
-/**
- * Starts the canvas server on its own, apart from this command, and answers with its URL.
- * It leaves by itself once no window has been connected for a while.
- */
-async function background(project) {
-  const cli = fileURLToPath(new URL('../../bin/taste.js', import.meta.url));
-  spawn(process.execPath, [cli, 'serve', '--project', project.repo, '--port', '0', '--exit-when-idle'], { stdio: 'ignore', detached: true, cwd: project.repo }).unref();
-  for (let waited = 0; waited < 10000; waited += 100) {
-    await new Promise((r) => setTimeout(r, 100));
-    const url = await running(project.root);
-    if (url) return url;
-  }
-  throw new TasteError('The canvas server did not start. Run `taste serve` to see why.');
-}
 
 /** `taste serve` and `taste open`. Never resolves while the server runs. */
 export async function serve(project, flags) {
@@ -83,4 +69,30 @@ export async function login(url) {
   console.log('Sign in in the Chrome window that opened, then close it. Live screens will be captured with that session.');
   await new Promise((r) => browser.process.on('exit', r));
   return 'Session saved.';
+}
+
+/** `taste open` outside a project: the Mac app, which opens on your designs, or the dashboard in a browser. */
+export async function openHome(flags) {
+  const app = flags.browser ? null : macApp();
+  if (!app) return home(flags);
+  spawn('open', ['-a', app], { stdio: 'ignore', detached: true }).unref();
+  return 'No taste folder here, so Taste opened on your designs. Run `taste init` to start one in this project.';
+}
+
+/** `taste home`: the dashboard of your designs. `--add <dir>` lists projects it does not know yet. Never resolves. */
+export async function home(flags) {
+  seed([].concat(flags.add || []).filter((d) => typeof d === 'string'));
+  const ctx = await startHome({ port: flags.port !== undefined ? +flags.port : 4650 });
+  console.log(`TASTE_URL ${ctx.url}`);
+  console.log(`Your designs: ${ctx.url}   (Ctrl+C to stop)`);
+  if (!flags['no-open']) openUrl(ctx.url);
+  const stop = async () => {
+    setTimeout(() => process.exit(0), 2000).unref();
+    await ctx.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  if (flags['exit-with-parent']) process.stdin.on('end', stop).resume();
+  await new Promise(() => {});
 }

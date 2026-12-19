@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { init } from '../core/init.js';
-import { loadProject } from '../core/project.js';
+import { findRoot, loadProject } from '../core/project.js';
 import { TasteError } from '../core/util.js';
 import * as canvas from '../ops/canvas.js';
 import * as review from '../ops/review.js';
@@ -17,6 +17,9 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste init [--name <name>]         create taste/ in this project
   taste open [--browser]             open the canvas: the Mac app if installed, else a browser tab
   taste serve [--port 4600]          run the canvas server in the foreground
+  taste home [--no-open]             your designs: every project opened here, to
+                                     open, archive or delete, and settings. Also
+                                     what \`taste open\` shows outside a project
 
   taste status                       pages, screens and comment counts
   taste comments [--status open|addressed|closed|all] [--page <p>] [--json]
@@ -88,9 +91,11 @@ function parse(argv) {
     const tokenName = (pos[0] === 'tokens' && ['set', 'rm', 'rename'].includes(pos[1]) && pos.length === 2) || (pos[0] === 'tokens' && pos[1] === 'rename' && pos.length === 3) || (pos[0] === 'tokens' && pos[1] === 'set' && pos.length === 3 && a.startsWith('--') && !['--scope', '--set', '--type'].includes(a));
     if (a.startsWith('--') && a.length > 2 && !tokenName) {
       const [k, v] = a.slice(2).split(/=(.*)/s);
-      if (v !== undefined) flags[k] = v;
+      // --add may be given more than once.
+      const set = (val) => (flags[k] = k === 'add' && typeof flags[k] === 'string' ? [].concat(flags[k], val) : k === 'add' && Array.isArray(flags[k]) ? [...flags[k], val] : val);
+      if (v !== undefined) set(v);
       else if (BOOLEAN.has(k) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) flags[k] = true;
-      else flags[k] = argv[++i];
+      else set(argv[++i]);
     } else pos.push(a);
   }
   return { pos, flags };
@@ -119,9 +124,12 @@ async function run(argv) {
   if (cmd === 'mcp') return (await import('../mcp/server.js')).serve(flags.project);
   if (cmd === 'agents') return (await import('../agents/install.js')).agents(args[0] || 'print');
   if (cmd === 'login') return (await import('./serve.js')).login(args[0]);
+  if (cmd === 'home') return (await import('./serve.js')).home(flags);
 
   if (cmd === 'tools') return listTools(args[0]);
 
+  // Outside a project, `taste open` shows your designs instead.
+  if (cmd === 'open' && !findRoot(flags.project || process.env.TASTE_PROJECT || process.cwd())) return (await import('./serve.js')).openHome(flags);
   const project = loadProject(flags.project);
   if (cmd === 'serve' || cmd === 'open') return (await import('./serve.js')).serve(project, { ...flags, open: cmd === 'open' && !flags['no-open'] });
 

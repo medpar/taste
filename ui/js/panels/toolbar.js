@@ -64,6 +64,23 @@ function zoomMenu(e) {
   ]);
 }
 
+const native = () => document.documentElement.classList.contains('native') && window.webkit?.messageHandlers?.taste;
+
+/** Your designs: the app opens its home window; a browser goes to the dashboard this server also serves. */
+export function goHome() {
+  if (native()) window.webkit.messageHandlers.taste.postMessage('home');
+  else location.assign('/home');
+}
+
+function projectMenu(e) {
+  menu(e.currentTarget, [
+    { label: 'Your designs', kbd: native() ? '⇧⌘H' : '', run: goHome },
+    { label: native() || navigator.platform.startsWith('Mac') ? 'Show in Finder' : 'Show folder', run: () => attempt(() => api('POST', '/api/reveal', {})) },
+    '-',
+    { label: 'Documentation', run: () => open('https://medpar.github.io/taste/docs', '_blank', 'noopener') },
+  ]);
+}
+
 function render() {
   const bar = document.getElementById('bar');
   const app = document.getElementById('app');
@@ -75,7 +92,7 @@ function render() {
       'div.bar-start',
       {},
       h('button.icon-btn', { title: 'Pages  ⌘\\', 'aria-label': 'Toggle pages', 'aria-pressed': String(!app.classList.contains('no-left')), onclick: () => (toggleSide('left'), render()) }, icon('left')),
-      h('div.bar-title', {}, h('b', {}, S.project?.name || 'Taste'), h('span', {}, page()?.title || '')),
+      h('button.bar-title', { title: 'Project', 'aria-haspopup': 'menu', onclick: projectMenu }, h('b', {}, S.project?.name || 'Taste'), icon('down', 12), h('span', {}, page()?.title || '')),
     ),
     h(
       'div.seg.seg-icons',

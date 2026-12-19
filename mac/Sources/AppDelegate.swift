@@ -2,6 +2,7 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var windows: [CanvasWindow] = []
+    private var home: HomeWindow?
     private let recentMenu = NSMenu(title: "Open Recent")
     private var openedFromLaunch = false
 
@@ -22,13 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         // `open -a Taste <folder>` delivers the folder through application(_:open:) just after launch.
+        // Opened on its own, Taste starts on your designs.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             guard !self.openedFromLaunch, self.windows.isEmpty else { return }
-            if let last = self.recents.first(where: { self.hasTaste($0) }) {
-                self.open(URL(fileURLWithPath: last))
-            } else {
-                self.chooseProject(nil)
-            }
+            self.showHome(nil)
         }
     }
 
@@ -38,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { chooseProject(nil) }
+        if !flag { showHome(nil) }
         return true
     }
 
@@ -46,12 +44,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         for w in windows { w.close() }
+        home?.close()
     }
 
     // MARK: projects
 
     private func hasTaste(_ path: String) -> Bool {
         FileManager.default.fileExists(atPath: path + "/taste/taste.json") || FileManager.default.fileExists(atPath: path + "/taste.json")
+    }
+
+    /// Your designs. The first time, the projects the app opened before are added to the list.
+    @objc func showHome(_ sender: Any?) {
+        if home == nil {
+            let seeded = UserDefaults.standard.bool(forKey: "homeSeeded")
+            let h = HomeWindow(seed: seeded ? [] : recents.filter { hasTaste($0) })
+            if !seeded { UserDefaults.standard.set(true, forKey: "homeSeeded") }
+            h.onOpen = { [weak self] url in self?.open(url) }
+            h.onChoose = { [weak self] create in create ? self?.newDesign(nil) : self?.chooseProject(nil) }
+            home = h
+        }
+        home?.show()
+    }
+
+    /// Adds a taste folder to a project, the way `taste init` does. Answers whether it did.
+    private func create(in dir: URL) -> Bool {
+        switch Server.run(["init", "--project", dir.path], in: dir) {
+        case .success:
+            return true
+        case .failure(let failure):
+            let alert = NSAlert()
+            alert.messageText = "Taste could not add a taste folder to \(dir.lastPathComponent)"
+            alert.informativeText = failure.message
+            alert.runModal()
+            return false
+        }
     }
 
     private func open(_ url: URL) {
@@ -64,26 +90,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             existing.revive()
             return
         }
-        guard hasTaste(dir.path) else {
+        if !hasTaste(dir.path) {
             let alert = NSAlert()
             alert.messageText = "\(dir.lastPathComponent) has no taste folder yet"
-            alert.informativeText = "Run this in the project first:\n\ntaste init"
-            alert.runModal()
-            return
+            alert.informativeText = "Taste keeps a project's designs in a taste folder inside it, which you commit with your code."
+            alert.addButton(withTitle: "Add a Taste Folder")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn, create(in: dir) else { return }
         }
         let w = CanvasWindow(project: dir)
         w.onClose = { [weak self] closed in self?.windows.removeAll { $0 === closed } }
+        w.onHome = { [weak self] in self?.showHome(nil) }
         windows.append(w)
         recents = [dir.path] + recents.filter { $0 != dir.path }
+        // The canvas lists the project as it starts; the list shows it a moment later.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.home?.refresh() }
     }
 
-    @objc func chooseProject(_ sender: Any?) {
+    private func pickFolder(message: String, prompt: String) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = "Choose a project that has a taste folder"
-        panel.prompt = "Open"
-        if panel.runModal() == .OK, let url = panel.url { open(url) }
+        panel.canCreateDirectories = true
+        panel.message = message
+        panel.prompt = prompt
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    @objc func chooseProject(_ sender: Any?) {
+        if let url = pickFolder(message: "Choose a project that has a taste folder", prompt: "Open") { open(url) }
+    }
+
+    /// A design for a project: the folder gets a taste folder if it has none, then opens.
+    @objc func newDesign(_ sender: Any?) {
+        guard let url = pickFolder(message: "Choose the project to design for. Taste adds a taste folder to it.", prompt: "Create") else { return }
+        if !hasTaste(url.path), !create(in: url) { return }
+        open(url)
     }
 
     @objc func openRecent(_ sender: NSMenuItem) {
@@ -93,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func clearRecents(_ sender: Any?) { recents = [] }
 
     @objc func reload(_ sender: Any?) {
+        if home?.window.isKeyWindow == true { home?.refresh() }
         windows.first { $0.window.isKeyWindow }?.reload()
     }
 
@@ -150,12 +193,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             m.addItem(withTitle: "Quit Taste", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
         add("File") { m in
+            m.addItem(mine("New Design…", #selector(newDesign(_:)), "n"))
             m.addItem(mine("Open Project…", #selector(chooseProject(_:)), "o"))
             let recent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
             recentMenu.delegate = self
             recent.submenu = recentMenu
             m.addItem(recent)
             m.addItem(.separator())
+            m.addItem(mine("Your Designs", #selector(showHome(_:)), "h", [.command, .shift]))
             m.addItem(mine("Show Project in Finder", #selector(revealProject(_:)), "r", [.command, .shift]))
             m.addItem(.separator())
             m.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")

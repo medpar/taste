@@ -9,6 +9,7 @@ final class CanvasWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WK
     private var server = Server()
     private let status = NSTextField(labelWithString: "")
     var onClose: ((CanvasWindow) -> Void)?
+    var onHome: (() -> Void)?
 
     init(project: URL) {
         self.project = project
@@ -166,6 +167,8 @@ final class CanvasWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WK
             window.performDrag(with: event)
         } else if what == "zoom" {
             window.zoom(nil)
+        } else if what == "home" {
+            onHome?()
         }
     }
 

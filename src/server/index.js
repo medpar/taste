@@ -9,6 +9,8 @@ import { agentState } from '../core/handoff.js';
 import { versionTracker } from '../core/versions.js';
 import { handleApi, handleEvents } from './api.js';
 import { register, unregister } from './daemon.js';
+import { remember } from '../core/home.js';
+import { handleHome, isHomePath } from './home.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
 import { notFound, send, sendFile, sendFiles, text } from './respond.js';
 import { Shooter } from './shots.js';
@@ -43,6 +45,8 @@ async function handle(ctx, req, res) {
   if (req.method !== 'GET' && origin && new URL(origin).port !== String(ctx.port)) return send(res, 403, 'Forbidden');
 
   if (p === '/api/events') return handleEvents(ctx, req, res);
+  // The dashboard rides along, so a canvas in a browser can go back to your designs.
+  if (isHomePath(p)) return handleHome(req, res, url);
   if (p.startsWith('/api/')) return handleApi(ctx, req, res, url);
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
 
@@ -116,7 +120,13 @@ export async function startServer(opts) {
   ctx.versions = opts.noWatch ? null : versionTracker(ctx.project);
   const watcher = opts.noWatch ? null : watch(ctx);
   ctx.watchInputs = watcher?.watchInputs;
-  if (!opts.ephemeral) register(ctx.project.root, ctx.port);
+  if (!opts.ephemeral) {
+    register(ctx.project.root, ctx.port);
+    // The dashboard lists every project opened here.
+    try {
+      remember(ctx.project.repo);
+    } catch {}
+  }
   ctx.shooter.refresh();
 
   // Whether an agent waits for comments, and what was sent to it: the canvas shows both.

@@ -1,0 +1,128 @@
+import { attempt, dialog, h, menu, mount, toast } from '../dom.js';
+import { icon } from '../icons.js';
+import { initTips } from '../tips.js';
+import { api, cards, openDesign, rows } from './designs.js';
+import { isNative, post } from './native.js';
+import { settings } from './settings.js';
+
+/**
+ * The dashboard: every design opened on this computer, the archive, and
+ * settings. The view lives in the URL's hash, so the browser's back works.
+ */
+
+const state = { designs: [], version: '', store: '~/.taste', query: '', loaded: false };
+const VIEW_KEY = 'taste.home.view';
+let layout = localStorage.getItem(VIEW_KEY) || 'grid';
+
+const view = () => (['archive', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'recents');
+
+async function load() {
+  const r = await attempt(() => api('GET', '/api/home'));
+  if (r) Object.assign(state, r, { loaded: true });
+  render();
+}
+
+function pathDialog(create) {
+  const input = h('input.input', { placeholder: '/Users/you/code/my-app', 'aria-label': 'Project folder', spellcheck: false });
+  const go = async () => {
+    const path = input.value.trim();
+    if (!path) return input.focus();
+    const r = await attempt(() => api('POST', '/api/home/designs', { path, create }));
+    if (!r) return;
+    close();
+    await load();
+    openDesign(state.designs.find((d) => d.repo === r.repo) || { repo: r.repo });
+  };
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  const { close } = dialog(
+    create ? 'New design' : 'Open a project',
+    h('p', {}, create ? 'The folder of the project to design for. Taste adds a taste folder to it, which you commit with your code.' : 'The folder of a project that already has a taste folder.'),
+    input,
+    h('div.dialog-actions', {}, h('button.btn.btn-line', { onclick: () => close() }, 'Cancel'), h('button.btn.btn-solid', { onclick: go }, create ? 'Create' : 'Open')),
+  );
+}
+
+const newDesign = () => (isNative() ? post({ type: 'choose', create: true }) : pathDialog(true));
+const openProject = () => (isNative() ? post({ type: 'choose', create: false }) : pathDialog(false));
+
+function accountMenu(e) {
+  menu(e.currentTarget, [{ label: 'Accounts and sync are coming', disabled: true, run: () => {} }, '-', { label: 'Settings', run: () => (location.hash = 'settings') }]);
+}
+
+function side() {
+  const live = state.designs.filter((d) => !d.archived);
+  const nav = (id, label, glyph, count) =>
+    h('button.home-nav', { 'aria-current': view() === id ? 'page' : null, onclick: () => (location.hash = id) }, icon(glyph), h('span', {}, label), count != null ? h('small', {}, String(count)) : null);
+  const search = h('input.input', {
+    type: 'search',
+    placeholder: 'Search designs',
+    'aria-label': 'Search designs',
+    value: state.query,
+    oninput: (e) => {
+      state.query = e.target.value;
+      if (view() === 'settings') location.hash = 'recents';
+      renderMain();
+    },
+  });
+  return [
+    isNative() ? h('div.home-drag', { onmousedown: (e) => e.button === 0 && post(e.detail === 2 ? 'zoom' : 'drag') }) : null,
+    isNative() ? null : h('div.home-brand', {}, h('img', { src: '/ui/icon.svg', alt: '' }), 'Taste'),
+    h('button.home-account', { 'aria-haspopup': 'menu', title: 'Account', onclick: accountMenu }, h('span.home-avatar', {}, icon('user', 14)), h('span', {}, h('b', {}, 'Working locally'), h('small', {}, 'Not signed in')), icon('down', 14)),
+    h('div.home-search', {}, icon('search', 14), search),
+    nav('recents', 'Recents', 'clock', live.length),
+    nav('archive', 'Archive', 'archive', state.designs.length - live.length || null),
+    nav('settings', 'Settings', 'settings'),
+    h('div.home-foot', {}, h('a', { href: 'https://medpar.github.io/taste/docs', target: '_blank', rel: 'noopener' }, 'Docs'), h('a', { href: 'https://github.com/medpar/taste', target: '_blank', rel: 'noopener' }, 'GitHub'), h('span', {}, state.version ? `v${state.version}` : '')),
+  ];
+}
+
+function head(title, withTools) {
+  const seg = h(
+    'div.seg',
+    { role: 'group', 'aria-label': 'Show as' },
+    [
+      ['grid', 'Grid'],
+      ['list', 'List'],
+    ].map(([id, label]) => h('button', { 'aria-pressed': String(layout === id), 'aria-label': label, title: label, onclick: () => (localStorage.setItem(VIEW_KEY, (layout = id)), renderMain()) }, icon(id, 14))),
+  );
+  return h(
+    'header.home-head',
+    { onmousedown: (e) => isNative() && e.button === 0 && (e.target === e.currentTarget || e.target.tagName === 'H1') && post(e.detail === 2 ? 'zoom' : 'drag') },
+    h('h1', {}, title),
+    withTools === 'view' ? seg : withTools ? [seg, h('button.btn.btn-line', { title: isNative() ? 'Open a project  ⌘O' : 'Open a project', onclick: openProject }, 'Open…'), h('button.btn.btn-solid', { title: isNative() ? 'New design  ⌘N' : 'New design', onclick: newDesign }, icon('plus', 14), 'New design')] : null,
+  );
+}
+
+function empty(archive) {
+  if (state.query) return h('div.home-empty', {}, h('h2', {}, `Nothing matches “${state.query}”`), h('p', {}, 'Search looks at the names and folders of your designs.'));
+  if (archive) return h('div.home-empty', {}, h('h2', {}, 'Nothing archived'), h('p', {}, 'Archive a design to take it off your recents without touching its files.'));
+  return h(
+    'div.home-empty',
+    {},
+    h('h2', {}, 'Start your first design'),
+    h('p', {}, 'Pick the folder of a project. Taste adds a taste folder to it, where your screens, comments and tokens live as files your agents can read.'),
+    h('div', { style: { display: 'flex', gap: '8px' } }, h('button.btn.btn-solid', { onclick: newDesign }, 'New design'), h('button.btn.btn-line', { onclick: openProject }, 'Open a project')),
+  );
+}
+
+function renderMain() {
+  const main = document.getElementById('main');
+  const v = view();
+  if (v === 'settings') return mount(main, head('Settings', false), h('div.home-body', {}, settings(state, renderMain)));
+  const q = state.query.trim().toLowerCase();
+  const list = state.designs.filter((d) => !!d.archived === (v === 'archive') && (!q || `${d.name} ${d.repo}`.toLowerCase().includes(q)));
+  const body = !state.loaded ? null : list.length ? (layout === 'list' ? rows(list, load) : cards(list, load)) : empty(v === 'archive');
+  mount(main, head(v === 'archive' ? 'Archive' : 'Recents', v === 'archive' ? 'view' : true), h('div.home-body', {}, body));
+}
+
+function render() {
+  mount(document.getElementById('side'), ...side());
+  renderMain();
+}
+
+addEventListener('hashchange', render);
+addEventListener('taste-home-reload', load);
+// Coming back to the window (from a canvas, say) shows what changed meanwhile.
+addEventListener('focus', () => state.loaded && load());
+initTips();
+load().catch((e) => toast(e.message, { error: true }));

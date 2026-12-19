@@ -1,6 +1,8 @@
+import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { HOME } from '../core/project.js';
-import { readJSON, writeJSON } from '../core/util.js';
+import { TasteError, readJSON, writeJSON } from '../core/util.js';
 
 /** A small registry of running canvases, so the CLI can reuse one instead of starting Chrome twice. */
 const file = () => path.join(HOME, 'servers.json');
@@ -48,4 +50,19 @@ export async function running(root) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Starts the canvas server of a project on its own, apart from this process, and answers with its URL.
+ * It leaves by itself once no window has been connected for a while.
+ */
+export async function background(project) {
+  const cli = fileURLToPath(new URL('../../bin/taste.js', import.meta.url));
+  spawn(process.execPath, [cli, 'serve', '--project', project.repo, '--port', '0', '--exit-when-idle'], { stdio: 'ignore', detached: true, cwd: project.repo }).unref();
+  for (let waited = 0; waited < 10000; waited += 100) {
+    await new Promise((r) => setTimeout(r, 100));
+    const url = await running(project.root);
+    if (url) return url;
+  }
+  throw new TasteError('The canvas server did not start. Run `taste serve` to see why.');
 }

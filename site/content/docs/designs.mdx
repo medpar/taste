@@ -1,0 +1,45 @@
+---
+title: Your designs
+description: Every project you opened, to open again, archive or delete, and settings.
+---
+
+Taste keeps a list of the projects whose canvas you opened on this computer.
+The Mac app opens on it, and so does `taste open` outside a project. In a
+browser, run `taste home`, or choose **Your designs** from the menu under the
+project's name in a canvas.
+
+<Shot name="home" alt="Your designs: three projects as cards with thumbnails, when each was edited and how many screens it has, and a sidebar with Recents, Archive and Settings" />
+
+The list lives in `~/.taste/projects.json`. It is not part of any project:
+your designs stay in each project's `taste/` folder, as files you commit.
+
+## Open a design
+
+Click a design to open its canvas. **New design** asks for the folder of a
+project and adds a `taste/` folder to it, as `taste init` does. **Open…**
+takes a project that already has one. Search looks at the names and folders.
+
+Switch between a grid with thumbnails and a list with the folders. The
+thumbnail is the first screen of the project, from the last time its canvas
+ran.
+
+## Archive and delete
+
+The **⋯** menu of a design, or a right-click on it, has:
+
+- **Archive**: takes it off Recents without touching its files. **Archive**
+  in the sidebar lists what you archived, to restore it.
+- **Remove from list**: forgets it. Open the project again and it comes back.
+- **Delete…**: after you confirm, moves the project's `taste/` folder to the
+  Trash: its pages, comments and tokens. The rest of the project stays where
+  it is, and you can put the folder back from the Trash.
+
+## Settings
+
+**Settings** shows which coding agents have the Taste MCP, with a
+**Connect** button for each one that does not (it does what `taste agents
+install` does for that agent), the commands to start from a terminal, and
+the version.
+
+Accounts and sync are not there yet. The account at the top of the sidebar
+says so: until then everything stays on this computer.

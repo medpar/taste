@@ -1,0 +1,466 @@
+/* The dashboard: your designs on the right, where to look on the left. */
+.home {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  height: 100%;
+}
+
+/* The left column. */
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
+  background: var(--chrome);
+}
+/* In the app the window buttons sit at the top of the left column, level with the header. */
+html.native .home-side {
+  padding-top: 52px;
+}
+/* The strip above the left column moves the window, as a title bar does. */
+.home-drag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 232px;
+  height: 52px;
+}
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  font-weight: 600;
+}
+.home-brand img {
+  width: 18px;
+  height: 18px;
+}
+.home-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  margin: 4px 0 6px;
+  padding: 0 8px;
+  border-radius: 7px;
+  text-align: left;
+  transition: background-color 120ms var(--ease);
+}
+.home-account:hover {
+  background: var(--chrome-2);
+}
+.home-account:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.home-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: var(--chrome-3);
+}
+.home-account b {
+  display: block;
+  font-weight: 500;
+}
+.home-account small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.home-account > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.home-account > svg {
+  color: var(--ink-3);
+}
+.home-search {
+  position: relative;
+  margin: 0 0 8px;
+}
+.home-search svg {
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.home-search .input {
+  width: 100%;
+  padding-left: 28px;
+}
+.home-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--ink-2);
+  transition: background-color 120ms var(--ease), color 120ms var(--ease);
+}
+.home-nav:hover {
+  background: var(--chrome-2);
+  color: var(--ink);
+}
+.home-nav[aria-current="page"] {
+  background: var(--chrome-3);
+  color: var(--ink);
+}
+.home-nav:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.home-nav span {
+  flex: 1;
+}
+.home-nav small {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.home-foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: auto;
+  padding: 0 0 0 2px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.home-foot a {
+  padding: 4px 6px;
+  border-radius: 5px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.home-foot a:hover {
+  background: var(--chrome-2);
+  color: var(--ink);
+}
+.home-foot span {
+  margin-left: auto;
+  padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The right side. */
+.home-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--field);
+}
+.home-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 24px;
+  background: var(--field);
+}
+.home-head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.home-body {
+  padding: 4px 24px 32px;
+}
+
+/* Designs as cards. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px 16px;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+.card-cover {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--chrome-2);
+  box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow 140ms var(--ease);
+}
+.card:hover .card-cover,
+.card:focus-within .card-cover {
+  box-shadow: 0 0 0 1px var(--line-2), 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+.card-open:focus-visible .card-cover {
+  box-shadow: 0 0 0 2px var(--select);
+}
+.card-open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  text-align: left;
+  outline: 0;
+}
+.card-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  transition: scale 200ms var(--ease);
+}
+.card:hover .card-cover img {
+  scale: 1.015;
+}
+/* With no thumbnail yet: the project's initial, quietly. */
+.card-blank {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.card-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  background: var(--chrome);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, 0.1);
+  opacity: 0;
+  transition: opacity 120ms var(--ease), background-color 120ms var(--ease);
+}
+.card:hover .card-more,
+.card-more:focus-visible,
+.card-more[aria-expanded="true"] {
+  opacity: 1;
+}
+.card-more:hover {
+  background: var(--chrome-2);
+}
+.card-text {
+  min-width: 0;
+  padding: 0 2px;
+}
+.card-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-meta {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card.is-missing .card-blank {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Designs as a list. */
+.list {
+  display: flex;
+  flex-direction: column;
+}
+.list-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1.4fr) minmax(0, 1fr) 110px 28px;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: left;
+  transition: background-color 120ms var(--ease);
+}
+.list-row:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.list-row .card-cover {
+  aspect-ratio: 16 / 10;
+  border-radius: 5px;
+}
+.list-row .card-blank {
+  font-size: 14px;
+}
+.list-row .card-more {
+  position: static;
+}
+.list-row:hover .card-more {
+  opacity: 1;
+}
+.list-path,
+.list-when {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-head {
+  padding-bottom: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.list-head:hover {
+  background: none;
+}
+
+/* An empty list is an invitation. */
+.home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 420px;
+  margin: 12vh auto 0;
+  text-align: left;
+}
+.home-empty h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.home-empty p {
+  margin: 0 0 6px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* Settings: one column of sections. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 620px;
+}
+.settings h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.settings p {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.settings code {
+  font: 12px var(--mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--chrome-2);
+}
+.set-rows {
+  margin-top: 10px;
+  border-radius: 10px;
+  background: var(--chrome);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+}
+.set-row + .set-row {
+  border-top: 1px solid var(--line);
+}
+.set-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.set-row a.btn {
+  color: inherit;
+  text-decoration: none;
+}
+.set-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.set-state {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.set-state.is-on {
+  color: var(--ink-2);
+}
+.set-state.is-on::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--addressed);
+  vertical-align: 1px;
+}
+.home-path {
+  max-width: 60%;
+  font: 12px var(--mono);
+  color: var(--ink-2);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.dialog .input {
+  width: 100%;
+}
+.dialog label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+/* A narrow window keeps the list and drops the column. */
+@media (max-width: 640px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-side {
+    display: none;
+  }
+  .home-head,
+  .home-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .list-row {
+    grid-template-columns: 56px minmax(0, 1fr) 28px;
+  }
+  .list-path,
+  .list-when,
+  .list-head {
+    display: none;
+  }
+}
