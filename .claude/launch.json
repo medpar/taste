@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Taste demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["bin/taste.js", "serve", "--project", "examples/demo", "--port", "4600", "--strict-port"],
+      "port": 4600
+    }
+  ]
+}

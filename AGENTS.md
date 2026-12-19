@@ -28,6 +28,8 @@ decide most questions:
 
 | Path | What it is |
 | --- | --- |
+| `CLAUDE.md`, `GEMINI.md` | One line each: they import this file, so every agent reads the same instructions. Edit `AGENTS.md`, never those. |
+| `.claude/launch.json` | The preview server of the Claude desktop app: the demo project on port 4600. |
 | `bin/taste.js` | CLI entry point. |
 | `src/cli/` | Argument parsing and the `serve` and `open` commands. Thin: logic lives in `core` and `ops`. |
 | `src/ops/` | What a command does, written once: review, canvas, tokens. The CLI and the MCP both call these. `remote.js` talks to a running canvas. |
