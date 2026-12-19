@@ -1,0 +1,85 @@
+import path from 'node:path';
+import { isFrame, pagesDir } from './project.js';
+import { readJSON, writeJSON } from './util.js';
+
+const GAP = 120;
+const DEFAULT = { note: [260, 200], image: [480, 360] };
+
+const file = (project, page) => path.join(pagesDir(project), page, 'layout.json');
+
+export const readLayout = (project, page) => readJSON(file(project, page), {}) || {};
+
+export function writeLayout(project, page, layout) {
+  writeJSON(file(project, page), layout);
+}
+
+/** Merges a patch `{file: {x?, y?, w?, h?} | null}` into a page's layout. Returns the new layout. */
+export function patchLayout(project, page, patch) {
+  const layout = readLayout(project, page);
+  let changed = false;
+  for (const [name, box] of Object.entries(patch)) {
+    if (box === null) {
+      if (name in layout) {
+        delete layout[name];
+        changed = true;
+      }
+      continue;
+    }
+    const prev = layout[name] || {};
+    const next = { ...prev };
+    for (const k of ['x', 'y', 'w', 'h']) if (Number.isFinite(box[k])) next[k] = Math.round(box[k]);
+    if (box.color) next.color = box.color;
+    if (JSON.stringify(prev) !== JSON.stringify(next)) {
+      layout[name] = next;
+      changed = true;
+    }
+  }
+  if (changed) writeLayout(project, page, layout);
+  return layout;
+}
+
+function defaultSize(project, item) {
+  if (isFrame(item.kind)) return [item.width || project.config.viewport.width, item.height || project.config.viewport.height];
+  return DEFAULT[item.kind] || [320, 240];
+}
+
+/**
+ * Gives every item of a page a box. Items an agent just created have none, so
+ * they are placed in a row after the last one, and the layout is saved.
+ * A width stated in the file (meta comment or live.json) wins over the layout.
+ */
+export function withLayout(project, page) {
+  const layout = readLayout(project, page.slug);
+  let right = -GAP;
+  let top = 0;
+  for (const it of page.items) {
+    const b = layout[it.file];
+    if (b && Number.isFinite(b.x)) {
+      right = Math.max(right, b.x + (b.w || 0));
+      top = Math.min(top, b.y ?? 0);
+    }
+  }
+  let dirty = false;
+  for (const it of page.items) {
+    let b = layout[it.file];
+    if (!b || !Number.isFinite(b.x)) {
+      const [w, h] = defaultSize(project, it);
+      b = layout[it.file] = { x: right + GAP, y: top, w, h, ...(b || {}) };
+      right = b.x + b.w;
+      dirty = true;
+    }
+    if (it.width && b.w !== it.width) {
+      b.w = it.width;
+      dirty = true;
+    }
+    Object.assign(it, { x: b.x, y: b.y, w: b.w, h: b.h, color: b.color });
+  }
+  for (const name of Object.keys(layout)) {
+    if (!page.items.some((i) => i.file === name)) {
+      delete layout[name];
+      dirty = true;
+    }
+  }
+  if (dirty) writeLayout(project, page.slug, layout);
+  return page;
+}

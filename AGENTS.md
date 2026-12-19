@@ -1,0 +1,94 @@
+# Taste: agent instructions
+
+Read this first. It is the whole picture of the repo. `docs/ARCHITECTURE.md`
+has the reasoning and `docs/FORMAT.md` the on-disk format, when a task needs
+them.
+
+## What Taste is
+
+Taste is a local design canvas that coding agents can read and write. A project
+keeps its designs as small files in a `taste/` folder inside its own repo. A
+person looks at them on an infinite canvas, leaves comments on elements, pastes
+references, and edits design tokens. An agent edits the same files with its
+normal file tools and uses the `taste` CLI (or the MCP server) only for what
+files cannot do: screenshots, the comment digest, syncing live screens, tokens.
+
+It replaces a paid, metered design tool. Three rules follow from that and
+decide most questions:
+
+1. **Files are the design.** No database, no binary document, no hidden state.
+   Anything worth keeping is a small text file an agent can read in one call.
+2. **The canvas renders real browser DOM.** A screen uses the project's own CSS
+   and components, so bringing it back to the codebase is a copy, not a
+   translation.
+3. **Light and fast.** One runtime dependency (esbuild, only for JSX screens).
+   No UI framework, no build step, nothing running that is not needed.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `bin/taste.js` | CLI entry point. |
+| `src/cli/` | Argument parsing and one function per command. Thin: logic lives in `core`. |
+| `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens. No HTTP in here. |
+| `src/core/tokens/` | Token store, CSS and JSON import, exports (CSS, Tailwind v4, DTCG, DESIGN.md), checks. |
+| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. |
+| `src/mcp/` | The stdio MCP server. Tools call the same `core` functions as the CLI. |
+| `src/agents/` | Registers the MCP with Claude Code, Codex, Gemini, Antigravity and Cursor. |
+| `ui/` | The canvas. Plain ES modules and CSS, served as they are. |
+| `ui/js/frame/agent.js` | The script injected into every artboard iframe (hit-testing, anchors, size). |
+| `mac/` | The macOS shell: a small Swift app around the same canvas. |
+| `examples/demo/` | A sample project used by `npm run demo` and the tests. |
+| `test/` | `node --test` suites for `core`. |
+
+## How to work here
+
+- Keep files small and single-purpose. A module that passes about 300 lines is
+  asking to be split. Agents work on this repo too, and small files are cheaper
+  to read and safer to edit.
+- No new runtime dependency without a reason written in the commit message.
+  Node's standard library covers HTTP, file watching, WebSocket and tests.
+- No build step. The server is plain ESM with JSDoc types; the UI is plain ES
+  modules. If a change needs a bundler, find another way.
+- `core` never imports from `server`, `cli` or `mcp`. The CLI and the MCP are
+  two faces of the same functions; add a capability to `core` first, then
+  expose it in both.
+- The on-disk format is a public contract (other projects commit these files).
+  Change `docs/FORMAT.md` in the same commit as any format change, and keep
+  reading the old shape.
+- Run `npm test` before committing. For UI changes, run `npm run demo` and look
+  at the canvas in a browser; do not ship a UI change you have not seen.
+- Write for the person using it: sentence case, plain verbs, no marketing copy
+  in the interface.
+
+## UI rules
+
+The canvas is a tool, and the design on it is the content. The chrome stays
+quiet.
+
+- System font, 13px controls and 12px meta. No webfonts.
+- One accent for selection, one colour per comment status. Colour always
+  reports state; it never decorates.
+- No cards inside cards, no pill-shaped controls, no gradients, no decorative
+  icons. An icon appears only where a tool needs one, and it has a tooltip
+  with its shortcut.
+- Every control has a hover, a focus-visible and a disabled state. Motion is
+  short (140 to 200 ms), answers an action, and is off under
+  `prefers-reduced-motion`.
+- Light and dark follow the system.
+
+## Commands
+
+```bash
+npm install          # once
+npm test             # core tests
+npm run demo         # the sample project on http://127.0.0.1:4600
+npm run mac          # build mac/build/Taste.app
+node bin/taste.js help
+```
+
+## Git
+
+Commits are authored by the repo owner alone. Never add a co-author trailer, a
+"generated with" line or a session link to a commit, a pull request or an
+issue.
