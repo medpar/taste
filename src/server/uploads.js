@@ -6,27 +6,20 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { assetFiles } from '../core/share.js';
+import { assetFiles, fileSha } from '../core/share.js';
 import { sha1 } from '../core/util.js';
-
-/** The thumbnails the canvas here took, for the cloud copy's zoomed-out view: `[rel, abs]`. */
-function thumbnails(project) {
-  const dir = path.join(project.root, '.cache', 'shots');
-  let names = [];
-  try {
-    names = fs.readdirSync(dir, { recursive: true });
-  } catch {}
-  return names.filter((n) => String(n).endsWith('.webp')).map((n) => {
-    const abs = path.join(dir, String(n));
-    return [path.relative(project.repo, abs).split(path.sep).join('/'), abs];
-  });
-}
 
 /** Every JSX screen of the project, as `page/file` ids. */
 export function jsxScreens(project) {
   const dir = path.join(project.root, 'pages');
+  let pages;
+  try {
+    pages = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
   const out = [];
-  for (const page of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+  for (const page of pages) {
     let files = [];
     try {
       files = fs.readdirSync(path.join(dir, page));
@@ -40,20 +33,49 @@ export function jsxScreens(project) {
  * What went up last is in `host.share.assets` by sha: the stylesheets, fonts
  * and images screens load and the thumbnails taken here (unless `onlySnaps`),
  * then the JSX screens named (all of them when `ids` is null), as
- * `[{path, data}]` of those that changed.
+ * `[{path, data, sha}]` of those that changed.
  */
 export async function changedAssets(host, ids, onlySnaps = false) {
   const out = [];
-  const add = (rel, buf) => host.share.assets[rel] !== sha1(buf) && out.push({ path: rel, data: buf });
-  if (!onlySnaps) for (const [rel, abs] of assetFiles(host.ctx.project)) add(rel, fs.readFileSync(abs));
-  if (!onlySnaps) for (const [rel, abs] of thumbnails(host.ctx.project)) add(rel, fs.readFileSync(abs));
-  const base = (ids ?? jsxScreens(host.ctx.project)).length ? await host.frameBase() : null;
-  if (base) for (const id of ids ?? jsxScreens(host.ctx.project)) await snapshot(base, id, add);
+  const seen = new Set();
+  const add = (rel, buf, sha = sha1(buf)) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    if (host.share.assets[rel] !== sha) out.push({ path: rel, data: buf, sha });
+  };
+  if (!onlySnaps) {
+    // `assetFiles` already includes `.cache/shots/*.webp`; check cached sha before reading bytes.
+    for (const [rel, abs] of assetFiles(host.ctx.project)) {
+      if (seen.has(rel)) continue;
+      let sha;
+      try {
+        sha = fileSha(abs);
+      } catch {
+        continue;
+      }
+      seen.add(rel);
+      if (host.share.assets[rel] !== sha) out.push({ path: rel, data: fs.readFileSync(abs), sha });
+    }
+  }
+  const list = ids ?? jsxScreens(host.ctx.project);
+  const base = list.length ? await host.frameBase() : null;
+  if (base) {
+    // Share fetched URLs (e.g. /vendor/*) across screens so React chunks are fetched once, not N times.
+    const fetched = new Set();
+    let next = 0;
+    const worker = async () => {
+      while (next < list.length) {
+        const id = list[next++];
+        await snapshot(base, id, add, fetched);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
+  }
   return out;
 }
 
 /** A JSX screen as this canvas serves it, with its bundle and React, for the cloud to serve as is. */
-async function snapshot(base, id, add) {
+async function snapshot(base, id, add, fetched) {
   const get = async (p) => {
     const r = await fetch(base + p, { signal: AbortSignal.timeout(60000) }).catch(() => null);
     return r?.ok ? Buffer.from(await r.arrayBuffer()) : null;
@@ -62,7 +84,10 @@ async function snapshot(base, id, add) {
   if (!doc) return;
   add(`taste/.cache/cloud/frame/${id}`, doc);
   for (const m of doc.toString('utf8').matchAll(/["'](\/(?:frame-js|vendor)\/[^"'?\s]+)(\?[^"'\s]*)?["']/g)) {
-    const body = await get(m[1] + (m[2] || ''));
+    const url = m[1] + (m[2] || '');
+    if (fetched.has(url)) continue;
+    fetched.add(url);
+    const body = await get(url);
     if (body) add(`taste/.cache/cloud${decodeURI(m[1])}`, body);
   }
 }

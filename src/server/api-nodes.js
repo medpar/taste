@@ -1,6 +1,7 @@
-import { stylesExpression } from '../core/inspect.js';
+import { stylesBatchExpression } from '../core/inspect.js';
 import { childrenExpression, findExpression, fontsExpression, imageExpression, nodesExpression, toSelector } from '../core/query.js';
-import { resolveItem } from '../core/project.js';
+import { readLayout } from '../core/layout.js';
+import { isFrame, resolveItem } from '../core/project.js';
 import { TasteError } from '../core/util.js';
 import { readJson } from './respond.js';
 import { pagesOf } from './state.js';
@@ -12,9 +13,15 @@ import { pagesOf } from './state.js';
  */
 
 const screen = (ctx, id) => {
-  const all = pagesOf(ctx.project).flatMap((p) => p.items);
-  const found = all.find((i) => i.id === id) || all.find((i) => i.id === resolveItem(ctx.project, id).id);
-  if (!found || !['html', 'jsx', 'live'].includes(found.kind)) throw new TasteError(`${id} is not a screen.`);
+  const found = resolveItem(ctx.project, id);
+  if (!isFrame(found.kind)) throw new TasteError(`${id} is not a screen.`);
+  const box = readLayout(ctx.project, found.page)[found.file];
+  if (box && Number.isFinite(box.w)) return { ...found, ...box };
+  for (const p of pagesOf(ctx.project)) {
+    if (p.slug !== found.page) continue;
+    const hit = p.items.find((i) => i.id === found.id);
+    if (hit) return hit;
+  }
   return found;
 };
 
@@ -24,8 +31,8 @@ const EXPRESSIONS = {
   find: (b) => findExpression(b.args || {}),
   fonts: (b) => fontsExpression(b.args?.families || []),
   image: (b) => imageExpression(b.refs?.[0]),
-  // Computed styles of several elements in one render.
-  styles: (b) => `[${(b.refs || []).map((r) => stylesExpression(toSelector(r))).join(',\n')}]`,
+  // Computed styles of several elements in one render, resolving :root tokens once.
+  styles: (b) => stylesBatchExpression((b.refs || []).map((r) => toSelector(r))),
 };
 
 /** Agents mark the screens they edit; a mark left behind clears itself after a few minutes. */

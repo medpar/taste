@@ -22,6 +22,8 @@ export class Sources {
   constructor(ctx) {
     this.ctx = ctx;
     this.proxies = new Map();
+    this.opening = new Map();
+    this.ensuring = new Map();
     this.children = new Map();
     this.checked = new Map();
     this.failed = new Set();
@@ -36,13 +38,20 @@ export class Sources {
 
   async openProxies(origins) {
     await Promise.all(
-      origins
-        .filter((o) => !this.proxies.has(o))
-        .map(async (origin) => {
-          const entry = {};
-          this.proxies.set(origin, entry);
-          Object.assign(entry, await createProxy({ origin, agentUrl: `http://127.0.0.1:${this.ctx.port}/frame-agent.js`, onDown: () => this.start(origin) }));
-        }),
+      origins.map((origin) => {
+        if (this.proxies.has(origin)) return null;
+        let p = this.opening.get(origin);
+        if (!p) {
+          p = createProxy({ origin, agentUrl: `http://127.0.0.1:${this.ctx.port}/frame-agent.js`, onDown: () => this.start(origin) })
+            .then((proxy) => {
+              this.proxies.set(origin, proxy);
+              return proxy;
+            })
+            .finally(() => this.opening.delete(origin));
+          this.opening.set(origin, p);
+        }
+        return p;
+      }),
     );
   }
 
@@ -70,22 +79,29 @@ export class Sources {
     const { origin } = liveTarget(this.ctx.project, item);
     const seen = this.checked.get(origin);
     if (seen && Date.now() - seen < 15000) return;
-    if (await reachable(origin)) return void this.checked.set(origin, Date.now());
-    const down = new TasteError(`${origin} is not running. Start the app, or add a "start" command to this source in taste.json.`);
-    // Forty screens of an app that is down fail at once, not one timeout each.
-    if (Date.now() - (this.down.get(origin) || 0) < 8000) throw down;
-    this.failed.clear();
-    const name = this.start(origin);
-    if (!name) {
-      this.down.set(origin, Date.now());
-      throw down;
+    let inflight = this.ensuring.get(origin);
+    if (!inflight) {
+      inflight = (async () => {
+        if (await reachable(origin)) return void this.checked.set(origin, Date.now());
+        const down = new TasteError(`${origin} is not running. Start the app, or add a "start" command to this source in taste.json.`);
+        // Forty screens of an app that is down fail at once, not one timeout each.
+        if (Date.now() - (this.down.get(origin) || 0) < 8000) throw down;
+        this.failed.clear();
+        const name = this.start(origin);
+        if (!name) {
+          this.down.set(origin, Date.now());
+          throw down;
+        }
+        for (let i = 0; i < 90; i++) {
+          await sleep(1000);
+          if (await reachable(origin)) return void this.checked.set(origin, Date.now());
+          if (!this.children.has(name)) break;
+        }
+        throw new TasteError(`Started "${this.ctx.project.config.sources[name].start}" but ${origin} did not come up.`);
+      })().finally(() => this.ensuring.delete(origin));
+      this.ensuring.set(origin, inflight);
     }
-    for (let i = 0; i < 90; i++) {
-      await sleep(1000);
-      if (await reachable(origin)) return void this.checked.set(origin, Date.now());
-      if (!this.children.has(name)) break;
-    }
-    throw new TasteError(`Started "${this.ctx.project.config.sources[name].start}" but ${origin} did not come up.`);
+    return inflight;
   }
 
   /** Forgets which apps answered, so the next `ensure` asks again: a sync after the app was restarted or stopped. */

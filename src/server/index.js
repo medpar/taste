@@ -13,7 +13,7 @@ import { register, unregister } from './daemon.js';
 import { remember } from '../core/home.js';
 import { handleHome, isHomePath } from './home.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
-import { notFound, send, sendFile, sendFiles, text } from './respond.js';
+import { notFound, send, sendBody, sendFile, sendFiles } from './respond.js';
 import { Shooter } from './shots.js';
 import { Host } from './share.js';
 import { Sources } from './sources.js';
@@ -21,6 +21,7 @@ import { watch } from './watch.js';
 import { FRAME_SCRIPTS } from '../../ui/js/frame/scripts.js';
 
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ui');
+const FRAME_AGENT_FILES = FRAME_SCRIPTS.map((f) => path.join(UI, 'js/frame', f));
 const HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const ASSET = /\.(css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico)$/i;
 
@@ -50,17 +51,16 @@ function originAllowed(origin, port) {
   }
 }
 
-function serveTokensCss(ctx, req, res) {
+function serveTokensCss(ctx, req, res, headers = {}) {
   const key = `${tokensVersion(ctx.project)}:${listSets(ctx.project).join(',')}`;
   let entry = tokensCssCache.get(ctx.project.root);
   if (!entry || entry.key !== key) {
     const css = toCss(allTokens(ctx.project));
-    entry = { key, css, etag: `"${sha1(css).slice(0, 12)}"` };
-    if (tokensCssCache.size > 32) tokensCssCache.clear();
+    entry = { key, buf: Buffer.from(css), etag: `"${sha1(css).slice(0, 12)}"` };
+    if (tokensCssCache.size >= 32) tokensCssCache.delete(tokensCssCache.keys().next().value);
     tokensCssCache.set(ctx.project.root, entry);
   }
-  if (req.headers['if-none-match'] === entry.etag) return send(res, 304, '', { etag: entry.etag });
-  return text(res, entry.css, 'text/css; charset=utf-8', { etag: entry.etag });
+  return sendBody(req, res, 200, entry.buf, 'text/css; charset=utf-8', { ...headers, etag: entry.etag });
 }
 
 async function handle(ctx, req, res) {
@@ -88,9 +88,9 @@ async function handle(ctx, req, res) {
     const abs = path.join(UI, p.slice(4));
     return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
   }
-  if (p === '/frame-agent.js') return sendFiles(req, res, FRAME_SCRIPTS.map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
+  if (p === '/frame-agent.js') return sendFiles(req, res, FRAME_AGENT_FILES, { 'access-control-allow-origin': '*' });
   if (p === '/play') return sendFile(req, res, path.join(UI, 'play.html'));
-  if (p === '/tokens.css') return serveTokensCss(ctx, req, res);
+  if (p === '/tokens.css') return serveTokensCss(ctx, req, res, versioned);
   if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7), url.searchParams.get('v'));
   if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'), versioned);
   if (p.startsWith('/vendor/')) return serveVendor(ctx, req, res, p.slice(8));
@@ -124,10 +124,14 @@ async function handle(ctx, req, res) {
  * @param {{project: import('../core/project.js').Project, port?: number, strictPort?: boolean, quiet?: boolean, noShots?: boolean, noWatch?: boolean}} opts
  */
 export async function startServer(opts) {
-  const ctx = { project: opts.project, opts, clients: new Set(), selection: null, port: 0 };
+  const ctx = { project: opts.project, opts, clients: new Set(), selection: null, port: 0, sseBeat: null };
   ctx.emit = (evt) => {
+    if (!ctx.clients.size) return;
     const line = `data: ${JSON.stringify(evt)}\n\n`;
-    for (const c of ctx.clients) c.write(line);
+    for (const c of ctx.clients) {
+      if (c.writableEnded || c.destroyed) ctx.clients.delete(c);
+      else c.write(line);
+    }
   };
   ctx.reload = () => {
     try {
@@ -153,7 +157,7 @@ export async function startServer(opts) {
   ctx.port = await listen(server, opts.port ?? 4600, opts.strictPort);
   ctx.sources = new Sources(ctx);
   ctx.shooter = new Shooter(ctx);
-  ctx.versions = opts.noWatch ? null : versionTracker(ctx.project);
+  ctx.versions = opts.noWatch ? null : versionTracker(ctx.project, { eager: false });
   // A shared project keeps its cloud copy in step while this canvas runs (server/share.js).
   ctx.host = new Host(ctx);
   const emit = ctx.emit;
@@ -185,16 +189,20 @@ export async function startServer(opts) {
     if (now !== agentWas) ctx.emit({ type: 'agent', agent: JSON.parse((agentWas = now)) });
   };
   const agentTimer = opts.noWatch ? null : setInterval(ctx.checkAgent, 2000);
+  agentTimer?.unref?.();
 
   ctx.url = `http://127.0.0.1:${ctx.port}`;
   ctx.close = async () => {
     ctx.host.stop();
     watcher?.close();
     clearInterval(agentTimer);
+    clearInterval(ctx.sseBeat);
+    ctx.sseBeat = null;
     ctx.sources.close();
     await ctx.shooter.close();
     if (!opts.ephemeral) unregister(ctx.project.root);
     for (const c of ctx.clients) c.end();
+    ctx.clients.clear();
     server.closeAllConnections?.();
     await new Promise((r) => server.close(r));
   };

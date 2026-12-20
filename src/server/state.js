@@ -12,16 +12,55 @@ import { workingList } from './api-nodes.js';
 
 export const syncFile = (project) => path.join(project.root, '.cache', 'sync.json');
 
+const noteCache = new Map(); // abs -> { ino, mtimeMs, size, text }
+const syncCache = new Map(); // abs -> { ino, mtimeMs, size, value }
+
+function readNoteCached(abs) {
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    noteCache.delete(abs);
+    return '';
+  }
+  const hit = noteCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.text;
+  let text = '';
+  try {
+    text = fs.readFileSync(abs, 'utf8');
+  } catch {}
+  if (noteCache.size >= 1000) noteCache.delete(noteCache.keys().next().value);
+  noteCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, text });
+  return text;
+}
+
+function readSyncCached(project) {
+  const abs = syncFile(project);
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    syncCache.delete(abs);
+    return {};
+  }
+  const hit = syncCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.value;
+  const value = readJSON(abs, {}) || {};
+  if (syncCache.size >= 100) syncCache.delete(syncCache.keys().next().value);
+  syncCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  return value;
+}
+
 /** Pages with their items placed, as the canvas and `taste status` see them. */
 export function pagesOf(project) {
   return scan(project).map((p) => withLayout(project, p));
 }
 
 /** Everything the canvas needs, in one small JSON document. */
-export function buildState(ctx) {
+export function buildState(ctx, prePages = null) {
   const { project } = ctx;
-  const pages = pagesOf(project);
-  const sync = readJSON(syncFile(project), {}) || {};
+  const pages = prePages || pagesOf(project);
+  const sync = readSyncCached(project);
   for (const p of pages) {
     for (const it of p.items) {
       if (isFrame(it.kind)) {
@@ -35,13 +74,7 @@ export function buildState(ctx) {
         if (s && s.changed && s.run === sync.$run) it.changed = true;
         if (s) it.syncedAt = s.at;
       } else if (it.kind === 'image') it.src = `/file/${encodeURI(it.id)}?v=${it.mtime}`;
-      else if (it.kind === 'note') {
-        try {
-          it.text = fs.readFileSync(itemPath(project, it.id), 'utf8');
-        } catch {
-          it.text = '';
-        }
-      }
+      else if (it.kind === 'note') it.text = readNoteCached(itemPath(project, it.id));
     }
   }
   return {
@@ -54,6 +87,6 @@ export function buildState(ctx) {
     syncedAt: sync.$run || null,
     working: workingList(ctx),
     agent: agentState(project),
-    components: listComponents(project).map((c) => ({ name: c.name, file: c.file, about: c.about, link: c.link, uses: c.uses.reduce((n, u) => n + u.count, 0), screens: c.uses.map((u) => u.item) })),
+    components: listComponents(project, pages).map((c) => ({ name: c.name, file: c.file, about: c.about, link: c.link, uses: c.uses.reduce((n, u) => n + u.count, 0), screens: c.uses.map((u) => u.item) })),
   };
 }

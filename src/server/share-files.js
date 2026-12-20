@@ -31,16 +31,27 @@ export async function upload(host, rels, assets = [], check = true) {
   }
   const all = [...items, ...assets];
   if (!all.length) return 0;
-  // Big files go one by one over HTTP; the rest in a few messages, which also tell the room the upload is done.
-  for (const f of all.filter((f) => f.data && f.data.length > INLINE)) await putFile(host.share, f.path, f.data);
-  const conflicts = await host.ch.put(all.filter((f) => !(f.data && f.data.length > INLINE)));
+  // Big files go over HTTP in parallel (up to 4); the rest in pipelined socket batches.
+  const large = all.filter((f) => f.data && f.data.length > INLINE);
+  if (large.length) {
+    let next = 0;
+    const worker = async () => {
+      while (next < large.length) {
+        const f = large[next++];
+        await putFile(host.share, f.path, f.data);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, large.length) }, worker));
+  }
+  const small = all.filter((f) => !(f.data && f.data.length > INLINE));
+  const conflicts = await host.ch.put(small);
   const lost = new Set(conflicts.map((c) => c.path));
   for (const f of items) {
     if (lost.has(f.path)) continue;
     if (f.sha) host.share.base[f.path] = f.sha;
     else delete host.share.base[f.path];
   }
-  for (const f of assets) host.share.assets[f.path] = sha1(f.data);
+  for (const f of assets) host.share.assets[f.path] = f.sha || sha1(f.data);
   for (const c of conflicts) await resolve(host, c.path, c.data);
   return all.length;
 }

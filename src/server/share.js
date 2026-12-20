@@ -3,15 +3,14 @@ import path from 'node:path';
 import { createRoom, getAccess, getFile, links, newKeys, removeRoom, setAccess, socketUrl } from '../core/relay.js';
 import { copiesOn, publicAccount, readAccount } from '../core/account.js';
 import { fileSha, isSynced, plan, readCloud, readShare, syncedFiles, writeCloud, writeShare } from '../core/share.js';
-import { sha1 } from '../core/util.js';
 import { Channel } from './channel.js';
 import { drop, resolve, take, upload } from './share-files.js';
 import { changedAssets, jsxScreens } from './uploads.js';
 
 const posix = (p) => p.split(path.sep).join('/');
 const FORWARD = new Set(['working', 'agent', 'focus']);
-// Writes that land together (an agent's burst, a save that renames) go up together.
-const GATHER = 12;
+// Writes that land together (an agent's burst, a batch of thumbnails) go up together.
+const GATHER = 120;
 
 /**
  * The owner's side of a project's cloud copy: a project shared with people,
@@ -166,7 +165,14 @@ export class Host {
     for (const [rel, abs] of syncedFiles(this.ctx.project)) local[rel] = fileSha(abs);
     const there = Object.fromEntries(Object.entries(cloud).filter(([rel]) => isSynced(rel)));
     const p = plan(local, there, share.base);
-    for (const rel of p.pull) await take(this, rel);
+    // Pull changed files concurrently (up to 4) instead of serially over the network.
+    if (p.pull.length) {
+      let next = 0;
+      const worker = async () => {
+        while (next < p.pull.length) await take(this, p.pull[next++]);
+      };
+      await Promise.all(Array.from({ length: Math.min(4, p.pull.length) }, worker));
+    }
     for (const rel of p.removeHere) drop(this, rel);
     for (const rel of p.conflicts) await resolve(this, rel, await getFile(share, rel));
     for (const rel of Object.keys(share.base)) if (!(rel in local) && !(rel in there)) delete share.base[rel];
@@ -180,8 +186,13 @@ export class Host {
 
   /** Files people changed there; the small ones come with their bytes (base64, null when removed). */
   async pull(files, data) {
-    for (const rel of files) if (isSynced(rel)) await take(this, rel, rel in data ? (data[rel] == null ? null : Buffer.from(data[rel], 'base64')) : undefined);
-    this.save();
+    let any = false;
+    for (const rel of files) {
+      if (!isSynced(rel)) continue;
+      any = true;
+      await take(this, rel, rel in data ? (data[rel] == null ? null : Buffer.from(data[rel], 'base64')) : undefined);
+    }
+    if (any) this.save();
   }
 
   /* ---------- live changes here ---------- */
@@ -228,10 +239,15 @@ export class Host {
     const dirty = this.assetsDirty;
     this.assetsDirty = false;
     const assets = [];
-    for (const abs of extra) if (fs.existsSync(abs)) assets.push({ path: posix(path.relative(this.repo, abs)), data: fs.readFileSync(abs) });
+    for (const abs of extra) {
+      if (!fs.existsSync(abs)) continue;
+      const rel = posix(path.relative(this.repo, abs));
+      const sha = fileSha(abs);
+      if (this.share.assets[rel] !== sha) assets.push({ path: rel, data: fs.readFileSync(abs), sha });
+    }
     if (dirty || snaps.length) assets.push(...(await changedAssets(this, dirty ? null : snaps, !dirty)));
-    await upload(this, list, assets.filter((a) => this.share.assets[a.path] !== sha1(a.data)));
-    this.save();
+    const sent = await upload(this, list, assets);
+    if (sent > 0) this.save();
   }
 
   /* ---------- start and stop ---------- */

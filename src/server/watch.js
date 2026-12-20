@@ -46,8 +46,9 @@ export function announce(ctx, names) {
 export function watch(ctx) {
   const root = ctx.project.root;
   const pending = new Set();
-  const extra = new Map();
+  const extraDirs = new Map(); // dir -> { watcher, files: Set<basename> }
   let timer = null;
+  let maxTimer = null;
 
   // macOS can report one write twice, a second apart. A screen whose bytes are
   // the same as at its last event is not reloaded again.
@@ -68,18 +69,23 @@ export function watch(ctx) {
   };
 
   const flush = () => {
+    clearTimeout(timer);
+    clearTimeout(maxTimer);
     timer = null;
+    maxTimer = null;
     const names = [...pending].filter((abs) => !(abs.startsWith(path.join(root, 'pages') + path.sep) && same(abs)));
     pending.clear();
     if (!names.length) return;
+    for (const abs of names) ctx.onWrite?.(abs);
     announce(ctx, names);
   };
 
   const touch = (abs) => {
-    // The cloud copy does not wait for the burst to end: it gathers its own, shorter.
-    ctx.onWrite?.(abs);
     pending.add(abs);
-    if (!timer) timer = setTimeout(flush, 90);
+    // Trailing debounce coalesces multi-file bursts, capped by maxTimer so continuous writes still propagate.
+    clearTimeout(timer);
+    timer = setTimeout(flush, 90);
+    if (!maxTimer) maxTimer = setTimeout(flush, 350);
   };
 
   const main = fs.watch(root, { recursive: true }, (_evt, name) => {
@@ -88,13 +94,26 @@ export function watch(ctx) {
     touch(path.join(root, name));
   });
 
-  /** Watches files outside taste/ that a screen depends on: project components and stylesheets. */
+  /** Watches files outside taste/ by watching their parent directory (survives atomic renames, uses fewer FDs). */
   const watchInputs = (files) => {
     for (const f of files) {
-      if (extra.has(f) || f.startsWith(root + path.sep)) continue;
-      try {
-        extra.set(f, fs.watch(f, () => touch(f)));
-      } catch {}
+      if (f.startsWith(root + path.sep)) continue;
+      const dir = path.dirname(f);
+      const base = path.basename(f);
+      let entry = extraDirs.get(dir);
+      if (!entry) {
+        const set = new Set();
+        try {
+          const watcher = fs.watch(dir, (_e, name) => {
+            if (name && set.has(name)) touch(path.join(dir, name));
+          });
+          entry = { watcher, files: set };
+          extraDirs.set(dir, entry);
+        } catch {
+          continue;
+        }
+      }
+      entry.files.add(base);
     }
   };
   watchInputs((ctx.project.config.styles || []).filter((s) => !/^https?:/.test(s)).map((s) => path.resolve(root, s)));
@@ -103,8 +122,10 @@ export function watch(ctx) {
     watchInputs,
     close() {
       main.close();
-      for (const w of extra.values()) w.close();
+      for (const e of extraDirs.values()) e.watcher.close();
+      extraDirs.clear();
       clearTimeout(timer);
+      clearTimeout(maxTimer);
     },
   };
 }

@@ -50,15 +50,24 @@ function lock() {
 }
 
 /** One project: its Host, the watcher on its taste folder, and a frame server for JSX snapshots when one is needed. */
-function follow(repo, onStatus) {
+function follow(repo, onStatus, delay = 0) {
   const ctx = { emit: () => {}, working: null, onStatus };
   ctx.project = loadProject(path.join(repo, DIR));
   const shots = () => path.join(ctx.project.root, '.cache', 'shots');
   ctx.shooter = { file: (id) => path.join(shots(), `${id}.webp`) };
+  let frameIdle = null;
   ctx.frameBase = async () => {
+    clearTimeout(frameIdle);
     // A server of this process, with no watcher and no Chrome: only to bundle JSX screens.
     ctx.frames ??= import('./index.js').then(({ startServer }) => startServer({ project: ctx.project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true }));
-    return (await ctx.frames).url;
+    const srv = await ctx.frames;
+    frameIdle = setTimeout(() => {
+      const p = ctx.frames;
+      ctx.frames = null;
+      p?.then((s) => s.close()).catch(() => {});
+    }, 60000);
+    frameIdle.unref?.();
+    return srv.url;
   };
   const host = new Host(ctx);
   const root = ctx.project.root;
@@ -90,10 +99,16 @@ function follow(repo, onStatus) {
     }
     changed(abs);
   });
-  host.start();
+  let startTimer = null;
+  if (delay > 0) {
+    startTimer = setTimeout(() => host.start(), delay);
+    startTimer.unref?.();
+  } else host.start();
   return {
     host,
     async stop() {
+      clearTimeout(startTimer);
+      clearTimeout(frameIdle);
       watcher.close();
       host.stop();
       if (ctx.frames) (await ctx.frames.catch(() => null))?.close();
@@ -154,10 +169,13 @@ export async function runSync({ quiet = false } = {}) {
       follows.delete(repo);
       log(open.has(real(path.join(repo, DIR))) ? `Handed ${repo} to its canvas.` : `Stopped ${repo}.`);
     }
+    let started = 0;
     for (const repo of want) {
       if (follows.has(repo)) continue;
       try {
-        follows.set(repo, follow(repo, report));
+        // Stagger simultaneous initial handshakes when syncing many projects at once.
+        follows.set(repo, follow(repo, report, started < 3 ? 0 : (started - 2) * 150));
+        started++;
         log(`Syncing ${repo}${readShare(repo) ? '' : ' (new cloud copy)'}.`);
       } catch (e) {
         log(`Cannot sync ${repo}: ${e.message}`);

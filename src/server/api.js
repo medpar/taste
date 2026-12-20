@@ -13,7 +13,7 @@ import { addDraft, addImage, addLive, addNote, addPage, copyItem, duplicateItem,
 import { lockPage, orderPages, removePage, renamePage, restorePage } from '../core/pages.js';
 import { duplicateElement, insertElement, moveElements, removeElement, removeElements, swapElements, unwrapElement, wrapElements } from '../core/elements.js';
 import { editElement, editElements, restoreFile } from '../core/source.js';
-import { patchLayout, tidy } from '../core/layout.js';
+import { patchLayout, readLayout, tidy } from '../core/layout.js';
 import { itemPath, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintTokens } from '../core/tokens/lint.js';
@@ -22,22 +22,25 @@ import { renameToken, tokenUses } from '../core/tokens/rename.js';
 import { TasteError, writeFile } from '../core/util.js';
 import { nodeRoutes } from './api-nodes.js';
 import { shareRoutes } from './share-routes.js';
-import { json, readBody, readJson, text } from './respond.js';
+import { readBody, readJson, sendJson, text } from './respond.js';
 import { buildState, pagesOf } from './state.js';
 
 const EXPORT_FILE = { css: 'tokens/export/tokens.css', tailwind: 'tokens/export/theme.css', dtcg: 'tokens/export/tokens.dtcg.json', json: 'tokens/export/tokens.json', 'design-md': 'DESIGN.md' };
 
 /** Every proxy a state needs has to exist before the state is built, because frame URLs carry its port. */
 async function state(ctx) {
+  const pages = pagesOf(ctx.project);
   const origins = new Set();
-  for (const it of pagesOf(ctx.project).flatMap((p) => p.items)) {
-    if (it.kind !== 'live') continue;
-    try {
-      origins.add(liveTarget(ctx.project, it).origin);
-    } catch {}
+  for (const p of pages) {
+    for (const it of p.items) {
+      if (it.kind !== 'live') continue;
+      try {
+        origins.add(liveTarget(ctx.project, it).origin);
+      } catch {}
+    }
   }
-  await ctx.sources.openProxies([...origins]);
-  return buildState(ctx);
+  if (origins.size) await ctx.sources.openProxies([...origins]);
+  return buildState(ctx, pages);
 }
 
 /** "2x", "512w", "512h", "720p" or a plain number. */
@@ -52,8 +55,15 @@ function exportScale(v) {
 }
 
 const item = (ctx, id) => {
-  const found = pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === id) || resolveItem(ctx.project, id);
-  return pagesOf(ctx.project).flatMap((p) => p.items).find((i) => i.id === found.id);
+  const found = resolveItem(ctx.project, id);
+  const box = readLayout(ctx.project, found.page)[found.file];
+  if (box && Number.isFinite(box.w)) return { ...found, ...box };
+  for (const p of pagesOf(ctx.project)) {
+    if (p.slug !== found.page) continue;
+    const hit = p.items.find((i) => i.id === found.id);
+    if (hit) return hit;
+  }
+  return found;
 };
 
 export const routes = {
@@ -221,7 +231,15 @@ export const routes = {
     const b = await readJson(req);
     const list = (b.ids || []).map((id) => item(ctx, id)).filter((it) => ['html', 'jsx', 'live'].includes(it.kind));
     if (!list.length) throw new TasteError('Select one or more screens to export.');
-    for (const it of list) if (it.kind === 'live') await ctx.sources.ensure(it);
+    const seenOrigins = new Set();
+    for (const it of list) {
+      if (it.kind !== 'live') continue;
+      const origin = liveTarget(ctx.project, it).origin;
+      if (!seenOrigins.has(origin)) {
+        seenOrigins.add(origin);
+        await ctx.sources.ensure(it);
+      }
+    }
     const dir = path.join(os.homedir(), 'Downloads', 'Taste');
     const name = (s) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'screen';
     const { scale, fit, label } = exportScale(b.scale);
@@ -243,13 +261,19 @@ export const routes = {
       return { files };
     }
     if (!['png', 'jpg', 'jpeg', 'webp'].includes(format)) throw new TasteError(`Taste exports png, jpg, webp, svg and pdf, not ${format}.`);
-    const files = [];
-    for (const it of list) {
-      const shot = await ctx.shooter.full(it, { scale: scale || 2, fit, format, selector: b.selector });
-      const file = path.join(dir, `${name(it.title)}${b.selector ? '-element' : ''}@${label}.${path.extname(shot.path).slice(1)}`);
-      writeFile(file, fs.readFileSync(shot.path));
-      files.push(file);
-    }
+    const files = new Array(list.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < list.length) {
+        const i = next++;
+        const it = list[i];
+        const shot = await ctx.shooter.full(it, { scale: scale || 2, fit, format, selector: b.selector });
+        const file = path.join(dir, `${name(it.title)}${b.selector ? '-element' : ''}@${label}.${path.extname(shot.path).slice(1)}`);
+        writeFile(file, fs.readFileSync(shot.path));
+        files[i] = file;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
     return { files };
   },
   'POST /api/sync': async (ctx, req) => ({ results: await ctx.shooter.sync(await readJson(req)) }),
@@ -257,7 +281,11 @@ export const routes = {
     const b = await readJson(req);
     const it = item(ctx, b.id);
     await ctx.sources.ensure(it);
-    return forkLive(ctx.project, await ctx.shooter.getBrowser(), it, { as: b.as });
+    try {
+      return await forkLive(ctx.project, await ctx.shooter.getBrowser(), it, { as: b.as });
+    } finally {
+      ctx.shooter.scheduleClose();
+    }
   },
 
   'POST /api/reveal': async (ctx, req) => {
@@ -273,26 +301,44 @@ export const routes = {
 };
 
 export async function handleApi(ctx, req, res, url) {
-  const route = routes[`${req.method} ${url.pathname}`];
-  if (!route) return json(res, { error: 'No such endpoint.' }, 404);
+  const key = `${req.method} ${url.pathname}`;
+  const route = routes[key];
+  if (!route) return sendJson(req, res, { error: 'No such endpoint.' }, 404);
   try {
-    json(res, await route(ctx, req, url));
+    const data = await route(ctx, req, url);
+    sendJson(req, res, data, 200, { etag: req.method === 'GET' && (url.pathname === '/api/state' || url.pathname === '/api/tokens') });
   } catch (e) {
     const status = e.status || (e instanceof TasteError ? 400 : 500);
     if (status === 500 && !ctx.opts.quiet) console.error(e);
-    json(res, { error: e.message }, status);
+    sendJson(req, res, { error: e.message }, status);
   }
 }
 
 /** GET /api/events: server-sent events, one line of JSON per change. */
 export function handleEvents(ctx, req, res) {
+  req.socket?.setNoDelay?.(true);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
   res.write('retry: 1000\n\n');
   ctx.clients.add(res);
-  const beat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
+  if (!ctx.sseBeat) {
+    ctx.sseBeat = setInterval(() => {
+      for (const c of ctx.clients) {
+        if (c.writableEnded || c.destroyed) ctx.clients.delete(c);
+        else c.write(': keep-alive\n\n');
+      }
+      if (!ctx.clients.size) {
+        clearInterval(ctx.sseBeat);
+        ctx.sseBeat = null;
+      }
+    }, 25000);
+    ctx.sseBeat.unref?.();
+  }
   req.on('close', () => {
-    clearInterval(beat);
     ctx.clients.delete(res);
+    if (!ctx.clients.size && ctx.sseBeat) {
+      clearInterval(ctx.sseBeat);
+      ctx.sseBeat = null;
+    }
   });
 }
 

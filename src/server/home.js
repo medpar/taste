@@ -9,7 +9,7 @@ import { HOME, loadProject } from '../core/project.js';
 import { TasteError, isInside } from '../core/util.js';
 import { agentList, connectAgent } from '../agents/install.js';
 import { background, running } from './daemon.js';
-import { json, notFound, readJson, send, sendFile } from './respond.js';
+import { notFound, readJson, send, sendFile, sendJson } from './respond.js';
 import { accountApi, accountDone } from './account.js';
 import { ensureSync } from './background.js';
 
@@ -72,9 +72,9 @@ export async function handleHome(req, res, url) {
   if (p.startsWith('/api/home')) {
     try {
       const out = await api(req, url);
-      return out === undefined ? notFound(res) : json(res, out);
+      return out === undefined ? notFound(res) : sendJson(req, res, out);
     } catch (e) {
-      return json(res, { error: e.message }, e instanceof TasteError || e.code ? 400 : 500);
+      return sendJson(req, res, { error: e.message }, e instanceof TasteError || e.code ? 400 : 500);
     }
   }
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
@@ -90,11 +90,23 @@ export async function handleHome(req, res, url) {
 
 async function handle(ctx, req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
-  const p = decodeURIComponent(url.pathname);
+  let p;
+  try {
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    return send(res, 400, 'Bad request');
+  }
   // Only this machine may talk to the server, and only pages it served may change anything.
   if (!HOSTS.has((req.headers.host || '').replace(/:\d+$/, ''))) return send(res, 403, 'Forbidden');
   const origin = req.headers.origin;
-  if (req.method !== 'GET' && origin && (!HOSTS.has(new URL(origin).hostname) || new URL(origin).port !== String(ctx.port))) return send(res, 403, 'Forbidden');
+  if (req.method !== 'GET' && origin) {
+    let ok = false;
+    try {
+      const u = new URL(origin);
+      ok = HOSTS.has(u.hostname) && u.port === String(ctx.port);
+    } catch {}
+    if (!ok) return send(res, 403, 'Forbidden');
+  }
 
   if (p === '/' || isHomePath(p)) return handleHome(req, res, url);
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
@@ -116,5 +128,11 @@ export async function startHome({ port = 4650 } = {}) {
     server.on('listening', () => resolve(server.address().port));
     server.listen(p, '127.0.0.1');
   });
-  return { url: `http://127.0.0.1:${ctx.port}`, close: () => new Promise((r) => server.close(r)) };
+  return {
+    url: `http://127.0.0.1:${ctx.port}`,
+    close: () => {
+      server.closeAllConnections?.();
+      return new Promise((r) => server.close(r));
+    },
+  };
 }

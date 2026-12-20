@@ -95,7 +95,17 @@ export class Channel {
       size += len;
       batches.at(-1).push({ path: f.path, data: f.data ? f.data.toString('base64') : null, ...(f.base !== undefined ? { base: f.base } : {}) });
     }
-    const answers = await Promise.all(batches.map((b) => this.ask({ t: 'put', files: b })));
+    // Pipeline at most 2 batches at once so large syncs never start 50 timers ahead of the socket queue.
+    const answers = new Array(batches.length);
+    const last = batches.length - 1;
+    let next = 0;
+    const worker = async () => {
+      while (next < batches.length) {
+        const i = next++;
+        answers[i] = await this.ask({ t: 'put', files: batches[i], ...(i < last ? { more: true } : {}) });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(2, batches.length) }, worker));
     for (const a of answers) for (const c of a.conflicts || []) conflicts.push({ path: c.path, data: c.data == null ? null : Buffer.from(c.data, 'base64') });
     return conflicts;
   }

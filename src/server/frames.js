@@ -7,10 +7,11 @@ import { tokensVersion } from '../core/tokens/store.js';
 import { versionOf } from '../core/source.js';
 import { readVersion } from '../core/versions.js';
 import { isInside, mtime, parseMeta, sha1 } from '../core/util.js';
-import { html, notFound, send, sendFile, text } from './respond.js';
+import { html, notFound, sendBody, sendFile } from './respond.js';
 
 const JS = 'text/javascript; charset=utf-8';
-const htmlFrameCache = new Map(); // abs -> {key, body, etag}
+const HTML = 'text/html; charset=utf-8';
+const htmlFrameCache = new Map(); // abs -> {baseKey, metaList, metaKey, body, etag}
 
 /** Stylesheet URLs for a draft. A `styles=` in the screen's meta comment replaces the project list. */
 function stylesFor(project, meta) {
@@ -66,14 +67,13 @@ export async function serveFrame(ctx, req, res, rest, v) {
               }
               return wrapFragment({ ...base, body: annotateLines(src), styles: stylesFor(project, meta), htmlAttrs: meta.html || '', bodyAttrs: meta.body || '', version: versionOf(src) });
             })();
-        entry = { baseKey, metaList, metaKey, body, etag: `"${sha1(body).slice(0, 12)}"` };
+        entry = { baseKey, metaList, metaKey, buf: Buffer.from(body), etag: `"${sha1(body).slice(0, 12)}"` };
         if (useCache) {
-          if (htmlFrameCache.size > 500) htmlFrameCache.clear();
+          if (htmlFrameCache.size >= 500) htmlFrameCache.delete(htmlFrameCache.keys().next().value);
           htmlFrameCache.set(abs, entry);
         }
       }
-      if (req.headers['if-none-match'] === entry.etag) return send(res, 304, '', { etag: entry.etag });
-      return send(res, 200, entry.body, { 'content-type': 'text/html; charset=utf-8', etag: entry.etag });
+      return sendBody(req, res, 200, entry.buf, HTML, { etag: entry.etag });
     }
     const src = read();
     if (isFullDocument(src)) return html(res, injectAgent(annotateLines(src), versionOf(src)));
@@ -84,13 +84,12 @@ export async function serveFrame(ctx, req, res, rest, v) {
   const meta = parseMeta(source.slice(0, 2048));
   const b = await bundleScreen(project, abs, v ? source : undefined);
   if (!v) ctx.watchInputs?.(b.inputs);
-  const q = `?v=${sha1(b.js).slice(0, 10)}${v ? `&of=${encodeURIComponent(v)}` : ''}`;
+  const hash = b.hash || sha1(b.js).slice(0, 10);
+  const q = `?v=${hash}${v ? `&of=${encodeURIComponent(v)}` : ''}`;
   const url = `/frame-js/${encodeURI(item.id)}`;
   const css = b.css ? `<link rel="stylesheet" href="${url}.css${q}">` : '';
-  return html(
-    res,
-    wrapFragment({ ...base, head: base.head + css, body: `<div id="root"></div>\n<script type="module" src="${url}.js${q}"></script>`, styles: stylesFor(project, meta), importMap: importMap(), version: versionOf(source) }),
-  );
+  const body = wrapFragment({ ...base, head: base.head + css, body: `<div id="root"></div>\n<script type="module" src="${url}.js${q}"></script>`, styles: stylesFor(project, meta), importMap: importMap(), version: versionOf(source) });
+  return sendBody(req, res, 200, body, HTML, { etag: `"${sha1(body).slice(0, 12)}"` });
 }
 
 /** GET /frame-js/<page>/<file>.js|.css: the bundle of a JSX screen; `?of=` names an earlier version. */
@@ -103,12 +102,14 @@ export async function serveBundle(ctx, req, res, rest, v, headers = {}) {
   } catch {}
   if (!item || item.kind !== 'jsx') return notFound(res);
   const b = await bundleScreen(ctx.project, itemPath(ctx.project, item.id), v ? readVersion(ctx.project, item.id, v) : undefined);
-  return text(res, isCss ? b.css : b.js, isCss ? 'text/css; charset=utf-8' : JS, headers);
+  const hash = b.hash || sha1(b.js).slice(0, 10);
+  return sendBody(req, res, 200, isCss ? b.css : b.js, isCss ? 'text/css; charset=utf-8' : JS, { etag: `"${hash}${isCss ? 'c' : 'j'}"`, ...headers });
 }
 
 /** GET /vendor/<file>: React, built once from the project's own copy. */
 export async function serveVendor(ctx, req, res, name) {
   const files = await vendor(ctx.project);
   if (!files.has(name)) return notFound(res);
-  return text(res, files.get(name), JS, { 'cache-control': 'max-age=3600' });
+  const body = files.get(name);
+  return sendBody(req, res, 200, body, JS, { 'cache-control': 'max-age=3600', etag: `"v-${sha1(body).slice(0, 10)}"` });
 }

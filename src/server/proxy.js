@@ -22,8 +22,11 @@ export function createProxy({ origin, agentUrl, onDown }) {
   const client = secure ? https : http;
   const tag = `<script src="${agentUrl}" data-taste></script>`;
 
+  const STATIC_EXT = /\.(?:js|mjs|css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico|map|json)(?:[?#]|$)/i;
   const server = http.createServer((req, res) => {
-    const headers = { ...req.headers, host: target.host, 'accept-encoding': 'identity' };
+    const headers = { ...req.headers, host: target.host };
+    const wantHtml = !STATIC_EXT.test(req.url || '') && (!req.headers.accept || req.headers.accept.includes('text/html') || req.headers.accept.includes('*/*'));
+    if (wantHtml) headers['accept-encoding'] = 'identity';
     delete headers.origin;
     delete headers.referer;
     const up = client.request({ hostname: target.hostname, port, path: req.url, method: req.method, headers }, (r) => {
@@ -39,6 +42,7 @@ export function createProxy({ origin, agentUrl, onDown }) {
       const chunks = [];
       r.on('data', (c) => chunks.push(c));
       r.on('end', () => {
+        if (res.writableEnded || res.destroyed) return;
         let body = Buffer.concat(chunks).toString('utf8');
         const i = body.search(/<\/head>/i);
         body = i < 0 ? tag + body : body.slice(0, i) + tag + body.slice(i);
@@ -48,7 +52,11 @@ export function createProxy({ origin, agentUrl, onDown }) {
         res.end(body);
       });
     });
+    req.on('close', () => {
+      if (!res.writableEnded) up.destroy();
+    });
     up.on('error', (e) => {
+      if (res.headersSent) return res.destroy();
       const starting = onDown?.();
       const page = (title, detail, head = '') =>
         `${head}<body style="margin:0;display:grid;place-items:center;height:100vh;font:13px/1.5 -apple-system,system-ui,sans-serif;color:#666;background:#fafafa"><div style="max-width:340px;text-align:center"><p style="color:#111;font-weight:600;margin:0 0 4px">${title}</p><p style="margin:0">${detail}</p></div>${tag}</body>`;
@@ -84,6 +92,14 @@ export function createProxy({ origin, agentUrl, onDown }) {
 
   return new Promise((resolve, reject) => {
     server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port, close: () => server.close() }));
+    server.listen(0, '127.0.0.1', () =>
+      resolve({
+        port: server.address().port,
+        close: () => {
+          server.closeAllConnections?.();
+          server.close();
+        },
+      }),
+    );
   });
 }
