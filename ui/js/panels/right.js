@@ -32,7 +32,7 @@ export function render() {
   mount(
     right,
     h(
-      'div.tabs',
+      'div.panel-tabs',
       { role: 'tablist' },
       TABS.map(([id, label]) => h('button', { role: 'tab', 'aria-selected': String(S.panel === id), onclick: () => setPanel(id) }, label, id === 'comments' && open ? ` ${open}` : '')),
     ),

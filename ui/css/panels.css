@@ -1,5 +1,5 @@
 /* The right panel: comments, review, tokens, inspector. */
-.tabs {
+.panel-tabs {
   display: flex;
   flex: none;
   gap: 2px;
@@ -8,16 +8,16 @@
   align-items: center;
   border-bottom: 1px solid var(--line);
 }
-.tabs button {
+.panel-tabs button {
   height: 26px;
   padding: 0 10px;
   border-radius: 6px;
   color: var(--ink-2);
 }
-.tabs button:hover {
+.panel-tabs button:hover {
   color: var(--ink);
 }
-.tabs button[aria-selected="true"] {
+.panel-tabs button[aria-selected="true"] {
   background: var(--chrome-2);
   color: var(--ink);
   font-weight: 550;
