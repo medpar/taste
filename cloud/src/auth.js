@@ -82,9 +82,15 @@ export async function signIn(request, env, url) {
   return new Response(null, { status: 302, headers: { location: path, 'set-cookie': cookie(token, url), 'cache-control': 'no-store' } });
 }
 
-/** /account: the signed-in person's own. */
+/**
+ * /account: the signed-in person's own. Only Taste calls it, with its bearer
+ * token; the browser's cookie may only sign out. So a script in a shared
+ * screen, which runs on this origin, cannot read your rooms or change you.
+ */
 export async function account(request, env, url) {
   const token = tokenOf(request);
+  const bearer = (request.headers.get('authorization') || '').startsWith('Bearer ');
+  if (!bearer && !(request.method === 'POST' && url.pathname === '/account/out')) return json({ error: 'Sign in from Taste.' }, 401);
   const user = await userOf(request, env);
   if (!user) return json({ error: 'Sign in first.' }, 401);
   const a = accounts(env);

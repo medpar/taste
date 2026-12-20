@@ -154,10 +154,10 @@ plan is enough. You need a Cloudflare account and Node 22.19 or newer.
 cd cloud
 npm install
 npx wrangler login
-npx wrangler deploy
+npm run deploy
 ```
 
-`wrangler deploy` prints the relay's address. Then give it a key, a long
+`npm run deploy` prints the relay's address. Then give it a key, a long
 random string that lets your Taste create shared projects; paste it when asked:
 
 ```bash
@@ -175,14 +175,15 @@ to send the codes, free for up to 50 people. You set it up once:
 
 1. In the Cloudflare dashboard, open **Zero Trust** and pick a team name and
    the free plan.
-2. Under **Settings › Authentication**, add **One-time PIN** as a login
-   method.
-3. Under **Access › Applications**, add a **Self-hosted** application. Its
-   domain is your relay's host, such as `taste-cloud.<you>.workers.dev`, with
-   the path `auth`. Give it a policy that allows **Everyone**, or only the
-   emails you choose.
-4. Copy the application's **Audience (AUD) tag**, then give the relay the
-   team name and the tag:
+2. Under **Integrations › Identity providers**, check that **One-time PIN**
+   is listed; add it if not.
+3. Under **Access controls › Applications**, create a **Self-hosted**
+   application. Its public hostname is your relay's host and the path `auth`,
+   such as `taste-cloud.<you>.workers.dev/auth`. Give it a policy that
+   allows **Everyone**, or only the emails you choose.
+4. Copy the application's **Audience (AUD) tag** (Access shows it as `kid` in
+   the address of its sign-in page), then give the relay the team name and
+   the tag:
 
 ```bash
 npx wrangler secret put ACCESS_TEAM   # your team name, such as acme
@@ -191,6 +192,40 @@ npx wrangler secret put ACCESS_AUD    # the Audience tag
 
 Only the relay's `/auth` page is behind Access. The relay checks the token
 Access signs, so the sign-in cannot be skipped by calling the relay directly.
+
+### Lock your relay down
+
+A relay for yourself and the few people you invite can be closed further.
+Each setting lives in your Cloudflare account, not in the repository:
+
+```bash
+npx wrangler secret put OWNERS           # your email: only it may share projects here
+npx wrangler secret put DEFAULT_ACCESS   # invited: every new project is invite-only
+npx wrangler secret delete SHARE_KEY     # signed in, you no longer need the key
+```
+
+- **OWNERS** lists the emails that may share projects on the relay, separated
+  by commas. Anyone else who signs in can only open what they were invited to.
+- **DEFAULT_ACCESS** set to `invited` makes every new project
+  [invite-only](#who-can-open-the-links) from the start.
+- In the Access application's policy, include only the emails you choose:
+  others then cannot even get a code. Add each person you invite there too.
+
+To serve the relay on your own domain and turn off the `workers.dev` address,
+put these lines in `cloud/deploy.local.toml`, which git ignores, and deploy
+with `npm run deploy`:
+
+```toml
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "taste.example.com", custom_domain = true }]
+```
+
+Then point the Access application at the new host, and Taste at the new
+address in Settings. Whatever you choose, the relay sends its pages with
+headers that keep other sites from framing them, answers only over HTTPS on a
+custom domain, limits how often one address may sign in, share or call it,
+and lets only Taste's own token read or change an account.
 
 ### What the relay keeps
 

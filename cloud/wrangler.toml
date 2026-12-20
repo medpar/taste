@@ -30,6 +30,18 @@ class_name = "Room"
 name = "ACCOUNTS"
 class_name = "Accounts"
 
+# Requests a minute from one address: signing in and sharing, then the rest.
+# A canvas loads about a hundred files when it opens.
+[[ratelimits]]
+name = "LIMIT_SIGNIN"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "LIMIT_ALL"
+namespace_id = "1002"
+simple = { limit = 900, period = 60 }
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]

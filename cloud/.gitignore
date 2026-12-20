@@ -2,3 +2,6 @@ node_modules/
 .wrangler/
 .dev.vars
 dist/
+# Your own deploy settings (domain, workers.dev), see deploy.sh.
+deploy.local.toml
+.deploy.toml

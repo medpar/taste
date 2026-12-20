@@ -20,6 +20,28 @@ const text = (body, status = 200) => new Response(body, { status, headers: { 'co
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Links carry a key: pages never send it to another site.
 const PRIVATE = { 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' };
+// On every answer: no other site may frame the canvas or keep a window on it.
+const GUARD = {
+  ...PRIVATE,
+  'x-frame-options': 'SAMEORIGIN',
+  'content-security-policy': "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+  'cross-origin-opener-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+};
+const local = (url) => url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+
+/** Too many requests from one address: `LIMIT_SIGNIN` for signing in and sharing, `LIMIT_ALL` for the rest. A relay without them is not limited. */
+async function limited(env, request, url) {
+  const ip = request.headers.get('cf-connecting-ip') || 'local';
+  const signin = url.pathname === '/auth' || url.pathname === '/rooms' || url.pathname.startsWith('/account');
+  const limiter = signin ? env.LIMIT_SIGNIN : env.LIMIT_ALL;
+  if (!limiter) return false;
+  const { success } = await limiter.limit({ key: `${signin ? 'signin' : 'all'}:${ip}` });
+  return !success;
+}
+
+/** Only the emails in the relay's OWNERS secret may share projects on it, when it has one. */
+const mayShare = (env, user) => !env.OWNERS || env.OWNERS.toLowerCase().split(/[\s,]+/).filter(Boolean).includes(user.email);
 
 function linkOf(request, url) {
   const m = LINK.exec(url.pathname);
@@ -54,11 +76,14 @@ async function create(request, env, url) {
   const byKey = !!env.SHARE_KEY && same(request.headers.get('authorization') || '', `Bearer ${env.SHARE_KEY}`);
   const user = byKey ? null : await userOf(request, env);
   if (!byKey && !user) return text(env.SHARE_KEY ? 'Sign in to share, or use the relay’s key.' : 'Sign in to share.', 401);
+  if (user && !mayShare(env, user)) return text(`Only the owner of this relay can share projects on it. You are signed in as ${user.email}.`, 403);
   const b = await request.json().catch(() => ({}));
   const room = random(12, 'abcdefghijklmnopqrstuvwxyz0123456789');
   const keys = { owner: random(24), edit: random(24), comment: random(24) };
   const owner = user ? user.name : String(b.owner || '').slice(0, 40);
-  await env.ROOMS.get(env.ROOMS.idFromName(room)).init({ keys, room, name: String(b.name || 'Untitled').slice(0, 80), owner, ownerEmail: user?.email || null });
+  // A relay set to DEFAULT_ACCESS=invited starts every project invite-only.
+  const mode = env.DEFAULT_ACCESS === 'invited' ? 'invited' : 'link';
+  await env.ROOMS.get(env.ROOMS.idFromName(room)).init({ keys, room, name: String(b.name || 'Untitled').slice(0, 80), owner, ownerEmail: user?.email || null, mode });
   return Response.json({ room, keys, url: url.origin });
 }
 
@@ -74,36 +99,48 @@ function gatePage(env, info, link) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const p = url.pathname;
-    if (p === '/') return text('Taste relay. Open a link someone shared from Taste.');
-    if (p.startsWith('/ui/')) return asset(env, request, p.slice(3));
-    if (p === '/rooms' && request.method === 'POST') return create(request, env, url);
-    if (p === '/auth' && request.method === 'GET') return signIn(request, env, url);
-    if (p === '/account' || p.startsWith('/account/')) return account(request, env, url);
-    if (p.startsWith('/a/')) return picture(env, p.slice(3));
-    // The script every screen loads to answer the canvas: the same for every room.
-    if (p === '/frame-agent.js' || p.endsWith('/frame-agent.js')) {
-      const parts = await Promise.all(['/js/frame/look.js', '/js/frame/agent.js'].map((f) => env.ASSETS.fetch(new URL(f, request.url)).then((r) => r.text())));
-      return new Response(parts.join('\n'), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' } });
-    }
-    const link = linkOf(request, url);
-    if (!link) return text('Not found', 404);
-    // Relative paths in the canvas need the trailing slash.
-    if (link.direct && !LINK.exec(p)[3]) return Response.redirect(`${url.origin}${p}/${url.search}`, 302);
-    const headers = new Headers(request.headers);
-    // Who is asking, as only the Worker can tell: never as the request says.
-    headers.delete('x-taste-user');
-    const user = await userOf(request, env);
-    if (user) headers.set('x-taste-user', encodeURIComponent(JSON.stringify(user)));
-    headers.set('x-taste-key', link.key);
-    headers.set('x-taste-rest', link.rest);
-    headers.set('x-taste-link', `/s/${link.room}${link.key}/`);
-    const res = await env.ROOMS.get(env.ROOMS.idFromName(link.room)).fetch(new Request(request, { headers }));
-    if (res.status === 101) return res;
-    if (link.rest === '/' && res.ok) return canvas(env, request, await res.json(), link);
-    if (link.rest === '/' && (res.status === 401 || res.status === 403)) return gatePage(env, await res.json(), link);
+    if (url.protocol === 'http:' && !local(url)) return Response.redirect(`https://${url.host}${url.pathname}${url.search}`, 301);
+    if (await limited(env, request, url)) return new Response('Too many requests. Wait a minute and try again.', { status: 429, headers: { 'retry-after': '60', 'content-type': 'text/plain; charset=utf-8' } });
+    const res = await route(request, env, url);
+    if (res.status === 101 || res.webSocket) return res;
     const out = new Response(res.body, res);
-    for (const [k, v] of Object.entries(PRIVATE)) out.headers.set(k, v);
+    for (const [k, v] of Object.entries(GUARD)) if (!out.headers.has(k) || k === 'x-frame-options') out.headers.set(k, v);
+    if (url.protocol === 'https:') out.headers.set('strict-transport-security', 'max-age=31536000');
     return out;
   },
 };
+
+/** Where a request goes: the relay's own pages, an account, or a room by its link. */
+async function route(request, env, url) {
+  const p = url.pathname;
+  if (p === '/') return text('Taste relay. Open a link someone shared from Taste.');
+  if (p.startsWith('/ui/')) return asset(env, request, p.slice(3));
+  if (p === '/rooms' && request.method === 'POST') return create(request, env, url);
+  if (p === '/auth' && request.method === 'GET') return signIn(request, env, url);
+  if (p === '/account' || p.startsWith('/account/')) return account(request, env, url);
+  if (p.startsWith('/a/')) return picture(env, p.slice(3));
+  // The script every screen loads to answer the canvas: the same for every room.
+  if (p === '/frame-agent.js' || p.endsWith('/frame-agent.js')) {
+    const parts = await Promise.all(['/js/frame/look.js', '/js/frame/agent.js'].map((f) => env.ASSETS.fetch(new URL(f, request.url)).then((r) => r.text())));
+    return new Response(parts.join('\n'), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' } });
+  }
+  const link = linkOf(request, url);
+  if (!link) return text('Not found', 404);
+  // Relative paths in the canvas need the trailing slash.
+  if (link.direct && !LINK.exec(p)[3]) return Response.redirect(`${url.origin}${p}/${url.search}`, 302);
+  const headers = new Headers(request.headers);
+  // Who is asking, as only the Worker can tell: never as the request says.
+  headers.delete('x-taste-user');
+  const user = await userOf(request, env);
+  if (user) headers.set('x-taste-user', encodeURIComponent(JSON.stringify(user)));
+  headers.set('x-taste-key', link.key);
+  headers.set('x-taste-rest', link.rest);
+  headers.set('x-taste-link', `/s/${link.room}${link.key}/`);
+  const res = await env.ROOMS.get(env.ROOMS.idFromName(link.room)).fetch(new Request(request, { headers }));
+  if (res.status === 101) return res;
+  if (link.rest === '/' && res.ok) return canvas(env, request, await res.json(), link);
+  if (link.rest === '/' && (res.status === 401 || res.status === 403)) return gatePage(env, await res.json(), link);
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(PRIVATE)) out.headers.set(k, v);
+  return out;
+}

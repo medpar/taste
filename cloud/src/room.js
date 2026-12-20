@@ -96,9 +96,10 @@ export class Room extends DurableObject {
 
   /* ---------- called by the Worker ---------- */
 
-  async init({ keys, name, owner, ownerEmail, room }) {
+  async init({ keys, name, owner, ownerEmail, room, mode }) {
     this.setMeta('keys', keys);
     this.setMeta('about', { name, owner, ownerEmail: ownerEmail || null, room, created: new Date().toISOString() });
+    if (mode === 'invited') this.setMeta('access', { mode, members: {} });
     await index(this);
     return { ok: true };
   }

@@ -11,7 +11,7 @@ It needs Node 22.19 or newer.
 ```bash
 npm install
 npx wrangler login
-npx wrangler deploy                 # prints the relay's address
+npm run deploy                      # prints the relay's address
 openssl rand -base64 32             # a key for it
 npx wrangler secret put SHARE_KEY   # paste the key
 ```
@@ -33,6 +33,30 @@ npx wrangler secret put ACCESS_AUD    # the application's Audience tag
 
 The steps, with the dashboard's names:
 [Sign in with one-time codes](https://medpar.github.io/taste/docs/sharing/#sign-in-with-one-time-codes).
+
+### Locking it down
+
+```bash
+npx wrangler secret put OWNERS           # the emails that may share projects here
+npx wrangler secret put DEFAULT_ACCESS   # invited: new projects start invite-only
+npx wrangler secret delete SHARE_KEY     # once you share signed in
+```
+
+Your own domain, and no `workers.dev` address, go in `deploy.local.toml`
+(git ignores it), which `npm run deploy` puts before `wrangler.toml`:
+
+```toml
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "taste.example.com", custom_domain = true }]
+```
+
+Every answer carries headers that keep other sites from framing the canvas;
+plain HTTP is sent to HTTPS; `LIMIT_SIGNIN` and `LIMIT_ALL` cap requests a
+minute from one address; and `/account` takes only Taste's bearer token, so a
+script in a shared screen cannot read or change the account of whoever opens
+it. [Lock your relay down](https://medpar.github.io/taste/docs/sharing/#lock-your-relay-down)
+has the reasons.
 
 ## Working on it
 
@@ -56,5 +80,6 @@ Point a canvas at `http://127.0.0.1:8787` with the key `local-dev-key`.
 | `src/access.js` | Checks the token Cloudflare Access signs. |
 | `src/accounts.js` | The Durable Object of accounts: people, sessions, and which rooms each can open. |
 | `src/members.js` | A room's access: anyone with a link, or only the emails invited. |
+| `deploy.sh` | `npm run deploy`: adds your `deploy.local.toml`, if any, to `wrangler.toml`. |
 | `src/memfs.js` | A synchronous `fs` over memory and SQLite, in place of `node:fs`. |
 | `src/node.js` | Node-style request and response objects for Taste's route handlers. |
