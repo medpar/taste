@@ -7,6 +7,9 @@
 #   notes.md                the release notes
 #
 # The update key: SPARKLE_ED_PRIVATE_KEY holds it in CI; on a Mac it is read from the login keychain.
+# Without a Developer ID, the app is signed with Taste's own certificate, so every release has the same
+# identity and macOS keeps the permissions people gave it (Accessibility and the rest) across updates:
+#   SELF_SIGN_IDENTITY      the name of that identity in the keychain ("Taste Code Signing")
 # Signing with a Developer ID and notarizing happen only when these are set, and are skipped otherwise:
 #   SIGN_IDENTITY           the name of a Developer ID Application identity in the keychain
 #   NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER
@@ -31,6 +34,13 @@ notarize() {
   [ -n "${NOTARY_KEY:-}" ] || return 0
   xcrun notarytool submit "$1" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --timeout 30m
 }
+
+if [ -z "${SIGN_IDENTITY:-}" ] && [ -n "${SELF_SIGN_IDENTITY:-}" ]; then
+  # Only the app: node and Sparkle keep the signatures they came with, as in the ad-hoc build.
+  codesign --force --sign "$SELF_SIGN_IDENTITY" "$app"
+  codesign --verify --deep --strict "$app"
+  codesign -d -r- "$app" 2>&1 | grep -q 'certificate leaf' || { echo "The app's identity does not name its certificate" >&2; exit 1; }
+fi
 
 if [ -n "${SIGN_IDENTITY:-}" ]; then
   # Inside out, with the hardened runtime and a secure timestamp, as notarization asks.

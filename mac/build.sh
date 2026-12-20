@@ -146,8 +146,12 @@ if $release; then
   codesign --verify --deep --strict "$app"
   "$app/Contents/Helpers/node" "$runtime/bin/taste.js" help >/dev/null
 else
-  # An ad-hoc signature is enough to run on the Mac that built it.
+  # With Taste's certificate in the keychain, a build from source keeps the permissions the app was
+  # given, as a release does; without it, an ad-hoc signature is enough to run on the Mac that built it.
   codesign --force --deep --sign - "$app" >/dev/null 2>&1
+  if security find-identity -p codesigning 2>/dev/null | grep -q '"Taste Code Signing"'; then
+    codesign --force --sign "Taste Code Signing" "$app"
+  fi
 fi
 echo "Built $app"
 

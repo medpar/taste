@@ -123,11 +123,22 @@ tags can read. Never commit it, print it or write it to a file in the repo:
 whoever holds it can ship code to every installed copy. Losing it strands
 installed copies on their version, so keep the keychain item.
 
+Every release is signed with Taste's own certificate, "Taste Code Signing"
+(self-signed, in the login keychain and in the `release` environment as
+`TASTE_SIGNING_CERTIFICATE`, a base64 `.p12`, and `TASTE_SIGNING_PASSWORD`).
+macOS ties the permissions people give the app (Accessibility, Screen
+Recording, folders) to that identity, so they survive every update; an
+ad-hoc signature changes with each build and resets them. The release fails
+without it. Keep the keychain item: a new certificate resets everyone's
+permissions once. With it in the keychain, `bash mac/build.sh --install` signs
+with it too.
+
 A Developer ID removes the first-launch warning: add `MACOS_CERTIFICATE`
 (a base64 `.p12`), `MACOS_CERTIFICATE_PASSWORD`, and for notarization
 `APPLE_NOTARY_KEY` (a base64 `.p8`), `APPLE_NOTARY_KEY_ID` and
 `APPLE_NOTARY_ISSUER` to the `release` environment. Without them the app is
-signed ad hoc, and updates are still verified by the update key.
+signed with Taste's certificate, and updates are still verified by the
+update key.
 
 ## Git
 
