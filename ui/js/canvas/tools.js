@@ -10,6 +10,7 @@ import { toolDown, track } from './pointer.js';
 import { keepLive, setHover, stageEl } from './stage.js';
 import { center, editNote, setHint } from './view.js';
 import { autoSend, sendComments } from '../panels/handoff.js';
+import { stopReview } from '../panels/review.js';
 
 /** The tools that add things: comments on elements, sticky notes, pasted and dropped reference images. */
 
@@ -61,6 +62,8 @@ export function initTools() {
 
   toolDown.comment = (e, it) => {
     if (composer) return closeComposer();
+    // An open thread folds back into its pin, so it does not cover the next comment.
+    if (S.comment) S.review ? stopReview() : select(S.sel);
     if (!it) return;
     pending++;
     const p = toWorld(e.clientX, e.clientY);
