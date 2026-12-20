@@ -1,4 +1,5 @@
-import { add, h, menu } from '../dom.js';
+import { add, h, menu, toast } from '../dom.js';
+import { record } from '../history.js';
 import { handoff } from './handoff.js';
 import { icon } from '../icons.js';
 import { S, comment, counts, describe, emit, item, pageBySlug, select } from '../store.js';
@@ -18,6 +19,8 @@ const SCOPE = { all: 'All pages', page: 'This page', screen: 'Selected screens' 
 
 let query = '';
 let scope = 'all';
+// The comment the filter last followed: closing it keeps the list where it is.
+let followed = null;
 
 function inScope(c, selSet) {
   if (scope === 'page') return item(c.item)?.page === S.page;
@@ -89,13 +92,26 @@ function groups(list, takenSet) {
   return out;
 }
 
+/** Closes every listed comment waiting for review, in one step ⌘Z undoes. */
+function closeAll(list) {
+  const ids = list.map((c) => c.id);
+  const run = async () => {
+    await patch(ids, { status: 'closed' });
+    record({ label: 'close comments', undo: () => patch(ids, { status: 'addressed' }), redo: () => patch(ids, { status: 'closed' }) });
+    toast(`Closed ${ids.length} comments. ⌘Z undoes it.`);
+  };
+  return h('div.c-bulk', {}, h('span', {}, `${ids.length} changes to check`), h('button.btn.btn-line', { title: 'Close every comment listed here: the changes are right', onclick: run }, 'Close all'));
+}
+
 export function renderComments(el) {
   const selSet = scope === 'screen' ? new Set(S.sel) : null;
   const placed = scope === 'all' ? S.comments : S.comments.filter((c) => inScope(c, selSet));
   const k = counts(placed);
   const sel = comment(S.comment);
-  // A selected comment is always listed, even when the filter would hide it.
-  if (sel && sel.status !== S.filter) S.filter = sel.status;
+  // A newly selected comment is listed, even when the filter would hide it. Closing or
+  // reopening the one already selected leaves the filter alone, so it drops out of the list.
+  if (sel && sel.id !== followed && sel.status !== S.filter) S.filter = sel.status;
+  followed = sel ? sel.id : null;
   const takenRecent = S.agent?.taken && Date.now() - Date.parse(S.agent.taken.at) < 3600e3 ? new Set(S.agent.taken.ids) : null;
   const sortedPlaced = ordered(placed);
   const scroller = h('div.side-scroll', {});
@@ -104,7 +120,7 @@ export function renderComments(el) {
     const now = sortedPlaced.filter((c) => c.status === S.filter && matches(c, qq));
     const frag = document.createDocumentFragment();
     const nodes = now.length
-      ? groups(now, takenRecent)
+      ? [S.filter === 'addressed' && now.length > 1 ? closeAll(now) : null, ...groups(now, takenRecent)].filter(Boolean)
       : [h('div.empty', {}, ...(qq || scope !== 'all' ? [h('b', {}, 'No comment matches'), 'Clear the search or list every page.'] : [h('b', {}, EMPTY[S.filter][0]), EMPTY[S.filter][1]]))];
     for (const n of nodes) frag.append(n);
     scroller.replaceChildren(frag);

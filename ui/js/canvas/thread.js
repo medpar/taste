@@ -84,7 +84,13 @@ function build(c) {
   text.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.preventDefault(), send(c.status === 'open' ? 'closed' : c.status === 'addressed' ? 'closed' : undefined);
-    else if (e.key === 'Enter' && !e.shiftKey) e.preventDefault(), send(reopen ? 'open' : undefined);
+    else if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      // In a review a reply stays on the card; elsewhere Enter sends what you wrote and closes the card.
+      if (reviewing(c.id)) return send(reopen ? 'open' : undefined);
+      if (text.value.trim()) send(reopen ? 'open' : undefined);
+      close();
+    }
     else if (e.key === 'Escape') text.value || reopen ? ((text.value = draft = ''), (reopen = false), (text.placeholder = 'Reply'), grow(), text.blur()) : close();
   });
   // In a review the card steps through its queue; otherwise a pin or the inbox picks the next comment.

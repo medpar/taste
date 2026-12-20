@@ -114,6 +114,16 @@
   flex: none;
   color: var(--ink-3);
 }
+/* To review: close every listed change at once. */
+.c-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
 .c-group-head {
   display: flex;
   align-items: baseline;
