@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Diagram, Shot } from '@/components/shot';
-import { repoUrl } from '@/lib/shared';
+import { macDownloadUrl, repoUrl } from '@/lib/shared';
 
 const COMMENTS = `$ taste comments
 2 open, 0 addressed (waiting for review), 0 closed
@@ -76,12 +76,20 @@ export default function HomePage() {
           Your screens live as small files in your repo. Comment on any element, and Claude Code, Codex or Gemini edits the file.
         </p>
         <div className="mt-9 flex flex-col items-center gap-4">
-          <Link
-            href="/docs/quickstart"
-            className="rounded-lg bg-fd-primary px-5 py-2.5 font-medium text-fd-primary-foreground transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring"
-          >
-            Get started
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/docs/quickstart"
+              className="rounded-lg bg-fd-primary px-5 py-2.5 font-medium text-fd-primary-foreground transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring"
+            >
+              Get started
+            </Link>
+            <a
+              href={macDownloadUrl}
+              className="rounded-lg border border-fd-border px-5 py-2.5 font-medium text-fd-foreground transition-colors duration-150 hover:bg-fd-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring"
+            >
+              Download for Mac
+            </a>
+          </div>
           <code className="font-mono text-sm text-fd-muted-foreground">npm install -g github:medpar/taste</code>
         </div>
       </section>
@@ -195,7 +203,7 @@ export default function HomePage() {
               ['Local', 'One Node process on your machine, one dependency, no account.'],
               ['Your running app', 'Live screens show real routes, and sync tells you which changed.'],
               ['References', 'Paste images and notes next to the screens they are about.'],
-              ['Mac app', 'An optional native window around the same canvas.'],
+              ['Mac app', 'An optional native window around the same canvas, for macOS 13 and newer. It updates itself.'],
             ]}
           />
         </div>

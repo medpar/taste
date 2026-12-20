@@ -9,6 +9,9 @@ export const gitConfig = {
 
 export const repoUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
 
+/** The Mac app of the latest release. */
+export const macDownloadUrl = `${repoUrl}/releases/latest/download/Taste.dmg`;
+
 /** Where the site is served from: `/taste` on GitHub Pages, nothing locally. */
 export const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 

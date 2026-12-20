@@ -1,13 +1,52 @@
 ---
 title: Mac app
-description: A small native window around the same canvas.
+description: A small native window around the same canvas, which keeps itself up to date.
 ---
 
 The Mac app is optional. It is a small Swift app that shows the canvas in a
 native window, with its own Dock icon, and nothing more: the canvas is the
 same one you get in a browser.
 
-## Build and install
+## Download
+
+[Download Taste.dmg](https://github.com/medpar/taste/releases/latest/download/Taste.dmg),
+open it and drag Taste to Applications. It runs on macOS 13 or newer, on
+Apple silicon and Intel, and carries its own copy of Node, so it needs
+nothing else installed. Thumbnails and screenshots use a Chrome-based
+browser, as they do from the command line.
+
+To connect your agents you still install the `taste` command, as in the
+[quick start](/docs/quickstart).
+
+### The first time you open it
+
+Taste is not notarized by Apple yet, so the first time you open it macOS
+says it cannot check it for malware. Choose **Done**, open **System
+Settings, Privacy & Security**, and choose **Open Anyway** next to Taste.
+You do this once: updates open without asking.
+
+Every release lists the SHA-256 of its files in `SHA256SUMS.txt`, and each
+file carries a provenance attestation from the GitHub workflow that built
+it. To check a download:
+
+```bash
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+gh attestation verify Taste.dmg -R medpar/taste
+```
+
+## Updates
+
+Taste checks for a new version once a day, downloads it in the background
+and installs it when you quit, the way other Mac apps update. **Taste, Check
+for Updates…** checks now.
+
+Updates come from the project's GitHub releases. Each update is signed, and
+so is the list of versions the app reads: Taste refuses an update, or a
+list, that the release key did not sign. The check sends nothing about you
+or your Mac besides what any download sends, which is your address and the
+app's version.
+
+## Build from source
 
 From a clone of the repository, on a Mac with the Xcode command line tools:
 
@@ -15,7 +54,9 @@ From a clone of the repository, on a Mac with the Xcode command line tools:
 bash mac/build.sh --install
 ```
 
-This builds `Taste.app` and copies it to `/Applications`.
+This builds `Taste.app` for your Mac and copies it to `/Applications`. A
+build from source runs the Node it was built with and never updates itself:
+after updating Taste, build and install the app again.
 
 ## How it starts
 
@@ -33,8 +74,3 @@ from the copy of Taste it carries. A folder you open with **File, Open** is
 readable without a question. macOS asks about Documents or Desktop once when
 the app reopens a project there on its own, or when a project reads outside
 its own folder.
-
-<Callout>
-  The app carries its own copy of Taste. After updating Taste, build and
-  install the app again.
-</Callout>

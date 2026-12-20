@@ -47,12 +47,13 @@ decide most questions:
 | `ui/home.html`, `ui/js/home/` | Your designs: the dashboard the Mac app opens on and `taste home` serves. Its list is `~/.taste/projects.json` (`src/core/home.js`), its server `src/server/home.js`. |
 | `ui/js/frame/` | The scripts injected into every artboard iframe as `/frame-agent.js`, listed in `scripts.js`: `look.js` (motion and themes), `shaders.js` (the WebGL runtime that draws `data-shader` fills), `place.js` (which element a click picks, where a drag lands), `rules.js` and `play.js` (in the preview: what a click means, which screen a name opens, hotspots, errors) and `agent.js` (hit-testing, anchors, size). |
 | `ui/play.html`, `ui/js/play/` | The preview, served at `/play`: a screen at real size in a browser-like window (`viewport.js`), its bar (`bar.js`) and the history, loading and live reload (`main.js`). The canvas opens it over itself (`ui/js/canvas/preview.js`). |
-| `mac/` | The macOS shell: a small Swift app around the same canvas. |
+| `mac/` | The macOS shell: a small Swift app around the same canvas. `build.sh` builds it; `--release` builds the one people download (Apple silicon and Intel, its own Node, Sparkle for updates, only committed files) and `package.sh` turns that into a release. `vendor.sh` pins Sparkle and Node by version and SHA-256, and holds the update feed and its public key. |
 | `cloud/` | The relay for sharing: a Cloudflare Worker with one Durable Object per shared project, which runs Taste's own `core` and `server` code over a file system kept in the object's SQLite (`memfs.js`, swapped in for `node:fs` by wrangler's `alias`). Accounts sign in through Cloudflare Access (`auth.js`, `access.js`) and live in one more Durable Object (`accounts.js`); `members.js` is who may open a room. Its own `package.json` (wrangler); nothing in Taste depends on it. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |
 | `test/` | `node --test` suites: tokens, canvas files, the server and the MCP. |
 | `site/` | The website and docs (Fumadocs on Next.js, a static export). Its own `package.json`; nothing in Taste depends on it. `content/docs/` holds the pages; `format.md` is generated from `docs/FORMAT.md`. `npm run shots` and `npm run diagrams` redraw the images the README uses too. |
 | `.github/workflows/site.yml` | Builds `site/` and publishes it to GitHub Pages on every push to `main`. |
+| `.github/workflows/release.yml` | A `v*` tag that matches `package.json` builds the Mac app and publishes a GitHub release: `Taste.dmg`, the update archive and the signed `appcast.xml` the installed apps read. |
 
 ## How to work here
 
@@ -107,7 +108,26 @@ cd site && npm install && npm run dev   # the website, on Node 22.18 or newer
 The installed app carries a copy of `bin/`, `src/` and `ui/`. `taste open`
 serves from this folder, but a canvas the app starts itself (opened from the
 Dock or Finder) runs that copy: after changing the source, rebuild and
-reinstall with `bash mac/build.sh --install`.
+reinstall with `bash mac/build.sh --install`. A build from source has no
+updater; only release builds update themselves.
+
+## Releasing the Mac app
+
+Bump `version` in `package.json`, commit, then tag and push:
+`git tag v0.2.0 && git push origin main v0.2.0`. The release workflow tests,
+builds, signs the update and the feed, and publishes the release; every
+installed app picks it up within a day. The update key's private half lives
+in the maintainer's login keychain (Sparkle account `taste-updates`) and in
+the `release` environment's `SPARKLE_ED_PRIVATE_KEY` secret, which only `v*`
+tags can read. Never commit it, print it or write it to a file in the repo:
+whoever holds it can ship code to every installed copy. Losing it strands
+installed copies on their version, so keep the keychain item.
+
+A Developer ID removes the first-launch warning: add `MACOS_CERTIFICATE`
+(a base64 `.p12`), `MACOS_CERTIFICATE_PASSWORD`, and for notarization
+`APPLE_NOTARY_KEY` (a base64 `.p8`), `APPLE_NOTARY_KEY_ID` and
+`APPLE_NOTARY_ISSUER` to the `release` environment. Without them the app is
+signed ad hoc, and updates are still verified by the update key.
 
 ## Git
 

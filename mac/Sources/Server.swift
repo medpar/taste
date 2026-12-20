@@ -41,10 +41,12 @@ final class Server {
         }
     }
 
-    /// Where node and the Taste CLI live. Written into Info.plist when the app is built.
+    /// The node the app runs Taste with: the one a release carries in Contents/Helpers, or for a build from source
+    /// the one it was built with (written into Info.plist), then Homebrew's.
     static var node: String {
+        let carried = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/node").path
         let built = Bundle.main.object(forInfoDictionaryKey: "TasteNode") as? String ?? ""
-        return ([built, "/opt/homebrew/bin/node", "/usr/local/bin/node"].first { FileManager.default.isExecutableFile(atPath: $0) }) ?? built
+        return ([carried, built, "/opt/homebrew/bin/node", "/usr/local/bin/node"].first { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) }) ?? built
     }
 
     /// The copy inside the app, or the one in the folder the app was built from when the app carries none.

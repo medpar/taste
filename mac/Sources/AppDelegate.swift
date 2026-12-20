@@ -3,6 +3,8 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The one window: your designs, or a project's canvas, with the tabs of every project on top.
     private var main: MainWindow?
+    /// Updates a downloaded copy of the app; nothing in a copy built from source.
+    private let updater = Updater()
     private let recentMenu = NSMenu(title: "Open Recent")
     private var openedFromLaunch = false
 
@@ -202,6 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         add("Taste") { m in
             m.addItem(withTitle: "About Taste", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+            if let update = updater.menuItem() { m.addItem(update) }
             m.addItem(.separator())
             m.addItem(withTitle: "Hide Taste", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
             let others = m.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")

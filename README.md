@@ -137,9 +137,15 @@ with a guide for agents and reads your tokens from your global stylesheet.
 Then ask your agent for a screen, or run `taste discover` to put your
 Next.js routes on the canvas.
 
+The Mac app is optional: [download Taste.dmg](https://github.com/medpar/taste/releases/latest/download/Taste.dmg),
+drag it to Applications, and it updates itself from then on. It runs on
+macOS 13 or newer, Apple silicon or Intel, and carries its own Node. See
+[Mac app](https://medpar.github.io/taste/docs/mac-app/) for the first time
+you open it.
+
 To work on Taste itself, clone the repository and run
-`npm install && npm link` in it. The optional Mac app builds with
-`bash mac/build.sh --install`.
+`npm install && npm link` in it. `bash mac/build.sh --install` builds the
+Mac app from source.
 
 ## On the canvas
 
