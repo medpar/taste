@@ -57,7 +57,22 @@ export function writeShare(repo, share) {
 }
 
 const posix = (p) => p.split(path.sep).join('/');
-export const fileSha = (abs) => sha1(fs.readFileSync(abs));
+const shaCache = new Map(); // abs -> { ino, mtimeMs, size, sha }
+export function fileSha(abs) {
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    shaCache.delete(abs);
+    return sha1(fs.readFileSync(abs));
+  }
+  const hit = shaCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.sha;
+  const sha = sha1(fs.readFileSync(abs));
+  if (shaCache.size >= 4000) shaCache.delete(shaCache.keys().next().value);
+  shaCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, sha });
+  return sha;
+}
 
 function walk(dir, skip, out = []) {
   let list = [];

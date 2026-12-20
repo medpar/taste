@@ -17,7 +17,7 @@ const file = (project, id) => path.join(dir(project), `${id}.json`);
 const commentCache = new Map(); // abs -> {mtimeMs, size, value}
 const cloneComment = (c) => ({ ...c, anchor: c.anchor ? { ...c.anchor } : {}, thread: Array.isArray(c.thread) ? c.thread.map((r) => ({ ...r })) : [] });
 
-function readCommentCached(abs) {
+function readCommentRaw(abs) {
   let st;
   try {
     st = fs.statSync(abs);
@@ -27,27 +27,38 @@ function readCommentCached(abs) {
   }
   if (!st.isFile()) return null;
   const hit = commentCache.get(abs);
-  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return cloneComment(hit.value);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.value;
   const value = readJSON(abs, false);
   if (!value) {
     commentCache.delete(abs);
     return null;
   }
-  if (commentCache.size > 4000) commentCache.clear();
+  if (commentCache.size >= 4000) commentCache.delete(commentCache.keys().next().value);
   commentCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
-  return cloneComment(value);
+  return value;
 }
 
 export function listComments(project, { status, page, item } = {}) {
   const d = dir(project);
-  if (!exists(d)) return [];
-  return fs
-    .readdirSync(d)
-    .filter((f) => /^c\d+\.json$/.test(f))
-    .map((f) => readCommentCached(path.join(d, f)))
-    .filter(Boolean)
-    .filter((c) => (!status || status === 'all' || c.status === status) && (!page || c.item?.startsWith(page + '/')) && (!item || c.item === item))
-    .sort((a, b) => a.n - b.n);
+  let files;
+  try {
+    files = fs.readdirSync(d);
+  } catch {
+    return [];
+  }
+  const checkStatus = status && status !== 'all';
+  const pagePrefix = page ? page + '/' : '';
+  const out = [];
+  for (const f of files) {
+    if (!/^c\d+\.json$/.test(f)) continue;
+    const c = readCommentRaw(path.join(d, f));
+    if (!c) continue;
+    if (checkStatus && c.status !== status) continue;
+    if (pagePrefix && !c.item?.startsWith(pagePrefix)) continue;
+    if (item && c.item !== item) continue;
+    out.push(cloneComment(c));
+  }
+  return out.sort((a, b) => a.n - b.n);
 }
 
 export function getComment(project, id) {
@@ -64,8 +75,17 @@ const normalizeId = (id) => {
 
 export function createComment(project, { item, anchor = {}, body, author = 'you' }) {
   if (!body?.trim()) throw new TasteError('A comment needs some text.');
-  mkdirp(dir(project));
-  const n = listComments(project).reduce((max, c) => Math.max(max, c.n), 0) + 1;
+  const d = dir(project);
+  mkdirp(d);
+  let max = 0;
+  for (const f of fs.readdirSync(d)) {
+    const m = /^c(\d+)\.json$/.exec(f);
+    if (m) {
+      const num = +m[1];
+      if (num > max) max = num;
+    }
+  }
+  const n = max + 1;
   const c = { id: `c${n}`, n, status: 'open', item, anchor, body: body.trim(), author, created: now(), updated: now(), thread: [] };
   writeJSON(file(project, c.id), c);
   return c;
@@ -114,17 +134,21 @@ export const counts = (comments) => {
  * with the comment goes stale as the file is edited, so look for the anchor's
  * text near it.
  */
-function currentLine(project, c) {
+function currentLine(project, c, lineCache) {
   const a = c.anchor || {};
   if (!a.line || !['html', 'jsx'].includes(kindOf(c.item.split('/').pop()))) return a.line;
   const needle = (a.text || '').slice(0, 32).trim();
   if (needle.length < 4) return a.line;
-  let lines;
-  try {
-    lines = fs.readFileSync(itemPath(project, c.item), 'utf8').split('\n');
-  } catch {
-    return a.line;
+  let lines = lineCache?.get(c.item);
+  if (lines === undefined) {
+    try {
+      lines = fs.readFileSync(itemPath(project, c.item), 'utf8').split('\n');
+    } catch {
+      lines = null;
+    }
+    lineCache?.set(c.item, lines);
   }
+  if (!lines) return a.line;
   let best = null;
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].includes(needle) && (best === null || Math.abs(i + 1 - a.line) < Math.abs(best - a.line))) best = i + 1;
@@ -147,8 +171,9 @@ export function describeAnchor(a = {}) {
 export function digest(project, comments, { all = [] } = {}) {
   const k = counts(all.length ? all : comments);
   const lines = [`${k.open} open, ${k.addressed} addressed (waiting for review), ${k.closed} closed`];
+  const lineCache = new Map();
   for (const c of comments) {
-    const line = currentLine(project, c);
+    const line = currentLine(project, c, lineCache);
     const where = `taste/pages/${c.item}${line ? ':' + line : ''}`;
     lines.push('', `${c.id} [${c.status}] ${where}  ${describeAnchor(c.anchor)}`.trimEnd());
     lines.push(...c.body.split('\n').map((l) => '  ' + l));

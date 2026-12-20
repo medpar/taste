@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { listComments } from './comments.js';
 import { init } from './init.js';
 import { CONFIG, DIR, HOME, isFrame, kindOf, loadProject, scan } from './project.js';
 import { TasteError, exists, mtime, readJSON, real, writeJSON } from './util.js';
@@ -12,14 +13,47 @@ import { TasteError, exists, mtime, readJSON, real, writeJSON } from './util.js'
  */
 
 const file = () => path.join(HOME, 'projects.json');
+let listCache = null; // { path, ino, mtimeMs, size, value }
+
+function statOf(p) {
+  try {
+    return fs.statSync(p);
+  } catch {
+    return null;
+  }
+}
+
 /** The list, with two paths to one folder (/tmp and /private/tmp) merged into one design. */
 function read() {
+  const p = file();
+  const st = statOf(p);
+  if (!st?.isFile()) return {};
+  if (listCache && listCache.path === p && st.ino > 0 && listCache.ino === st.ino && listCache.mtimeMs === st.mtimeMs && listCache.size === st.size) {
+    return listCache.value;
+  }
   const out = {};
-  for (const [repo, entry] of Object.entries(readJSON(file(), {}) || {})) {
+  for (const [repo, entry] of Object.entries(readJSON(p, {}) || {})) {
     const key = real(repo);
     if (!out[key] || String(entry?.opened || '') > String(out[key].opened || '')) out[key] = entry;
   }
+  listCache = { path: p, ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value: out };
   return out;
+}
+
+function write(all) {
+  listCache = null;
+  writeJSON(file(), all);
+}
+
+/** Strictly monotonic ISO timestamp so rapid consecutive opens keep deterministic ordering. */
+function monotonicNow(all) {
+  let max = Date.now();
+  for (const entry of Object.values(all)) {
+    if (!entry?.opened) continue;
+    const t = Date.parse(entry.opened);
+    if (Number.isFinite(t) && t >= max) max = t + 1;
+  }
+  return new Date(max).toISOString();
 }
 const now = () => new Date().toISOString();
 
@@ -36,19 +70,20 @@ const hasTaste = (repo) => exists(path.join(repo, DIR, CONFIG));
  * recent projects, below the ones it knows. Known and archived designs stay as they are.
  */
 export function seed(dirs) {
-  const all = read();
+  const all = { ...read() };
   const fresh = dirs.map(repoOf).filter((repo) => !all[repo] && hasTaste(repo));
   for (const repo of fresh) all[repo] = { opened: null };
-  if (fresh.length) writeJSON(file(), all);
+  if (fresh.length) write(all);
   return fresh.length;
 }
 
 /** Notes that a project was opened. Opening an archived design brings it back. */
 export function remember(dir) {
   const repo = repoOf(dir);
-  const all = read();
-  all[repo] = { opened: now() };
-  writeJSON(file(), all);
+  const all = { ...read() };
+  delete all[repo];
+  all[repo] = { opened: monotonicNow(all) };
+  write(all);
   return repo;
 }
 
@@ -59,24 +94,41 @@ function describe(repo, entry) {
   try {
     const project = loadProject(path.join(repo, DIR));
     const pages = scan(project);
-    const items = pages.flatMap((p) => p.items);
-    const shot = (id) => path.join(project.root, '.cache', 'shots', `${id}.webp`);
-    // The first screen's thumbnail, or else the first image: a moodboard has no screens yet.
-    const frame = items.find((it) => isFrame(it.kind) && exists(shot(it.id)));
-    const image = !frame && items.find((it) => it.kind === 'image');
-    let open = 0;
-    try {
-      for (const f of fs.readdirSync(path.join(project.root, 'comments'))) if (f.endsWith('.json') && readJSON(path.join(project.root, 'comments', f))?.status === 'open') open++;
-    } catch {}
-    const edited = Math.max(mtime(path.join(project.root, CONFIG)) || 0, ...items.map((it) => it.mtime || 0));
+    const items = [];
+    let screens = 0;
+    let edited = mtime(path.join(project.root, CONFIG)) || 0;
+    let frame = null;
+    let frameShotMtime = 0;
+    let image = null;
+    const shotsDir = path.join(project.root, '.cache', 'shots');
+    for (const p of pages) {
+      for (const it of p.items) {
+        items.push(it);
+        if (it.mtime > edited) edited = it.mtime;
+        if (isFrame(it.kind)) {
+          screens++;
+          if (!frame) {
+            const sm = mtime(path.join(shotsDir, `${it.id}.webp`));
+            if (sm) {
+              frame = it;
+              frameShotMtime = sm;
+            }
+          }
+        } else if (!image && it.kind === 'image') {
+          image = it;
+        }
+      }
+    }
+    // Use the cached comment store instead of synchronously reading and JSON-parsing every comment file.
+    const open = listComments(project, { status: 'open' }).length;
     return {
       ...base,
       name: project.name,
       pages: pages.length,
-      screens: items.filter((it) => isFrame(it.kind)).length,
+      screens,
       comments: open,
       edited: edited ? new Date(edited).toISOString() : null,
-      cover: frame ? { id: frame.id, v: mtime(shot(frame.id)) } : image ? { id: image.id, v: image.mtime } : null,
+      cover: frame ? { id: frame.id, v: frameShotMtime } : image ? { id: image.id, v: image.mtime } : null,
     };
   } catch (e) {
     return { ...base, error: e.message };
@@ -85,9 +137,14 @@ function describe(repo, entry) {
 
 /** Every known design, the most recently opened first. */
 export function designs() {
-  return Object.entries(read())
-    .map(([repo, entry]) => describe(repo, entry))
-    .sort((a, b) => String(b.opened || b.edited || '').localeCompare(String(a.opened || a.edited || '')));
+  const list = Object.entries(read()).map(([repo, entry], idx) => ({ item: describe(repo, entry), idx }));
+  list.sort((a, b) => {
+    const ka = String(a.item.opened || a.item.edited || '');
+    const kb = String(b.item.opened || b.item.edited || '');
+    if (kb !== ka) return kb > ka ? 1 : -1;
+    return b.idx - a.idx;
+  });
+  return list.map((x) => x.item);
 }
 
 /** The cover image of a design, or null: a thumbnail the canvas already made, or an image on a page. */
@@ -106,7 +163,7 @@ export const knows = (repo) => !!read()[repoOf(repo)];
 export const knownRepos = () => Object.keys(read());
 
 function known(repo) {
-  const all = read();
+  const all = { ...read() };
   if (!all[repo]) throw new TasteError(`Taste does not know ${repo}.`);
   return all;
 }
@@ -114,16 +171,18 @@ function known(repo) {
 /** Hides a design from the list, or brings it back. Its files are not touched. */
 export function archive(repo, on = true) {
   const all = known(repo);
-  if (on) all[repo].archived = now();
-  else delete all[repo].archived;
-  writeJSON(file(), all);
+  const next = { ...all[repo] };
+  if (on) next.archived = now();
+  else delete next.archived;
+  all[repo] = next;
+  write(all);
 }
 
 /** Forgets a design: it leaves the list, its files stay where they are. */
 export function forget(repo) {
   const all = known(repo);
   delete all[repo];
-  writeJSON(file(), all);
+  write(all);
 }
 
 /** Where deleted things go: the Trash, so a deletion can be undone from Finder or the desktop. */

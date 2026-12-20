@@ -37,8 +37,9 @@ export function propsOf(src) {
   return src.slice(start, i - 1).trim();
 }
 
-const screenTagCache = new Map(); // abs -> {mtimeMs, size, counts: Map<name, number>}
-const kitMetaCache = new Map(); // abs -> {mtimeMs, size, about, props}
+const screenTagCache = new Map(); // abs -> {ino, mtimeMs, size, counts: Map<name, number>}
+const kitMetaCache = new Map(); // abs -> {ino, mtimeMs, size, about, props}
+const linksCache = new Map(); // abs -> {ino, mtimeMs, size, value}
 const TAG_RE = /<([A-Z][A-Za-z0-9]*)(?=[\s/>])/g;
 
 function statOf(abs) {
@@ -47,6 +48,21 @@ function statOf(abs) {
   } catch {
     return null;
   }
+}
+
+function readLinksCached(project) {
+  const abs = linksFile(project);
+  const st = statOf(abs);
+  if (!st?.isFile()) {
+    linksCache.delete(abs);
+    return {};
+  }
+  const hit = linksCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.value;
+  const value = readJSON(abs, {}) || {};
+  if (linksCache.size >= 200) linksCache.delete(linksCache.keys().next().value);
+  linksCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  return value;
 }
 
 function tagCountsIn(abs) {
@@ -58,29 +74,40 @@ function tagCountsIn(abs) {
   const counts = new Map();
   TAG_RE.lastIndex = 0;
   for (let m; (m = TAG_RE.exec(src)); ) counts.set(m[1], (counts.get(m[1]) || 0) + 1);
-  if (screenTagCache.size > 4000) screenTagCache.clear();
+  if (screenTagCache.size >= 4000) screenTagCache.delete(screenTagCache.keys().next().value);
   screenTagCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, counts });
   return counts;
 }
 
 /** Counts every PascalCase component use across all JSX/TSX screens in one pass. */
-function allUses(project) {
+function allUses(project, pages = null) {
   const byName = new Map();
+  const add = (id, abs) => {
+    const counts = tagCountsIn(abs);
+    if (!counts) return;
+    for (const [name, count] of counts) {
+      let list = byName.get(name);
+      if (!list) byName.set(name, (list = []));
+      list.push({ item: id, count });
+    }
+  };
+  if (Array.isArray(pages)) {
+    for (const p of pages) for (const it of p.items) if (it.kind === 'jsx') add(it.id, path.join(project.repo, it.path));
+    return byName;
+  }
   const root = pagesDir(project);
-  if (!exists(root)) return byName;
-  for (const d of fs.readdirSync(root, { withFileTypes: true })) {
+  let dirs;
+  try {
+    dirs = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return byName;
+  }
+  for (const d of dirs) {
     if (!d.isDirectory()) continue;
     const dir = path.join(root, d.name);
     for (const f of fs.readdirSync(dir)) {
       if (!/\.[jt]sx$/.test(f)) continue;
-      const counts = tagCountsIn(path.join(dir, f));
-      if (!counts) continue;
-      const id = `${d.name}/${f}`;
-      for (const [name, count] of counts) {
-        let list = byName.get(name);
-        if (!list) byName.set(name, (list = []));
-        list.push({ item: id, count });
-      }
+      add(`${d.name}/${f}`, path.join(dir, f));
     }
   }
   return byName;
@@ -99,18 +126,23 @@ function kitMeta(abs) {
   const src = fs.readFileSync(abs, 'utf8');
   const note = /^\s*\/\/\s*(.+)$/m.exec(src.split(/export\s+default/)[0] || '');
   const meta = { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, about: note ? note[1].trim() : '', props: propsOf(src) };
-  if (kitMetaCache.size > 1000) kitMetaCache.clear();
+  if (kitMetaCache.size >= 1000) kitMetaCache.delete(kitMetaCache.keys().next().value);
   kitMetaCache.set(abs, meta);
   return meta;
 }
 
-export function listComponents(project) {
+export function listComponents(project, pages = null) {
   const dir = kitDir(project);
-  if (!exists(dir)) return [];
-  const files = fs.readdirSync(dir).filter((f) => /^[A-Z]\w*\.[jt]sx$/.test(f)).sort();
+  let entries;
+  try {
+    entries = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const files = entries.filter((f) => /^[A-Z]\w*\.[jt]sx$/.test(f)).sort();
   if (!files.length) return [];
-  const links = readJSON(linksFile(project), {}) || {};
-  const uses = allUses(project);
+  const links = readLinksCached(project);
+  const uses = allUses(project, pages);
   return files.map((f) => {
     const name = f.replace(/\.[jt]sx$/, '');
     const meta = kitMeta(path.join(dir, f));
@@ -121,7 +153,7 @@ export function listComponents(project) {
 export function readComponent(project, name) {
   const file = fileOf(project, name);
   if (!file) throw new TasteError(`No component "${name}" in taste/kit/.`);
-  const links = readJSON(linksFile(project), {}) || {};
+  const links = readLinksCached(project);
   return { name, file: path.relative(project.root, file), code: fs.readFileSync(file, 'utf8'), link: links[name] || null, uses: usesOf(project, name) };
 }
 
@@ -147,6 +179,7 @@ export function linkComponent(project, name, link) {
     links[name] = Object.fromEntries(Object.entries(link).filter(([, v]) => v != null && v !== ''));
   }
   writeJSON(linksFile(project), links);
+  linksCache.delete(linksFile(project));
   return links[name] || null;
 }
 
@@ -198,11 +231,28 @@ export function updateProps(project, id, { component, line, index, props = {}, r
   const re = new RegExp(`<${component}(?=[\\s/>])`, 'g');
   const hits = [];
   for (let m; (m = re.exec(src)); ) hits.push(m.index);
-  const lineOf = (at) => src.slice(0, at).split('\n').length;
-  const chosen = hits.filter((at, i) => (line != null ? lineOf(at) === +line : index != null ? i === +index : true));
+  // Count newlines in one linear scan across hits (they are already sorted ascending).
+  const hitLines = new Array(hits.length);
+  let pos = 0;
+  let ln = 1;
+  for (let i = 0; i < hits.length; i++) {
+    const at = hits[i];
+    for (let j = src.indexOf('\n', pos); j >= 0 && j < at; j = src.indexOf('\n', j + 1)) ln++;
+    pos = at;
+    hitLines[i] = ln;
+  }
+  const chosen = [];
+  const chosenLines = [];
+  for (let i = 0; i < hits.length; i++) {
+    if (line != null ? hitLines[i] === +line : index != null ? i === +index : true) {
+      chosen.push(hits[i]);
+      chosenLines.push(hitLines[i]);
+    }
+  }
   if (!chosen.length) throw new TasteError(`No <${component}> ${line != null ? `on line ${line}` : index != null ? `number ${index}` : ''} in ${id}.`);
   let next = src;
-  for (const at of chosen.reverse()) {
+  for (let i = chosen.length - 1; i >= 0; i--) {
+    const at = chosen[i];
     const end = tagEnd(next, at);
     let head = next.slice(at, end);
     for (const [k, v] of Object.entries(props)) if (/^[A-Za-z_$][\w$-]*$/.test(k)) head = setProp(head, k, v === null ? null : v);
@@ -210,5 +260,5 @@ export function updateProps(project, id, { component, line, index, props = {}, r
     next = next.slice(0, at) + head + next.slice(end);
   }
   writeFile(abs, next);
-  return { previous: src, version: versionOf(next), changed: chosen.length, lines: chosen.map(lineOf).reverse() };
+  return { previous: src, version: versionOf(next), changed: chosen.length, lines: chosenLines };
 }

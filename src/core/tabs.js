@@ -1,7 +1,8 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { repoOf } from './home.js';
-import { DIR, HOME, isFrame, loadProject, scan } from './project.js';
-import { TasteError, exists, readJSON, real, writeJSON } from './util.js';
+import { DIR, HOME, isFrame, kindOf, loadProject, pagesDir } from './project.js';
+import { TasteError, exists, readJSON, real, titleFromFile, writeJSON } from './util.js';
 
 /**
  * The tabs across the top of the canvas: the pages you have open, from any
@@ -76,11 +77,30 @@ export function projectPages(repo) {
   const root = path.join(repoOf(repo), DIR);
   if (!exists(path.join(root, 'taste.json'))) throw new TasteError(`${repo} has no taste folder.`);
   const project = loadProject(root);
-  const pages = scan(project).map((p) => {
-    const frames = p.items.filter((it) => isFrame(it.kind));
-    return { slug: p.slug, title: p.title, icon: p.icon, live: frames.length > 0 && frames.every((it) => it.kind === 'live') };
-  });
-  return { repo: project.repo, name: project.name, pages };
+  const dir = pagesDir(project);
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {}
+  const pages = [];
+  for (const d of entries) {
+    if (!d.isDirectory() || d.name.startsWith('.')) continue;
+    const pdir = path.join(dir, d.name);
+    const meta = readJSON(path.join(pdir, 'page.json'), {}) || {};
+    let frames = 0;
+    let allLive = true;
+    for (const f of fs.readdirSync(pdir, { withFileTypes: true })) {
+      if (!f.isFile() || f.name.startsWith('.') || f.name.includes('.tmp-')) continue;
+      const k = kindOf(f.name);
+      if (k && isFrame(k)) {
+        frames++;
+        if (k !== 'live') allLive = false;
+      }
+    }
+    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, live: frames > 0 && allLive });
+  }
+  pages.sort((a, b) => a.order - b.order || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  return { repo: project.repo, name: project.name, pages: pages.map(({ slug, title, icon, live }) => ({ slug, title, icon, live })) };
 }
 
 /** The row with what each tab shows. A tab whose project or page is gone is marked missing. */

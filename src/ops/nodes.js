@@ -1,11 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { elementSource, exportModule } from '../core/code.js';
-import { formatStyles } from '../core/inspect.js';
-import { withLayout } from '../core/layout.js';
+import { formatStyles, formatTree } from '../core/inspect.js';
+import { toSelector } from '../core/query.js';
 import { isFrame, itemPath, resolveItem, scan } from '../core/project.js';
 import { TasteError, exists } from '../core/util.js';
-import { inspect } from './canvas.js';
 import { call, withServer } from './remote.js';
 
 /**
@@ -13,8 +12,6 @@ import { call, withServer } from './remote.js';
  * before they change anything. Elements are named by `@line:offset` (from the
  * layer tree) or a CSS selector, inside one screen (`item`).
  */
-
-const pagesOf = (project) => scan(project).map((p) => withLayout(project, p));
 
 export const screenOf = (project, ref) => {
   const it = resolveItem(project, ref);
@@ -37,18 +34,23 @@ export function line(n) {
 export async function tree(project, { items, item, node, depth }) {
   const ids = list(items).concat(list(item));
   if (!ids.length) throw new TasteError('Name at least one screen.');
-  const out = [];
-  for (const ref of ids) {
-    let selector = node;
-    if (node?.startsWith('@')) {
-      // The reference may predate an edit; ask the render where the element is now.
-      const [r] = await query(project, screenOf(project, ref).id, { kind: 'nodes', refs: [node] });
-      if (r.error) throw new TasteError(r.error);
-      selector = r.nodes[0].ref || node;
+  const resolved = ids.map((ref) => screenOf(project, ref));
+  const d = Math.min(+depth || 6, 12);
+  return withServer(project, async (url) => {
+    const out = [];
+    for (const it of resolved) {
+      let selector = node;
+      if (node?.startsWith('@')) {
+        // The reference may predate an edit; ask the render where the element is now.
+        const { result: [r] } = await call(url, 'POST', '/api/query', { id: it.id, kind: 'nodes', refs: [node] });
+        if (r.error) throw new TasteError(r.error);
+        selector = r.nodes[0].ref || node;
+      }
+      const r = await call(url, 'POST', '/api/inspect', { id: it.id, selector: selector && toSelector(selector), styles: false, depth: d });
+      out.push(formatTree(it, r.result));
     }
-    out.push(await inspect(project, { ref, selector, depth: Math.min(+depth || 6, 12), styles: false }));
-  }
-  return out.join('\n\n');
+    return out.join('\n\n');
+  });
 }
 
 export async function children(project, { item, nodes }) {
@@ -92,7 +94,7 @@ export async function styles(project, { item, nodes }) {
 /** The screens a search covers: one screen, one page, or every draft. */
 function screensFor(project, { item, page, live }) {
   if (item) return [screenOf(project, item)];
-  const pages = pagesOf(project).filter((p) => !page || p.slug === page);
+  const pages = scan(project).filter((p) => !page || p.slug === page);
   if (page && !pages.length) throw new TasteError(`No page "${page}".`);
   return pages.flatMap((p) => p.items).filter((i) => (live || page ? isFrame(i.kind) : i.kind === 'html' || i.kind === 'jsx'));
 }
@@ -101,11 +103,26 @@ function screensFor(project, { item, page, live }) {
 export async function find(project, { item, page, within, textValue, filters = [], live, limit = 60 }) {
   if (!textValue && !filters.length) throw new TasteError('Give textValue, filters, or both.');
   const screens = screensFor(project, { item, page, live });
+  const results = new Array(screens.length);
+  await withServer(project, async (url) => {
+    let next = 0;
+    const worker = async () => {
+      while (next < screens.length) {
+        const i = next++;
+        const it = screens[i];
+        results[i] = await call(url, 'POST', '/api/query', { id: it.id, kind: 'find', args: { textValue, filters, within: item ? within : undefined } })
+          .then((x) => x.result)
+          .catch((e) => ({ error: e.message }));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, screens.length) }, worker));
+  });
   const lines = [];
   let total = 0;
   const by = [];
-  for (const it of screens) {
-    const r = await query(project, it.id, { kind: 'find', args: { textValue, filters, within: item ? within : undefined } }).catch((e) => ({ error: e.message }));
+  for (let i = 0; i < screens.length; i++) {
+    const it = screens[i];
+    const r = results[i];
     if (r.error) {
       if (item) throw new TasteError(r.error);
       continue;

@@ -8,21 +8,23 @@ import { sha1 } from './util.js';
  */
 const SIGNATURE = `(() => {
   const SEEN = ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily', 'letterSpacing', 'lineHeight', 'fontVariantNumeric', 'borderRadius', 'borderTopColor', 'borderTopWidth', 'boxShadow', 'opacity', 'textTransform'];
+  const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META)$/;
+  const parts = [];
   const walk = (el, depth) => {
-    if (depth > 40 || !el) return '';
+    if (depth > 40 || !el || SKIP.test(el.tagName)) return;
     const cls = typeof el.className === 'string' ? el.className : '';
     let s = '<' + el.tagName + (cls ? '.' + cls : '');
     // An element still animating (a spinner, a pulse) looks different at every capture: only its place in the tree counts.
     if (!el.getAnimations().length) {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
-      s += ' ' + [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(',') + ' ' + SEEN.map((k) => cs[k]).join('|');
+      s += ' ' + Math.round(r.x) + ',' + Math.round(r.y + scrollY) + ',' + Math.round(r.width) + ',' + Math.round(r.height) + ' ' + SEEN.map((k) => cs[k]).join('|');
     }
-    s += '>';
-    for (const c of el.children) s += walk(c, depth + 1);
-    return s;
+    parts.push(s + '>');
+    for (const c of el.children) walk(c, depth + 1);
   };
-  return walk(document.body, 0) + '\\n' + (document.body.innerText || '');
+  walk(document.body, 0);
+  return parts.join('') + '\\n' + (document.body.innerText || '');
 })()`;
 
 export const SIG = '2:'; // the version of the signature; a hash from another version is not compared
@@ -41,8 +43,7 @@ const SNAPSHOT = `(async () => {
     try { return 'url(' + q + new URL(u.trim(), base).href.replace(location.origin, '') + q + ')'; } catch { return all; }
   });
   const fromCssom = (sheet) => { try { return [...sheet.cssRules].map((r) => r.cssText).join('\\n'); } catch { return ''; } };
-  const sheets = [];
-  for (const sheet of document.styleSheets) {
+  const sheets = (await Promise.all([...document.styleSheets].map(async (sheet) => {
     const node = sheet.ownerNode;
     let text = '';
     if (sheet.href) {
@@ -52,8 +53,8 @@ const SNAPSHOT = `(async () => {
     let count = 0;
     try { count = sheet.cssRules.length; } catch {}
     if (!text || (!sheet.href && count > (text.match(/\\}/g) || []).length)) text = fromCssom(sheet) || text;
-    if (text) sheets.push(text);
-  }
+    return text;
+  }))).filter(Boolean);
   const body = document.body.cloneNode(true);
   for (const el of body.querySelectorAll('script, noscript, template, iframe, link, next-route-announcer, [data-taste]')) el.remove();
   const live = document.body.querySelectorAll('input, textarea, select');

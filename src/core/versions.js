@@ -46,12 +46,24 @@ function committed(project, id) {
   return { text, at: git(project, ['log', '-1', '--format=%cI', '--', rel])?.trim() || null };
 }
 
+/** True when a saved version file has the exact same text; size-checks first to skip reading mismatched files. */
+function versionMatches(project, id, v, text, byteLen) {
+  const abs = path.join(dirOf(project, id), `${v}${extOf(id)}`);
+  try {
+    if (fs.statSync(abs).size !== byteLen) return false;
+    return fs.readFileSync(abs, 'utf8') === text;
+  } catch {
+    return false;
+  }
+}
+
 /** Versions of a screen, newest first: `{v, at, label?}`. `head` is the last commit, when it differs from now. */
 export function listVersions(project, id) {
   const current = fs.readFileSync(itemPath(project, id), 'utf8');
+  const bytes = Buffer.byteLength(current);
   const list = saved(project, id)
     .reverse()
-    .filter((v) => readVersion(project, id, v) !== current) // the screen came back to it: nothing to compare
+    .filter((v) => !versionMatches(project, id, v, current, bytes)) // the screen came back to it: nothing to compare
     .map((v) => ({ v, at: new Date(Number(v)).toISOString() }));
   const head = committed(project, id);
   if (head && head.text !== current) list.push({ v: 'head', at: head.at, label: 'Last commit' });
@@ -72,12 +84,13 @@ export function readVersion(project, id, v) {
   }
 }
 
-/** Keeps `text` as a version, unless the newest version already has it. */
+/** Keeps `text` as a version, unless an earlier version already has it. */
 export function keepVersion(project, id, text, at = Date.now()) {
   const list = saved(project, id);
   const last = list.at(-1);
+  const bytes = Buffer.byteLength(text);
   // A screen often goes back to an earlier state (an undo, a restore): that state is kept once.
-  const same = [...list].reverse().find((v) => readVersion(project, id, v) === text);
+  const same = [...list].reverse().find((v) => versionMatches(project, id, v, text, bytes));
   if (same) return same;
   let v = Math.max(at, Number(last || 0) + 1);
   writeFile(path.join(dirOf(project, id), `${v}${extOf(id)}`), text);
@@ -98,7 +111,7 @@ export function restoreVersion(project, id, v) {
  * Follows edits while the canvas runs. It remembers each screen as last seen;
  * the first write after a quiet spell keeps that as a version.
  */
-export function versionTracker(project) {
+export function versionTracker(project, { eager = true } = {}) {
   const known = new Map(); // id -> {text, at}
   const read = (id) => {
     try {
@@ -107,7 +120,31 @@ export function versionTracker(project) {
       return null;
     }
   };
-  for (const p of scan(project)) for (const it of p.items) if (edits(it.id)) known.set(it.id, { text: read(it.id), at: 0 });
+  const ids = [];
+  for (const p of scan(project)) for (const it of p.items) if (edits(it.id)) ids.push(it.id);
+  if (eager) {
+    for (const id of ids) known.set(id, { text: read(id), at: 0 });
+  } else {
+    // Seed snapshots off the startup hot path so opening a large project is instant.
+    let i = 0;
+    const step = () => {
+      const batch = ids.slice(i, i + 8);
+      i += 8;
+      if (!batch.length) return;
+      Promise.all(
+        batch.map(async (id) => {
+          if (known.has(id)) return;
+          try {
+            const text = await fs.promises.readFile(itemPath(project, id), 'utf8');
+            if (!known.has(id)) known.set(id, { text, at: 0 });
+          } catch {}
+        }),
+      ).then(() => {
+        if (i < ids.length) setTimeout(step, 5).unref?.();
+      });
+    };
+    setTimeout(step, 10).unref?.();
+  }
   return {
     changed(id, now = Date.now()) {
       if (!edits(id)) return;

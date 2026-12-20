@@ -7,7 +7,7 @@ import { formatStyles, formatTree } from '../core/inspect.js';
 import { toSelector } from '../core/query.js';
 import { addLive, addNote, addPage } from '../core/items.js';
 import { tidy as tidyPage } from '../core/layout.js';
-import { isFrame, itemPath, resolveItem } from '../core/project.js';
+import { isFrame, itemPath, resolveItem, scan } from '../core/project.js';
 import { TasteError, writeFile } from '../core/util.js';
 import { writeBrief } from '../core/briefs.js';
 import { running } from '../server/daemon.js';
@@ -20,8 +20,7 @@ const rel = (p) => path.relative(process.cwd(), p) || p;
 
 /** Screenshots one item, one element of it (`selector`), or every screen of a page. Returns `{text, files}`. */
 export async function shot(project, { ref, scale, out, selector }) {
-  const pages = pagesOf(project);
-  const page = pages.find((p) => p.slug === ref);
+  const page = ref && !ref.includes('/') ? scan(project).find((p) => p.slug === ref) : null;
   const items = page ? page.items.filter((i) => isFrame(i.kind)) : [resolveItem(project, ref)];
   if (!items.length) throw new TasteError(`Page "${ref}" has no screens.`);
   const files = await withServer(project, async (url) => {
@@ -50,7 +49,7 @@ export async function inspect(project, { ref, selector, styles, depth }) {
 
 /** Saves screens to ~/Downloads/Taste as PNG files or one PDF. */
 export async function exportScreens(project, { ref, format = 'png', scale }) {
-  const page = pagesOf(project).find((p) => p.slug === ref);
+  const page = ref && !ref.includes('/') ? scan(project).find((p) => p.slug === ref) : null;
   const ids = page ? page.items.filter((i) => isFrame(i.kind)).map((i) => i.id) : [resolveItem(project, ref).id];
   const r = await withServer(project, (url) => call(url, 'POST', '/api/export', { ids, format, scale: scale ? +scale : 2, name: page?.title }));
   return r.files.join('\n');
@@ -96,8 +95,15 @@ export function discover(project, { source, page = 'screens' } = {}) {
 
 /** Reference images and notes, with the paths an agent needs to open them. */
 export function refs(project, { page } = {}) {
+  const commentsByItem = new Map();
+  for (const c of listComments(project)) {
+    if (c.status === 'closed') continue;
+    let arr = commentsByItem.get(c.item);
+    if (!arr) commentsByItem.set(c.item, (arr = []));
+    arr.push(c);
+  }
   const lines = [];
-  for (const p of pagesOf(project)) {
+  for (const p of scan(project)) {
     if (page && p.slug !== page) continue;
     const items = p.items.filter((i) => i.kind === 'image' || i.kind === 'note');
     if (!items.length && !p.brief) continue;
@@ -106,7 +112,7 @@ export function refs(project, { page } = {}) {
     for (const it of items) {
       if (it.kind === 'image') lines.push(`  image  ${it.path}`);
       else lines.push(`  note   ${it.path}`, ...fs.readFileSync(itemPath(project, it.id), 'utf8').trim().split('\n').map((l) => '         ' + l));
-      for (const c of listComments(project, { item: it.id })) if (c.status !== 'closed') lines.push(`         ${c.id}: ${c.body.split('\n')[0]}`);
+      for (const c of commentsByItem.get(it.id) || []) lines.push(`         ${c.id}: ${c.body.split('\n')[0]}`);
     }
   }
   return lines.length ? lines.join('\n') : 'No reference images or notes yet. The person adds them by pasting onto the canvas.';
@@ -144,7 +150,7 @@ export function tidy(project, { page } = {}) {
 
 /** A page's brief: prints it, or with `text` writes it (an empty text removes it). */
 export function brief(project, { page, text } = {}) {
-  const pages = pagesOf(project);
+  const pages = scan(project);
   if (text != null) {
     const p = pages.find((x) => x.slug === page);
     if (!p) throw new TasteError(`No page "${page}". Run \`taste status\` to list them.`);

@@ -10,13 +10,20 @@ import { TasteError, writeFile } from '../core/util.js';
 const DEFAULT_OUT = { css: 'tokens/export/tokens.css', tailwind: 'tokens/export/theme.css', dtcg: 'tokens/export/tokens.dtcg.json', json: 'tokens/export/tokens.json', 'design-md': 'DESIGN.md' };
 
 /** `*` matches any run of characters; a pattern without one matches anywhere in the name. */
-const matches = (pattern, name) => (pattern.includes('*') ? new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name) : name.includes(pattern));
+function makeMatcher(pattern) {
+  if (!pattern.includes('*')) return (name) => name.includes(pattern);
+  const re = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+  return (name) => re.test(name);
+}
 
 const pick = (project, { group, groups, filter }) => {
   let tokens = allTokens(project);
   const wanted = [group, ...(groups || [])].filter(Boolean);
   if (wanted.length) tokens = tokens.filter((t) => wanted.includes(t.group) || wanted.includes(t.type));
-  if (filter) tokens = tokens.filter((t) => matches(filter, t.name));
+  if (filter) {
+    const match = makeMatcher(filter);
+    tokens = tokens.filter((t) => match(t.name));
+  }
   return tokens;
 };
 
@@ -85,12 +92,15 @@ export async function tokens(project, { action = 'list', name, value, to, scope,
 function batch(project, entries) {
   if (!entries.length) throw new TasteError('Give at least one token.');
   const out = [];
+  let cached = null;
+  const current = () => (cached ??= allTokens(project));
   for (const e of entries) {
     try {
       const name = e.name.startsWith('--') ? e.name : `--${e.name}`;
-      const have = allTokens(project).find((t) => t.name === name && (!e.set || t.set === e.set));
+      const have = current().find((t) => t.name === name && (!e.set || t.set === e.set));
       if (e.delete) {
         removeToken(project, name, e.set);
+        cached = null;
         out.push(`${name}: deleted`);
         continue;
       }
@@ -99,6 +109,7 @@ function batch(project, entries) {
         const to = e.newName.startsWith('--') ? e.newName : `--${e.newName}`;
         const r = renameToken(project, name, to, have.set);
         if (e.value != null || e.description != null) setToken(project, { name: to, value: e.value != null ? String(e.value) : undefined, scope: e.scope, set: have.set, description: e.description });
+        cached = null;
         out.push(`${name}: renamed to ${to}${r.files.length ? ` (and in ${r.files.length} file${r.files.length > 1 ? 's' : ''})` : ''}`);
         continue;
       }
@@ -106,6 +117,7 @@ function batch(project, entries) {
       // Paper's kinds (spacing, radius, fontSize…) are all dimensions here, so only Taste's own types pass through.
       const type = ['color', 'easing', 'duration', 'fontFamily', 'fontWeight', 'dimension', 'number', 'shadow'].includes(e.type) ? e.type : undefined;
       const t = setToken(project, { name, value: e.value != null ? String(e.value) : have?.value, scope: e.scope, set: e.set || have?.set, type, description: e.description });
+      cached = null;
       out.push(`${t.name}: ${have ? 'updated' : 'created'} ${e.scope ? `[${e.scope}] ` : ''}${e.value ?? ''}`.trimEnd());
     } catch (err) {
       out.push(`${e.name}: error, ${err.message}`);

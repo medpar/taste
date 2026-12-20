@@ -4,7 +4,7 @@ import { loadProject } from '../core/project.js';
 import { TasteError } from '../core/util.js';
 import { openRoots } from '../server/daemon.js';
 import { closeServers, keepServers } from '../ops/remote.js';
-import { TOOLS, toContent } from './tools.js';
+import { READ_ONLY, TOOLS, TOOLS_BY_NAME, toContent } from './tools.js';
 
 /**
  * A minimal MCP server over stdio: JSON-RPC 2.0, one message per line. It
@@ -77,12 +77,12 @@ export async function serve(projectDir) {
       case 'prompts/list':
         return reply({ prompts: [] });
       case 'tools/call': {
-        const tool = TOOLS.find((t) => t.name === params.name);
+        const tool = TOOLS_BY_NAME.get(params.name);
         if (!tool) return fail(-32602, `Unknown tool: ${params.name}`);
         const stop = new AbortController();
         waits.set(id, stop);
         try {
-          return reply({ content: toContent(await tool.run(project(), params.arguments || {}, { signal: stop.signal })) });
+          return reply({ content: await toContent(await tool.run(project(), params.arguments || {}, { signal: stop.signal })) });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: e instanceof TasteError ? e.message : `Taste failed: ${e.message}` }], isError: true });
         } finally {
@@ -98,7 +98,21 @@ export async function serve(projectDir) {
   const waits = new Map();
   keepServers(true);
   const rl = readline.createInterface({ input: process.stdin });
-  let pending = Promise.resolve();
+  // Read-only tool calls run concurrently; mutating calls wait for prior work and serialize.
+  let writeChain = Promise.resolve();
+  const activeReads = new Set();
+  const runRead = (msg) => {
+    const p = writeChain.then(() => handle(msg)).catch((e) => process.stderr.write(`taste mcp: ${e.message}\n`));
+    activeReads.add(p);
+    p.finally(() => activeReads.delete(p));
+  };
+  const runWrite = (msg) => {
+    const waitReads = activeReads.size ? Promise.allSettled([...activeReads]) : Promise.resolve();
+    writeChain = writeChain
+      .then(() => waitReads)
+      .then(() => handle(msg))
+      .catch((e) => process.stderr.write(`taste mcp: ${e.message}\n`));
+  };
   rl.on('line', (line) => {
     if (!line.trim()) return;
     let msg;
@@ -110,10 +124,12 @@ export async function serve(projectDir) {
     // A wait can last minutes: it runs beside the other calls, and the client can cancel it.
     if (msg.method === 'notifications/cancelled') return waits.get(msg.params?.requestId)?.abort();
     if (msg.method === 'tools/call' && msg.params?.name === 'taste_wait') return void handle(msg).catch((e) => process.stderr.write(`taste mcp: ${e.message}\n`));
-    pending = pending.then(() => handle(msg)).catch((e) => process.stderr.write(`taste mcp: ${e.message}\n`));
+    if (msg.method === 'tools/call' && READ_ONLY.has(msg.params?.name)) return void runRead(msg);
+    runWrite(msg);
   });
   await new Promise((r) => rl.on('close', r));
   for (const w of waits.values()) w.abort();
-  await pending;
+  await writeChain;
+  await Promise.allSettled([...activeReads]);
   await closeServers();
 }

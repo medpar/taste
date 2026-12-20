@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { isFrame, pagesDir } from './project.js';
 import { readJSON, writeJSON } from './util.js';
@@ -10,11 +11,38 @@ const DEFAULT = { note: [260, 200], image: [480, 360] };
 const rowLimit = (project) => PER_ROW * (project.config.viewport.width + GAP);
 
 const file = (project, page) => path.join(pagesDir(project), page, 'layout.json');
+const layoutCache = new Map(); // abs -> { ino, mtimeMs, size, value }
 
-export const readLayout = (project, page) => readJSON(file(project, page), {}) || {};
+function cloneLayout(obj) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) out[k] = v && typeof v === 'object' ? { ...v } : v;
+  return out;
+}
+
+export function readLayout(project, page) {
+  const abs = file(project, page);
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    layoutCache.delete(abs);
+    return {};
+  }
+  if (!st.isFile()) return {};
+  const hit = layoutCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+    return cloneLayout(hit.value);
+  }
+  const value = readJSON(abs, {}) || {};
+  if (layoutCache.size > 1000) layoutCache.delete(layoutCache.keys().next().value);
+  layoutCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  return cloneLayout(value);
+}
 
 export function writeLayout(project, page, layout) {
-  writeJSON(file(project, page), layout);
+  const abs = file(project, page);
+  layoutCache.delete(abs);
+  writeJSON(abs, layout);
 }
 
 function sameBox(a, b) {

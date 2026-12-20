@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { createComment, digest, listComments, replyComment, updateComment } from '../src/core/comments.js';
-import { annotateJsx, annotateLines, wrapFragment } from '../src/core/html.js';
+import { annotateJsx, annotateLines, formatHtml, wrapFragment } from '../src/core/html.js';
 import { addNote, duplicateItem, removeItems, renameItem } from '../src/core/items.js';
 import { patchLayout } from '../src/core/layout.js';
 import { resolveItem, scan } from '../src/core/project.js';
@@ -26,6 +26,11 @@ test('marks every element with the line it is written on', () => {
   assert.match(out, /<img[^>]*data-tl="4:\d+"/);
   assert.ok(!/<p data-tl/.test(out));
   assert.match(annotateJsx('export default () => (\n  <div>\n    <Button kind="x" />\n  </div>\n);'), /<div data-tl="2:\d+">/);
+  // Single-line input with no newlines stays exact and linear-time.
+  const oneLine = annotateLines('<main><h1>Title</h1><p>Body</p></main>');
+  assert.match(oneLine, /<main data-tl="1:0"><h1 data-tl="1:6">Title<\/h1><p data-tl="1:20">Body<\/p><\/main>/);
+  const formatted = formatHtml('<main>  <section><h1>Hi</h1>   <p>hello</p></section><pre>keep  spaces</pre></main>');
+  assert.equal(formatted, '<main>\n  <section>\n    <h1>Hi</h1>\n    <p>hello</p>\n  </section>\n  <pre>keep  spaces</pre>\n</main>\n');
 });
 
 test('wraps a fragment with the project styles and the tokens last', () => {

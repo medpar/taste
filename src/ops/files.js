@@ -69,7 +69,12 @@ export function renameScreen(project, { item, name }) {
 }
 
 export function moveScreens(project, { items = [], page }) {
-  return items.map((ref) => `${resolveItem(project, ref).id} → ${moveItem(project, resolveItem(project, ref).id, page)}`).join('\n');
+  return items
+    .map((ref) => {
+      const id = resolveItem(project, ref).id;
+      return `${id} → ${moveItem(project, id, page)}`;
+    })
+    .join('\n');
 }
 
 /** Moves items to the trash in taste/.cache, where taste_restore can bring them back. */
@@ -103,8 +108,11 @@ export async function exportItems(project, { items = [], format = 'png', scale, 
   const { toSelector } = await import('../core/query.js');
   const body = { ids, format, scale, selector: node ? toSelector(node) : undefined };
   if (format === 'pdf' && !combined && ids.length > 1) {
-    const files = [];
-    for (const id of ids) files.push(...(await withServer(project, (url) => call(url, 'POST', '/api/export', { ...body, ids: [id] }))).files);
+    const files = await withServer(project, async (url) => {
+      const out = [];
+      for (const id of ids) out.push(...(await call(url, 'POST', '/api/export', { ...body, ids: [id] })).files);
+      return out;
+    });
     return `Saved:\n${files.join('\n')}`;
   }
   const r = await withServer(project, (url) => call(url, 'POST', '/api/export', body));

@@ -19,6 +19,15 @@ export function treeExpression(selector, depth = 6, max = 400) {
     const out = [];
     const clean = (s) => (s || '').trim().replace(/\\s+/g, ' ');
     const jsx = !!document.querySelector('#root [data-tl]');
+    const hasTl = new Set();
+    if (jsx) {
+      for (const t of root.querySelectorAll('[data-tl]')) {
+        for (let p = t.parentElement; p && p !== root; p = p.parentElement) {
+          if (hasTl.has(p)) break;
+          hasTl.add(p);
+        }
+      }
+    }
     // Wrappers drawn by a kit component cost no depth when the screen's own elements sit inside them.
     const walk = (el, d, b = d) => {
       for (const c of el.children) {
@@ -31,7 +40,7 @@ export function treeExpression(selector, depth = 6, max = 400) {
         const tl = c.getAttribute('data-tl');
         out.push({ d, tag: c.tagName.toLowerCase(), cls, layer: c.getAttribute('data-layer') || c.getAttribute('layer-name') || '', text: own, w: Math.round(r.width), h: Math.round(r.height), line: tl ? parseInt(tl, 10) : null, tl, kids: c.children.length });
         // Inside a JSX screen, what a component draws on its own stays folded, unless the tree starts there.
-        const drawn = !tl && jsx && !c.querySelector('[data-tl]') && c !== root;
+        const drawn = !tl && jsx && !hasTl.has(c) && c !== root;
         const budget = tl || drawn ? b + 1 : b;
         if (budget < ${depth} && !drawn && c.tagName !== 'svg') walk(c, d + 1, budget);
         else if (c.children.length && c.tagName !== 'svg') out[out.length - 1].more = c.querySelectorAll('*').length;
@@ -42,55 +51,76 @@ export function treeExpression(selector, depth = 6, max = 400) {
   })()`;
 }
 
-/** An expression that returns the computed styles of the element at `selector`, with matching tokens. */
-export function stylesExpression(selector) {
+/** An expression that returns the computed styles of one or more selectors, resolving :root tokens once. */
+export function stylesBatchExpression(selectors) {
   return `(() => {
-    const el = document.querySelector(${JSON.stringify(selector)});
-    if (!el) return { error: 'No element matches the selector.' };
-    const cs = getComputedStyle(el);
+    const sels = ${JSON.stringify(selectors)};
+    const els = sels.map((sel) => document.querySelector(sel));
+    if (!els.some(Boolean)) return sels.map(() => ({ error: 'No element matches the selector.' }));
     const props = ${JSON.stringify(STYLE)};
-    const styles = {};
-    for (const p of props) {
-      const v = cs.getPropertyValue(p);
-      if (v && !/^(none|normal|auto|0px|rgba\\(0, 0, 0, 0\\)|0px none .*|static|nowrap|start|visible)$/.test(v)) styles[p] = v;
-    }
-    if (!/flex/.test(styles.display || '')) for (const p of ['flex-direction', 'flex-wrap']) delete styles[p];
-    if (!/flex|grid/.test(styles.display || '')) for (const p of ['align-items', 'justify-content', 'gap']) delete styles[p];
-    if (styles.opacity === '1') delete styles.opacity;
-    // Every custom property defined on :root, resolved the way the browser would use it.
+    // Every custom property defined on :root, resolved in one batched DOM pass.
     const names = new Set();
     const collect = (rules) => { for (const r of rules) { if (r.cssRules) collect(r.cssRules); if (r.style && /(^|,)\\s*(:root|html)\\s*(,|$)/.test(r.selectorText || '')) for (const n of r.style) if (n.startsWith('--')) names.add(n); } };
     for (const sheet of document.styleSheets) { try { collect(sheet.cssRules); } catch {} }
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
-    document.body.append(probe);
+    const rootCs = getComputedStyle(document.documentElement);
+    const list = [...names];
     const tokens = {};
-    for (const n of [...names].slice(0, 600)) {
-      probe.style.color = ''; probe.style.width = '';
-      probe.style.color = 'var(' + n + ')';
-      const c = getComputedStyle(probe).color;
-      probe.style.color = '';
-      probe.style.width = 'var(' + n + ')';
-      const w = getComputedStyle(probe).width;
-      const raw = getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-      for (const v of new Set([c !== 'rgb(0, 0, 0)' || /^#0{3,6}$|black/.test(raw) ? c : '', w !== 'auto' && /px$/.test(w) && raw ? w : '', raw])) if (v) (tokens[v] = tokens[v] || []).push(n);
+    if (list.length) {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:absolute;inset:0;visibility:hidden;pointer-events:none;color:rgb(0,0,0)';
+      const probes = new Array(list.length);
+      for (let i = 0; i < list.length; i++) {
+        const d = document.createElement('div');
+        d.style.cssText = 'position:absolute;color:var(' + list[i] + ');width:var(' + list[i] + ')';
+        box.append(d);
+        probes[i] = d;
+      }
+      document.body.append(box);
+      for (let i = 0; i < list.length; i++) {
+        const n = list[i];
+        const pcs = getComputedStyle(probes[i]);
+        const c = pcs.color;
+        const w = pcs.width;
+        const raw = rootCs.getPropertyValue(n).trim();
+        const vals = new Set();
+        if (c && (c !== 'rgb(0, 0, 0)' || /^#0{3,6}$|black/.test(raw))) vals.add(c);
+        if (w && w !== 'auto' && /px$/.test(w) && raw) vals.add(w);
+        if (raw) vals.add(raw);
+        for (const v of vals) (tokens[v] = tokens[v] || []).push(n);
+      }
+      box.remove();
     }
-    probe.remove();
-    // A value matches tokens of its own kind first: a padding of 8px is a space token, not a font size.
     const HINT = [[/^(padding|margin|gap|width|height)$/, /space|spacing|gap|size|inset|pad|container|layout/], [/radius/, /radius|round|corner/], [/^font-size$/, /text|font|size|type/], [/line-height/, /leading|line/], [/letter-spacing/, /tracking|letter/], [/color|border|background|shadow/, /./]];
-    const match = {};
-    for (const [p, v] of Object.entries(styles)) {
-      const hits = new Set();
-      for (const part of [v, ...v.split(/\\s+(?![^(]*\\))/)]) for (const n of tokens[part] || []) hits.add(n);
-      const hint = (HINT.find(([re]) => re.test(p)) || [])[1];
-      const kind = hint ? [...hits].filter((n) => hint.test(n)) : [...hits];
-      const list = kind.length ? kind : p.startsWith('font-') || /width|height/.test(p) ? [] : [...hits];
-      if (list.length) match[p] = list.slice(0, 3);
-    }
-    const r = el.getBoundingClientRect();
-    const tl = el.getAttribute('data-tl');
-    return { tag: el.tagName.toLowerCase(), classes: typeof el.className === 'string' ? el.className : '', inline: el.getAttribute('style') || '', text: el.children.length ? '' : (el.textContent || '').trim().slice(0, 80), rect: [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)], line: tl ? parseInt(tl, 10) : null, styles, match };
+    return els.map((el) => {
+      if (!el) return { error: 'No element matches the selector.' };
+      const cs = getComputedStyle(el);
+      const styles = {};
+      for (const p of props) {
+        const v = cs.getPropertyValue(p);
+        if (v && !/^(none|normal|auto|0px|rgba\\(0, 0, 0, 0\\)|0px none .*|static|nowrap|start|visible)$/.test(v)) styles[p] = v;
+      }
+      if (!/flex/.test(styles.display || '')) for (const p of ['flex-direction', 'flex-wrap']) delete styles[p];
+      if (!/flex|grid/.test(styles.display || '')) for (const p of ['align-items', 'justify-content', 'gap']) delete styles[p];
+      if (styles.opacity === '1') delete styles.opacity;
+      const match = {};
+      for (const [p, v] of Object.entries(styles)) {
+        const hits = new Set();
+        for (const part of [v, ...v.split(/\\s+(?![^(]*\\))/)]) for (const n of tokens[part] || []) hits.add(n);
+        const hint = (HINT.find(([re]) => re.test(p)) || [])[1];
+        const kind = hint ? [...hits].filter((n) => hint.test(n)) : [...hits];
+        const matched = kind.length ? kind : p.startsWith('font-') || /width|height/.test(p) ? [] : [...hits];
+        if (matched.length) match[p] = matched.slice(0, 3);
+      }
+      const r = el.getBoundingClientRect();
+      const tl = el.getAttribute('data-tl');
+      return { tag: el.tagName.toLowerCase(), classes: typeof el.className === 'string' ? el.className : '', inline: el.getAttribute('style') || '', text: el.children.length ? '' : (el.textContent || '').trim().slice(0, 80), rect: [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)], line: tl ? parseInt(tl, 10) : null, styles, match };
+    });
   })()`;
+}
+
+/** An expression that returns the computed styles of the element at `selector`, with matching tokens. */
+export function stylesExpression(selector) {
+  return `(${stylesBatchExpression([selector])})[0]`;
 }
 
 /** The tree as indented lines: `div.card [Card] 320x180 @12:340 "Text"`, where `@line:offset` names the element for the node tools. */

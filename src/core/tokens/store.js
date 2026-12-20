@@ -11,9 +11,13 @@ const setCache = new Map(); // abs -> {mtimeMs, size, tokens}
 const cloneToken = (t) => (t.scopes ? { ...t, scopes: { ...t.scopes } } : { ...t });
 
 export function listSets(project) {
-  if (!exists(dir(project))) return [];
-  return fs
-    .readdirSync(dir(project))
+  let entries;
+  try {
+    entries = fs.readdirSync(dir(project));
+  } catch {
+    return [];
+  }
+  return entries
     .filter((f) => f.endsWith('.tokens.json'))
     .map((f) => f.slice(0, -'.tokens.json'.length))
     .sort();
@@ -31,18 +35,28 @@ export const readSet = (project, set) => {
   const hit = setCache.get(abs);
   if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.tokens.map(cloneToken);
   const tokens = fromStore(readJSON(abs, {}) || {});
-  if (setCache.size > 500) setCache.clear();
-  setCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, tokens });
+  const grouped = tokens.map((t) => ({ ...t, group: groupOf(t) }));
+  if (setCache.size >= 500) setCache.delete(setCache.keys().next().value);
+  setCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, tokens, grouped });
   return tokens.map(cloneToken);
 };
 
 export function writeSet(project, set, tokens) {
-  writeJSON(file(project, set), toStore(tokens));
+  const abs = file(project, set);
+  setCache.delete(abs);
+  writeJSON(abs, toStore(tokens));
 }
 
 /** Every token of every set, each tagged with its set and display group. */
 export function allTokens(project) {
-  return listSets(project).flatMap((set) => readSet(project, set).map((t) => ({ ...t, set, group: groupOf(t) })));
+  const out = [];
+  for (const set of listSets(project)) {
+    const abs = file(project, set);
+    readSet(project, set);
+    const hit = setCache.get(abs);
+    if (hit) for (const t of hit.grouped) out.push({ ...(t.scopes ? { ...t, scopes: { ...t.scopes } } : t), set });
+  }
+  return out;
 }
 
 export const tokensVersion = (project) => listSets(project).reduce((v, s) => Math.max(v, mtime(file(project, s))), 0);

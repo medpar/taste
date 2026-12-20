@@ -14,7 +14,13 @@ const dirOf = (project, page) => {
 
 function patchMeta(project, page, patch) {
   const file = path.join(dirOf(project, page), 'page.json');
-  writeJSON(file, { ...(readJSON(file, {}) || {}), ...patch });
+  const cur = readJSON(file, {}) || {};
+  const next = { ...cur, ...patch };
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+  const curKeys = Object.keys(cur);
+  const nextKeys = Object.keys(next);
+  if (curKeys.length === nextKeys.length && curKeys.every((k) => cur[k] === next[k])) return;
+  writeJSON(file, next);
 }
 
 export function renamePage(project, page, title) {

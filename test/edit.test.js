@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { formatStyles, formatTree } from '../src/core/inspect.js';
-import { duplicateElement, insertElement, removeElement, swapElements } from '../src/core/elements.js';
+import { duplicateElement, insertElement, moveElements, removeElement, swapElements } from '../src/core/elements.js';
 import { addDraft, copyItem, removeItems, restoreItems } from '../src/core/items.js';
 import { orderPages, removePage, renamePage, restorePage } from '../src/core/pages.js';
 import { scan } from '../src/core/project.js';
@@ -116,4 +116,13 @@ test('elements are deleted, duplicated, inserted and reordered in place', (t) =>
   assert.equal(read(project, id).slice(swapped.at, swapped.at + 3), '<h1');
   assert.throws(() => swapElements(project, id, { at: read(project, id).indexOf('<main'), tag: 'main', with: { at: read(project, id).indexOf('<h1'), tag: 'h1' } }), /sibling/);
   assert.throws(() => insertElement(project, id, { at: 0, tag: 'main', html: 'text' }), /Only an element|moved/);
+
+  // Moving an element with new inline styles applies those styles in place.
+  const beforeMove = read(project, id);
+  moveElements(project, id, {
+    from: [{ at: beforeMove.indexOf('<h1'), tag: 'h1', style: { left: '12px', top: '24px' } }],
+    to: { at: beforeMove.indexOf('<button'), tag: 'button' },
+    where: 'after',
+  });
+  assert.match(read(project, id), /<button class="btn primary">Start<\/button>\n  <h1 style="left: 12px; top: 24px">Welcome<\/h1>/);
 });

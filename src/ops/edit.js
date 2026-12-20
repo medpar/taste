@@ -1,4 +1,4 @@
-import { appendToScreen, duplicateElement, insertElement, moveElements, removeElement, replaceElement } from '../core/elements.js';
+import { appendToScreen, duplicateElement, insertElement, moveElements, removeElements, replaceElement } from '../core/elements.js';
 import { attrOf, editElement, openDraft, tagEnd } from '../core/source.js';
 import { TasteError } from '../core/util.js';
 import { list, resolve, screenOf } from './nodes.js';
@@ -26,7 +26,11 @@ export async function working(project, ids, on = true) {
   }
 }
 
-const refAt = (src, at) => `@${src.slice(0, at).split('\n').length}:${at}`;
+function refAt(src, at) {
+  let ln = 1;
+  for (let j = src.indexOf('\n'); j >= 0 && j < at; j = src.indexOf('\n', j + 1)) ln++;
+  return `@${ln}:${at}`;
+}
 
 /** Applies one change per target, last in the file first. */
 async function each(project, item, nodes, fn, { all = false } = {}) {
@@ -87,8 +91,15 @@ export async function setAttributes(project, { item, nodes, attrs = {} }) {
 }
 
 export async function remove(project, { item, nodes }) {
-  const { it, done } = await each(project, item, nodes, (id, t) => removeElement(project, id, t));
-  return `Removed ${done.length} element${done.length === 1 ? '' : 's'} from ${it.id}: ${done.map((d) => d.t.ref).reverse().join(', ')}`;
+  const it = draftOf(project, item);
+  const targets = await resolve(project, it.id, list(nodes));
+  if (!targets.length) throw new TasteError('Name at least one element.');
+  const seen = new Set();
+  const unique = targets.filter((t) => !seen.has(t.at) && seen.add(t.at));
+  working(project, [it.id]);
+  removeElements(project, it.id, { from: unique });
+  const ordered = [...unique].sort((a, b) => a.at - b.at);
+  return `Removed ${ordered.length} element${ordered.length === 1 ? '' : 's'} from ${it.id}: ${ordered.map((t) => t.ref).join(', ')}`;
 }
 
 /** Copies elements, each right after itself. Returns the new elements' references. */
@@ -114,8 +125,7 @@ export async function move(project, { item, nodes, before, after, into }) {
   const it = draftOf(project, item);
   const dest = before ?? after ?? into;
   if (!dest) throw new TasteError('Say where: before, after or into another element.');
-  const [to] = await resolve(project, it.id, [dest]);
-  const from = await resolve(project, it.id, list(nodes));
+  const [to, ...from] = await resolve(project, it.id, [dest, ...list(nodes)]);
   working(project, [it.id]);
   const r = moveElements(project, it.id, { from, to, where: before ? 'before' : after ? 'after' : 'inside' });
   const { src } = openDraft(project, it.id);

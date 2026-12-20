@@ -11,7 +11,9 @@ const EXT = { live: '.live.json', note: '.note.md' };
 
 function freeName(dir, base, ext) {
   let file = `${base}${ext}`;
-  for (let n = 2; exists(path.join(dir, file)); n++) file = `${base}-${n}${ext}`;
+  if (!exists(path.join(dir, file))) return file;
+  const taken = new Set(fs.readdirSync(dir));
+  for (let n = 2; taken.has(file); n++) file = `${base}-${n}${ext}`;
   return file;
 }
 
@@ -182,17 +184,24 @@ const trashDir = (project, stamp) => path.join(project.root, '.cache', 'trash', 
 export function removeItems(project, ids) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const items = [];
+  const layoutByPage = new Map();
+  const patchByPage = new Map();
   for (const id of ids) {
     const { page, file } = splitId(id);
     const src = itemPath(project, id);
     if (!exists(src)) continue;
-    const box = readLayout(project, page)[file] || null;
+    let layout = layoutByPage.get(page);
+    if (!layout) layoutByPage.set(page, (layout = readLayout(project, page)));
+    const box = layout[file] || null;
     const dest = path.join(trashDir(project, stamp), page);
     mkdirp(dest);
     fs.renameSync(src, path.join(dest, file));
-    patchLayout(project, page, { [file]: null });
+    let p = patchByPage.get(page);
+    if (!p) patchByPage.set(page, (p = {}));
+    p[file] = null;
     items.push({ id, page, file, box });
   }
+  for (const [page, patch] of patchByPage) patchLayout(project, page, patch);
   return { stamp, items };
 }
 
@@ -200,6 +209,7 @@ export function removeItems(project, ids) {
 export function restoreItems(project, { stamp, items = [] }) {
   if (!/^[\w-]+$/.test(stamp || '')) throw new TasteError('Not a trash record.');
   const back = [];
+  const patchByPage = new Map();
   for (const { id, box } of items) {
     const { page, file } = splitId(id);
     const from = path.join(trashDir(project, stamp), page, file);
@@ -207,8 +217,13 @@ export function restoreItems(project, { stamp, items = [] }) {
     if (!exists(from) || exists(to)) continue;
     mkdirp(path.dirname(to));
     fs.renameSync(from, to);
-    if (box) patchLayout(project, page, { [file]: box });
+    if (box) {
+      let p = patchByPage.get(page);
+      if (!p) patchByPage.set(page, (p = {}));
+      p[file] = box;
+    }
     back.push(id);
   }
+  for (const [page, patch] of patchByPage) patchLayout(project, page, patch);
   return back;
 }

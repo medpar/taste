@@ -33,8 +33,15 @@ export const keepServers = (on = true) => (keep = on);
 async function kept(project) {
   let entry = servers.get(project.root);
   if (!entry) {
-    entry = { ctx: startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true }) };
+    const ctx = startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true });
+    entry = { ctx };
     servers.set(project.root, entry);
+    ctx.catch(() => {
+      if (servers.get(project.root) === entry) {
+        clearTimeout(entry.timer);
+        servers.delete(project.root);
+      }
+    });
   }
   clearTimeout(entry.timer);
   entry.timer = setTimeout(() => {

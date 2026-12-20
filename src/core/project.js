@@ -77,9 +77,16 @@ export function itemPath(project, id) {
   return path.join(pagesDir(project), page, file);
 }
 
-const itemCache = new Map(); // abs -> {mtimeMs, size, item}
-const textCache = new Map(); // abs -> {mtimeMs, size, value}
-const jsonCache = new Map(); // abs -> {mtimeMs, size, value}
+const NAT = new Intl.Collator(undefined, { numeric: true });
+const itemCache = new Map(); // abs -> {ino, mtimeMs, size, repo, item}
+const textCache = new Map(); // abs -> {ino, mtimeMs, size, value}
+const jsonCache = new Map(); // abs -> {ino, mtimeMs, size, value}
+
+function lruSet(map, key, val, cap) {
+  map.delete(key);
+  map.set(key, val);
+  if (map.size > cap) map.delete(map.keys().next().value);
+}
 
 function statOf(abs) {
   try {
@@ -97,8 +104,7 @@ function readJsonCached(abs, fallback = {}) {
   const hit = jsonCache.get(abs);
   if (fresh(hit, st)) return hit.value;
   const value = readJSON(abs, fallback);
-  if (jsonCache.size > 2000) jsonCache.clear();
-  jsonCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  lruSet(jsonCache, abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value }, 2000);
   return value;
 }
 
@@ -111,8 +117,7 @@ function readBriefCached(abs) {
   try {
     value = fs.readFileSync(abs, 'utf8').trim() || null;
   } catch {}
-  if (textCache.size > 1000) textCache.clear();
-  textCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  lruSet(textCache, abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value }, 1000);
   return value;
 }
 
@@ -145,30 +150,35 @@ function readItem(project, page, file) {
       if (!meta.title && meta.label) item.title = meta.label;
     }
   }
-  if (itemCache.size > 4000) itemCache.clear();
-  itemCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, repo: project.repo, item });
+  lruSet(itemCache, abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, repo: project.repo, item }, 4000);
   return { ...item };
 }
 
 /** Lists pages and their items. Layout is merged in by `layout.js`. */
 export function scan(project) {
   const dir = pagesDir(project);
-  if (!exists(dir)) return [];
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
   const pages = [];
-  for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+  for (const d of entries) {
     if (!d.isDirectory() || d.name.startsWith('.')) continue;
     const pdir = path.join(dir, d.name);
     const meta = readJsonCached(path.join(pdir, 'page.json'), {});
-    const items = fs
-      .readdirSync(pdir, { withFileTypes: true })
-      .filter((f) => f.isFile() && !f.name.startsWith('.') && !f.name.includes('.tmp-'))
-      .map((f) => readItem(project, d.name, f.name))
-      .filter(Boolean)
-      .sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
+    const items = [];
+    for (const f of fs.readdirSync(pdir, { withFileTypes: true })) {
+      if (!f.isFile() || f.name.startsWith('.') || f.name.includes('.tmp-')) continue;
+      const it = readItem(project, d.name, f.name);
+      if (it) items.push(it);
+    }
+    items.sort((a, b) => NAT.compare(a.file, b.file));
     const brief = readBriefCached(path.join(pdir, 'brief.md'));
     pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, locked: !!meta.locked, brief, items });
   }
-  return pages.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
+  return pages.sort((a, b) => a.order - b.order || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
 }
 
 export function findItem(project, id) {
@@ -178,8 +188,15 @@ export function findItem(project, id) {
 
 /** Accepts an id, a file path, or a unique fragment of either. */
 export function resolveItem(project, ref) {
-  const all = scan(project).flatMap((p) => p.items);
   const norm = ref.replace(/^taste\/pages\//, '').replace(/^pages\//, '');
+  // O(1) fast path when ref is already an exact `page/file` id.
+  if (norm.includes('/') && !norm.includes('\\')) {
+    try {
+      const hit = findItem(project, norm);
+      if (hit) return hit;
+    } catch {}
+  }
+  const all = scan(project).flatMap((p) => p.items);
   const exact = all.find((i) => i.id === norm || i.path === ref);
   if (exact) return exact;
   let hits = all.filter((i) => i.id.includes(norm));

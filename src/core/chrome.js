@@ -96,6 +96,19 @@ function start(bin, dir, headless) {
   return { proc, ready };
 }
 
+/** True when Chrome already holds the profile lock for a live process. */
+function profileBusy(dir) {
+  try {
+    const link = fs.readlinkSync(path.join(dir, 'SingletonLock'));
+    const pid = Number(link.split('-').pop());
+    if (Number.isInteger(pid) && pid > 0) {
+      process.kill(pid, 0);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 /**
  * Launches Chrome. The profile in ~/.taste/chrome is kept between runs, so a
  * site the person signed in to once (`taste login`) stays signed in. When that
@@ -104,18 +117,29 @@ function start(bin, dir, headless) {
 export async function launch({ headless = true } = {}) {
   const bin = findChrome();
   if (!bin) throw new TasteError('No Chrome-based browser found. Install Google Chrome, or set TASTE_CHROME to a Chromium binary.');
+  const profileDir = path.join(HOME, 'chrome');
   let scratch = null;
-  let { proc, ready } = start(bin, path.join(HOME, 'chrome'), headless);
+  let proc;
+  let ready;
   let wsUrl;
-  try {
-    wsUrl = await ready;
-  } catch (e) {
-    if (e.message !== 'profile-busy') throw e;
+  if (profileBusy(profileDir)) {
     scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-chrome-'));
     ({ proc, ready } = start(bin, scratch, headless));
     wsUrl = await ready.catch(() => {
       throw new TasteError('Chrome exited as soon as it started.');
     });
+  } else {
+    ({ proc, ready } = start(bin, profileDir, headless));
+    try {
+      wsUrl = await ready;
+    } catch (e) {
+      if (e.message !== 'profile-busy') throw e;
+      scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-chrome-'));
+      ({ proc, ready } = start(bin, scratch, headless));
+      wsUrl = await ready.catch(() => {
+        throw new TasteError('Chrome exited as soon as it started.');
+      });
+    }
   }
 
   const ws = new WebSocket(wsUrl);
@@ -161,13 +185,13 @@ export async function launch({ headless = true } = {}) {
       setSize,
       /** Emulates the light or dark system appearance. */
       colorScheme: (value) => s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
-      /** Navigates and waits until the network has been quiet, then `settle` more milliseconds. */
-      async goto(url, { settle = 250, timeout = 20000 } = {}) {
+      /** Navigates and waits until `waitFor` ('networkIdle' or 'load'), then `settle` ms. */
+      async goto(url, { settle = 250, timeout = 20000, waitFor = 'networkIdle' } = {}) {
         let loaderId = null;
         let done;
         const idle = new Promise((r) => (done = r));
         const seen = [];
-        const check = () => loaderId && seen.some((e) => e.loaderId === loaderId && e.name === 'networkIdle') && done(true);
+        const check = () => loaderId && seen.some((e) => e.loaderId === loaderId && e.name === waitFor) && done(true);
         const l = (m) => {
           if (m.sessionId !== sessionId || m.method !== 'Page.lifecycleEvent') return;
           seen.push(m.params);
@@ -187,6 +211,7 @@ export async function launch({ headless = true } = {}) {
         }
         await page.eval('document.fonts ? document.fonts.ready.then(() => 1) : 1').catch(() => {});
         if (settle) await sleep(settle);
+        else await page.eval('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))').catch(() => {});
         // Entrance animations end where the design is: a capture shows that, not a frame halfway through.
         await page.eval(FINISH).catch(() => {});
       },

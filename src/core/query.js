@@ -25,6 +25,7 @@ const HELPERS = `
   const refOf = (el) => { const tl = el.getAttribute && el.getAttribute('data-tl'); return tl ? '@' + tl : null; };
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), w: Math.round(r.width), h: Math.round(r.height) }; };
   const shown = (el) => !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|HEAD)$/.test(el.tagName);
+  const hasShownChild = (el) => { for (let c = el.firstElementChild; c; c = c.nextElementSibling) if (shown(c)) return true; return false; };
   const summary = (el) => {
     const cls = typeof el.className === 'string' ? clean(el.className) : '';
     const kids = [...el.children].filter(shown);
@@ -99,9 +100,19 @@ const PROPS = [
  */
 export function findExpression({ textValue, filters = [], within, max = 200 }) {
   return `(() => {${HELPERS}
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
-    document.body.append(probe);
+    const camel = (s) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+    const PROPS = ${JSON.stringify(PROPS)};
+    const rawFilters = ${JSON.stringify(filters)}.map((f) => ({ name: f.styleName ? camel(f.styleName).toLowerCase() : '*', value: f.styleValue == null ? '*' : String(f.styleValue) }));
+    const text = ${JSON.stringify(textValue || '')};
+    const root = ${within ? `pick(${JSON.stringify(toSelector(within))}, false)[0]` : 'document.body'};
+    if (!root || root.error) return { error: ${JSON.stringify(`No element matches ${within}`)} };
+    if (!text && !rawFilters.length) return { total: 0, nodes: [] };
+    // Pre-expand filter property names and resolve expected values once instead of per DOM node.
+    const probe = rawFilters.length ? document.createElement('div') : null;
+    if (probe) {
+      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+      document.body.append(probe);
+    }
     const norm = (v, prop) => {
       const raw = String(v).trim();
       const token = /^(var\\()?(--[\\w-]+)\\)?$/.exec(raw);
@@ -109,48 +120,49 @@ export function findExpression({ textValue, filters = [], within, max = 200 }) {
       probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
       const p = /color|fill|stroke/.test(prop || '') || !prop ? 'color' : prop;
       probe.style.setProperty(p, value);
-      // A value the property does not accept leaves it unset; compare the text as it is then.
       if (!probe.style.getPropertyValue(p)) return { token: null, value: raw, color: false };
       const out = getComputedStyle(probe).getPropertyValue(p);
       return { token: token ? token[2] : null, value: out || raw, color: p === 'color' };
     };
-    const camel = (s) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
-    const filters = ${JSON.stringify(filters)}.map((f) => ({ name: f.styleName ? camel(f.styleName).toLowerCase() : '*', value: f.styleValue == null ? '*' : String(f.styleValue) }));
-    const text = ${JSON.stringify(textValue || '')};
-    const root = ${within ? `pick(${JSON.stringify(toSelector(within))}, false)[0]` : 'document.body'};
-    if (!root || root.error) return { error: ${JSON.stringify(`No element matches ${within}`)} };
+    const filters = rawFilters.map((f) => {
+      const names = f.name.includes('*') ? PROPS.filter((p) => glob(f.name, p)) : [f.name];
+      const any = f.value === '*';
+      const wildcard = !any && f.value.includes('*') && !f.value.startsWith('--') && !f.value.startsWith('var(');
+      const checks = names.map((n) => ({ n, want: any || wildcard ? null : norm(f.value, n) }));
+      return { value: f.value, any, wildcard, checks };
+    });
+    if (probe) probe.remove();
     const out = [];
     let total = 0;
     for (const el of root.querySelectorAll('*')) {
-      if (!shown(el) || el === probe) continue;
+      if (!shown(el)) continue;
       const matched = [];
       if (text) {
-        if ([...el.children].filter(shown).length) continue;
+        if (hasShownChild(el)) continue;
         const t = clean(el.textContent);
         if (!t || !glob(text, t)) continue;
         matched.push({ textValue: t.slice(0, 120) });
       }
       let ok = true;
-      const cs = getComputedStyle(el);
-      for (const f of filters) {
-        const names = f.name.includes('*') ? ${JSON.stringify(PROPS)}.filter((p) => glob(f.name, p)) : [f.name];
-        let hit = null;
-        for (const n of names) {
-          const have = cs.getPropertyValue(n);
-          if (!have) continue;
-          if (f.value === '*') { if (!/^(none|normal|auto|0px|rgba\\(0, 0, 0, 0\\))$/.test(have)) { hit = { styleName: n, styleValue: have }; break; } continue; }
-          if (f.value.includes('*') && !f.value.startsWith('--') && !f.value.startsWith('var(')) { if (glob(f.value, have)) { hit = { styleName: n, styleValue: have }; break; } continue; }
-          const want = norm(f.value, n);
-          if (have === want.value || (want.color && have.includes(want.value))) { hit = { styleName: n, styleValue: want.token ? 'var(' + want.token + ')' : have }; break; }
+      if (filters.length) {
+        const cs = getComputedStyle(el);
+        for (const f of filters) {
+          let hit = null;
+          for (const { n, want } of f.checks) {
+            const have = cs.getPropertyValue(n);
+            if (!have) continue;
+            if (f.any) { if (!/^(none|normal|auto|0px|rgba\\(0, 0, 0, 0\\))$/.test(have)) { hit = { styleName: n, styleValue: have }; break; } continue; }
+            if (f.wildcard) { if (glob(f.value, have)) { hit = { styleName: n, styleValue: have }; break; } continue; }
+            if (have === want.value || (want.color && have.includes(want.value))) { hit = { styleName: n, styleValue: want.token ? 'var(' + want.token + ')' : have }; break; }
+          }
+          if (!hit) { ok = false; break; }
+          matched.push(hit);
         }
-        if (!hit) { ok = false; break; }
-        matched.push(hit);
       }
-      if (!ok || (!text && !filters.length)) continue;
+      if (!ok) continue;
       total++;
       if (out.length < ${max}) out.push({ ...summary(el), parent: el.parentElement && el.parentElement !== document.body ? refOf(el.parentElement) : 'body', matched });
     }
-    probe.remove();
     return { total, nodes: out };
   })()`;
 }
@@ -161,7 +173,9 @@ export function fontsExpression(families = []) {
     await document.fonts.ready;
     const used = new Map();
     for (const el of document.body.querySelectorAll('*')) {
-      if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      let hasText = false;
+      for (let n = el.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; } }
+      if (!hasText) continue;
       const cs = getComputedStyle(el);
       const first = cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
       const k = used.get(first) || { family: first, stack: cs.fontFamily, elements: 0, weights: new Set() };
@@ -173,8 +187,16 @@ export function fontsExpression(families = []) {
     // A family is there when text set in it measures differently from the fallback it would get otherwise.
     const ctx = document.createElement('canvas').getContext('2d');
     const width = (font) => { ctx.font = font; return ctx.measureText('mmmmmmmmmmlli WQ@#0123456789').width; };
+    const bases = ['monospace', 'serif', 'sans-serif'].map((b) => [b, width('32px ' + b)]);
     const generic = /^(-apple-system|system-ui|BlinkMacSystemFont|ui-sans-serif|ui-serif|ui-monospace|sans-serif|serif|monospace|cursive|fantasy)$/i;
-    const has = (fam) => generic.test(fam) ? 'system' : loaded.some((f) => f.family.toLowerCase() === fam.toLowerCase()) ? 'loaded' : ['monospace', 'serif', 'sans-serif'].some((b) => width('32px "' + fam + '", ' + b) !== width('32px ' + b)) ? 'installed' : '';
+    const seen = new Map();
+    const has = (fam) => {
+      const k = fam.toLowerCase();
+      if (seen.has(k)) return seen.get(k);
+      const res = generic.test(fam) ? 'system' : loaded.some((f) => f.family.toLowerCase() === k) ? 'loaded' : bases.some(([b, bw]) => width('32px "' + fam + '", ' + b) !== bw) ? 'installed' : '';
+      seen.set(k, res);
+      return res;
+    };
     const asked = ${JSON.stringify(families)}.map((f) => ({ family: f, available: has(f), faces: loaded.filter((x) => x.family.toLowerCase() === f.toLowerCase()) }));
     return { used: [...used.values()].map((u) => ({ family: u.family, stack: u.stack, elements: u.elements, weights: [...u.weights].sort(), available: has(u.family) })), asked };
   })()`;

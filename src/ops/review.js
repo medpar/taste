@@ -10,10 +10,11 @@ import { pagesOf } from '../server/state.js';
 /** Operations on the review loop. Each returns text an agent can read as it is. */
 
 export async function status(project) {
+  const urlP = running(project.root);
   const pages = pagesOf(project);
   const comments = listComments(project);
   const k = counts(comments);
-  const url = await running(project.root);
+  const url = await urlP;
   const open = new Map();
   for (const c of comments) if (c.status === 'open') open.set(c.item, (open.get(c.item) || 0) + 1);
   const lines = [
@@ -37,7 +38,7 @@ export async function status(project) {
  */
 export function comments(project, { status: st = 'open', page, item, author, participant, search, sort = 'page', limit, offset = 0, json } = {}) {
   const all = listComments(project);
-  let list = st === 'todo' ? all.filter((c) => c.status === 'open') : listComments(project, { status: st === 'all' ? undefined : st, page });
+  let list = st === 'todo' ? all.filter((c) => c.status === 'open') : st === 'all' || !st ? all : all.filter((c) => c.status === st);
   if (page) list = list.filter((c) => c.item?.startsWith(page + '/'));
   if (item) list = list.filter((c) => c.item === item || c.item?.includes(item));
   if (author) list = list.filter((c) => c.author === author);

@@ -30,17 +30,27 @@ export function designChanges(project, { since = 'HEAD', item, context = 1 } = {
   }
   const rel = path.relative(fs.realpathSync(top), fs.realpathSync(project.root)).split(path.sep).join('/') || '.'; // git gives the real path
   const scope = item ? `${rel}/pages/${item}` : rel;
-  const tracked = git(top, ['diff', '--name-status', '--no-renames', since, '--', scope])
+  const tracked = git(top, ['-c', 'core.quotepath=false', 'diff', '--name-status', '--no-renames', since, '--', scope])
     .split('\n')
     .filter(Boolean)
     .map((l) => {
       const [s, file] = l.split('\t');
       return { status: s[0] === 'A' ? 'added' : s[0] === 'D' ? 'removed' : 'changed', file };
     });
-  const fresh = git(top, ['ls-files', '--others', '--exclude-standard', '--', scope])
+  const fresh = git(top, ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '--', scope])
     .split('\n')
     .filter(Boolean)
     .map((file) => ({ status: 'added', file }));
+
+  const changedFiles = tracked.filter((f) => {
+    if (f.status !== 'changed') return false;
+    const inside = path.posix.relative(rel, f.file);
+    return !inside.startsWith('.cache/') && !inside.startsWith('comments/') && !NOISE.has(inside.split('/').at(-1));
+  });
+  // Fetch all unified diffs in a single git invocation instead of one process per file.
+  const diffByFile = changedFiles.length
+    ? splitUnifiedDiff(git(top, ['-c', 'core.quotepath=false', 'diff', `-U${context}`, '--no-color', '--no-renames', since, '--', ...changedFiles.map((f) => f.file)]))
+    : new Map();
 
   const files = [];
   for (const f of [...tracked, ...fresh]) {
@@ -51,11 +61,28 @@ export function designChanges(project, { since = 'HEAD', item, context = 1 } = {
     const id = parts[0] === 'pages' && parts.length === 3 && !['page', 'other'].includes(kind) ? `${parts[1]}/${parts[2]}` : null;
     const entry = { file: inside, status: f.status, id, kind };
     if (NOISE.has(parts.at(-1))) entry.note = 'positions on the canvas only';
-    else if (f.status === 'changed') entry.diff = hunks(git(top, ['diff', `-U${context}`, '--no-color', since, '--', f.file]));
+    else if (f.status === 'changed') entry.diff = hunks(diffByFile.get(f.file) ?? git(top, ['diff', `-U${context}`, '--no-color', since, '--', f.file]));
     files.push(entry);
   }
   files.sort((a, b) => order(a) - order(b) || a.file.localeCompare(b.file));
   return { since, head, files };
+}
+
+/** Splits a multi-file `git diff --no-renames` output into one block per repo-relative path. */
+function splitUnifiedDiff(raw) {
+  const out = new Map();
+  if (!raw) return out;
+  const sections = raw.split(/(?=^diff --git )/m);
+  for (const sec of sections) {
+    if (!sec.startsWith('diff --git ')) continue;
+    const nl = sec.indexOf('\n');
+    const hdr = (nl < 0 ? sec : sec.slice(0, nl)).slice(11);
+    const mid = (hdr.length - 1) / 2;
+    if (Number.isInteger(mid) && hdr[mid] === ' ' && hdr.startsWith('a/') && hdr.slice(mid + 1) === 'b/' + hdr.slice(2, mid)) {
+      out.set(hdr.slice(2, mid), sec);
+    }
+  }
+  return out;
 }
 
 const area = (dir) => ({ styles: 'stylesheet', kit: 'component', tokens: 'tokens', comments: 'comment', references: 'reference' })[dir] || 'other';

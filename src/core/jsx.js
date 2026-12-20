@@ -145,58 +145,125 @@ function plugin(project, source) {
 }
 
 const cache = new Map();
+const inflight = new Map(); // key -> Promise
+const depIndex = new Map(); // input abs -> Set<cache key>
+
+function setDeps(key, inputs) {
+  const prev = cache.get(key);
+  if (prev) {
+    for (const inp of prev.inputs) {
+      const s = depIndex.get(inp);
+      if (s) {
+        s.delete(key);
+        if (!s.size) depIndex.delete(inp);
+      }
+    }
+  }
+  for (const inp of inputs) {
+    let s = depIndex.get(inp);
+    if (!s) depIndex.set(inp, (s = new Set()));
+    s.add(key);
+  }
+}
+
+function dropKey(key) {
+  const prev = cache.get(key);
+  if (prev) {
+    for (const inp of prev.inputs) {
+      const s = depIndex.get(inp);
+      if (s) {
+        s.delete(key);
+        if (!s.size) depIndex.delete(inp);
+      }
+    }
+    cache.delete(key);
+  }
+}
+
+function isFile(p) {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
 
 const failure = (msg) =>
   `const el = document.getElementById("root"); el.innerHTML = '<pre class="taste-error"></pre>'; el.firstChild.textContent = ${JSON.stringify(msg)};`;
 
-/** @returns {Promise<{js: string, css: string, inputs: string[], error?: string}>} */
+/** @returns {Promise<{js: string, css: string, hash: string, inputs: string[], error?: string}>} */
 export async function bundleScreen(project, file, text) {
   // `text` renders an earlier version of the screen in place of the file.
   const key = text == null ? file : `${file}@${sha1(text)}`;
   const hit = cache.get(key);
   const sig = (inputs) => inputs.map(mtime).join(',');
   if (hit && hit.sig === sig(hit.inputs)) return hit;
-  let out;
+  if (inflight.has(key)) return inflight.get(key);
+
+  const task = (async () => {
+    let out;
+    try {
+      const es = await esbuild(project);
+      await vendor(project);
+      const tsPath = project.config.jsx?.tsconfig ? path.resolve(project.root, project.config.jsx.tsconfig) : path.join(project.repo, 'tsconfig.json');
+      const tsconfig = isFile(tsPath) ? tsPath : undefined;
+      const res = await es.build({
+        stdin: {
+          contents: `import Screen from ${JSON.stringify(file)}; import { createElement } from "react"; import { createRoot } from "react-dom/client"; createRoot(document.getElementById("root")).render(createElement(Screen));`,
+          resolveDir: path.dirname(file),
+          loader: 'js',
+        },
+        bundle: true,
+        format: 'esm',
+        write: false,
+        outdir: '/out',
+        metafile: true,
+        jsx: 'automatic',
+        external: VENDOR,
+        absWorkingDir: project.repo,
+        logLevel: 'silent',
+        define: { 'process.env.NODE_ENV': '"production"' },
+        ...(tsconfig ? { tsconfig } : {}),
+        loader: { '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.woff': 'empty', '.woff2': 'empty', '.css': project.config.jsx?.css === false ? 'empty' : 'css' },
+        plugins: [plugin(project, text == null ? null : { file, text })],
+      });
+      const inputs = Object.keys(res.metafile.inputs)
+        .filter((p) => !p.includes(':') && !p.includes('node_modules'))
+        .map((p) => path.resolve(project.repo, p));
+      if (!inputs.includes(file)) inputs.push(file);
+      let js = '';
+      let css = '';
+      for (const f of res.outputFiles) {
+        if (f.path.endsWith('.js')) js = f.text;
+        else if (f.path.endsWith('.css')) css = f.text;
+      }
+      out = { js, css, hash: sha1(js).slice(0, 10), inputs };
+    } catch (e) {
+      const msg = e.errors?.length ? e.errors.map((x) => `${x.location ? `${x.location.file}:${x.location.line}: ` : ''}${x.text}`).join('\n') : e.message;
+      const js = failure(msg);
+      out = { js, css: '', hash: sha1(js).slice(0, 10), inputs: hit?.inputs || [file], error: msg };
+    }
+    out.sig = sig(out.inputs);
+    if (text != null) {
+      for (const k of cache.keys()) if (k.startsWith(`${file}@`) && cache.size > 40) dropKey(k);
+    } else if (cache.size > 240 && !cache.has(key)) {
+      dropKey(cache.keys().next().value);
+    }
+    setDeps(key, out.inputs);
+    cache.set(key, out);
+    return out;
+  })();
+
+  inflight.set(key, task);
   try {
-    const es = await esbuild(project);
-    await vendor(project);
-    const tsconfig = project.config.jsx?.tsconfig ? path.resolve(project.root, project.config.jsx.tsconfig) : probe(path.join(project.repo, 'tsconfig.json'));
-    const res = await es.build({
-      stdin: {
-        contents: `import Screen from ${JSON.stringify(file)}; import { createElement } from "react"; import { createRoot } from "react-dom/client"; createRoot(document.getElementById("root")).render(createElement(Screen));`,
-        resolveDir: path.dirname(file),
-        loader: 'js',
-      },
-      bundle: true,
-      format: 'esm',
-      write: false,
-      outdir: '/out',
-      metafile: true,
-      jsx: 'automatic',
-      external: VENDOR,
-      absWorkingDir: project.repo,
-      logLevel: 'silent',
-      define: { 'process.env.NODE_ENV': '"production"' },
-      ...(tsconfig ? { tsconfig } : {}),
-      loader: { '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.woff': 'empty', '.woff2': 'empty', '.css': project.config.jsx?.css === false ? 'empty' : 'css' },
-      plugins: [plugin(project, text == null ? null : { file, text })],
-    });
-    const inputs = Object.keys(res.metafile.inputs)
-      .filter((p) => !p.includes(':') && !p.includes('node_modules'))
-      .map((p) => path.resolve(project.repo, p));
-    if (!inputs.includes(file)) inputs.push(file);
-    out = { js: res.outputFiles.find((f) => f.path.endsWith('.js'))?.text || '', css: res.outputFiles.find((f) => f.path.endsWith('.css'))?.text || '', inputs };
-  } catch (e) {
-    const msg = e.errors?.length ? e.errors.map((x) => `${x.location ? `${x.location.file}:${x.location.line}: ` : ''}${x.text}`).join('\n') : e.message;
-    out = { js: failure(msg), css: '', inputs: hit?.inputs || [file], error: msg };
+    return await task;
+  } finally {
+    if (inflight.get(key) === task) inflight.delete(key);
   }
-  out.sig = sig(out.inputs);
-  if (text != null) for (const k of cache.keys()) if (k.startsWith(`${file}@`) && cache.size > 40) cache.delete(k);
-  cache.set(key, out);
-  return out;
 }
 
 /** Screens whose bundle includes `changed`. The watcher uses it to reload only those frames. */
 export function dependents(changed) {
-  return [...cache.entries()].filter(([, v]) => v.inputs.includes(changed)).map(([file]) => file);
+  const s = depIndex.get(changed);
+  return s ? [...s] : [];
 }

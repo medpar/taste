@@ -25,7 +25,9 @@ export function tokenUses(project, name) {
   const out = [];
   for (const dir of USES)
     for (const f of files(path.join(project.root, dir))) {
-      const n = (fs.readFileSync(f, 'utf8').match(re) || []).length;
+      const text = fs.readFileSync(f, 'utf8');
+      if (!text.includes(name)) continue;
+      const n = (text.match(re) || []).length;
       if (n) out.push({ file: path.relative(project.root, f), count: n });
     }
   return out;
@@ -38,17 +40,24 @@ export function tokenUses(project, name) {
 export function renameToken(project, name, to, set) {
   if (!/^--[\w-]+$/.test(to || '')) throw new TasteError(`"${to}" is not a token name. Names look like --color-text.`);
   if (to === name) return { name, files: [] };
-  const sets = set ? [set] : listSets(project);
+  const allSets = listSets(project);
+  const sets = set ? [set] : allSets;
   const target = sets.find((s) => readSet(project, s).some((t) => t.name === name));
   if (!target) throw new TasteError(`No token named ${name}.`);
-  if (listSets(project).some((s) => readSet(project, s).some((t) => t.name === to))) throw new TasteError(`${to} already exists.`);
+  if (allSets.some((s) => readSet(project, s).some((t) => t.name === to))) throw new TasteError(`${to} already exists.`);
   writeSet(project, target, readSet(project, target).map((t) => (t.name === name ? { ...t, name: to } : t)));
   const re = pattern(name);
   const changed = [];
-  for (const { file } of tokenUses(project, name)) {
-    const abs = path.join(project.root, file);
-    writeFile(abs, fs.readFileSync(abs, 'utf8').replace(re, to));
-    changed.push(file);
+  for (const dir of USES) {
+    for (const abs of files(path.join(project.root, dir))) {
+      const text = fs.readFileSync(abs, 'utf8');
+      if (!text.includes(name)) continue;
+      const next = text.replace(re, to);
+      if (next !== text) {
+        writeFile(abs, next);
+        changed.push(path.relative(project.root, abs));
+      }
+    }
   }
   return { name: to, set: target, files: changed };
 }

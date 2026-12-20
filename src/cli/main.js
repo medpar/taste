@@ -2,16 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { init } from '../core/init.js';
-import { findRoot, loadProject } from '../core/project.js';
 import { TasteError } from '../core/util.js';
-import * as canvas from '../ops/canvas.js';
-import * as review from '../ops/review.js';
-import { tokens } from '../ops/tokens.js';
-import * as handoff from '../ops/handoff.js';
-import { history } from '../ops/history.js';
-import { keep, variants } from '../ops/variants.js';
-import { share } from '../ops/share.js';
 
 const HELP = `taste: a design canvas your coding agents can read and write
 
@@ -131,6 +122,7 @@ async function run(argv) {
   if (cmd === 'version' || cmd === '--version') return JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../package.json'), 'utf8')).version;
 
   if (cmd === 'init') {
+    const { init } = await import('../core/init.js');
     const { done } = init(path.resolve(flags.project || '.'), { name: flags.name, pointer: !flags['no-pointer'] });
     return [...done, '', 'Next: `taste open` to see the canvas, `taste agents install` to connect your agents.'].join('\n');
   }
@@ -143,6 +135,7 @@ async function run(argv) {
 
   if (cmd === 'tools') return listTools(args[0]);
 
+  const { findRoot, loadProject } = await import('../core/project.js');
   // Outside a project, `taste open` shows your designs instead.
   if (cmd === 'open' && !findRoot(flags.project || process.env.TASTE_PROJECT || process.cwd())) return (await import('./serve.js')).openHome(flags);
   const project = loadProject(flags.project);
@@ -152,69 +145,70 @@ async function run(argv) {
     case 'tool':
       return runTool(project, args, flags);
     case 'status':
-      return review.status(project);
+      return (await import('../ops/review.js')).status(project);
     case 'comments':
-      return review.comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
+      return (await import('../ops/review.js')).comments(project, { status: flags.status || (flags.all ? 'all' : 'open'), page: flags.page || args[0], json: flags.json });
     case 'changes':
-      return review.changes(project, { since: flags.since, item: args[0], json: flags.json });
+      return (await import('../ops/review.js')).changes(project, { since: flags.since, item: args[0], json: flags.json });
     case 'brief':
-      return canvas.brief(project, { page: args[0], text: typeof flags.set === 'string' ? flags.set : flags.set === true ? '' : undefined });
+      return (await import('../ops/canvas.js')).brief(project, { page: args[0], text: typeof flags.set === 'string' ? flags.set : flags.set === true ? '' : undefined });
     case 'variant':
     case 'variants':
-      return variants(project, { item: args[0], labels: args.slice(1), count: flags.count });
+      return (await import('../ops/variants.js')).variants(project, { item: args[0], labels: args.slice(1), count: flags.count });
     case 'keep':
-      return keep(project, { item: args[0] });
+      return (await import('../ops/variants.js')).keep(project, { item: args[0] });
     case 'history':
-      return history(project, { item: args[0], version: args[1], restore: !!flags.restore });
+      return (await import('../ops/history.js')).history(project, { item: args[0], version: args[1], restore: !!flags.restore });
     case 'address':
-      return review.address(project, idsAndText(args));
+      return (await import('../ops/review.js')).address(project, idsAndText(args));
     case 'wait': {
       // Ctrl-C, or the agent stopping the command, still says that this process no longer listens.
       const stop = new AbortController();
       for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => (stop.abort(), setTimeout(() => process.exit(130), 700)));
-      return handoff.wait(project, { timeout: flags.timeout, signal: stop.signal });
+      return (await import('../ops/handoff.js')).wait(project, { timeout: flags.timeout, signal: stop.signal });
     }
     case 'send': {
       const { ids, text } = idsAndText(args);
-      return handoff.send(project, { ids: ids.length ? ids : undefined, note: flags.note || text });
+      return (await import('../ops/handoff.js')).send(project, { ids: ids.length ? ids : undefined, note: flags.note || text });
     }
     case 'reply':
-      return review.reply(project, { id: args[0], text: args.slice(1).join(' ') });
+      return (await import('../ops/review.js')).reply(project, { id: args[0], text: args.slice(1).join(' ') });
     case 'close':
-      return review.setStatus(project, { ...idsAndText(args), status: 'closed' });
+      return (await import('../ops/review.js')).setStatus(project, { ...idsAndText(args), status: 'closed' });
     case 'reopen':
-      return review.setStatus(project, { ...idsAndText(args), status: 'open' });
+      return (await import('../ops/review.js')).setStatus(project, { ...idsAndText(args), status: 'open' });
     case 'comment':
-      return review.comment(project, { ref: args[0], text: args.slice(1).join(' '), selector: flags.selector });
+      return (await import('../ops/review.js')).comment(project, { ref: args[0], text: args.slice(1).join(' '), selector: flags.selector });
     case 'shot':
       if (!args[0]) throw new TasteError('Usage: taste shot <item|page>');
-      return (await canvas.shot(project, { ref: args[0], scale: flags.scale, out: flags.out, selector: flags.selector })).text;
+      return (await (await import('../ops/canvas.js')).shot(project, { ref: args[0], scale: flags.scale, out: flags.out, selector: flags.selector })).text;
     case 'inspect':
       if (!args[0]) throw new TasteError('Usage: taste inspect <item> [selector] [--depth 6]');
-      return canvas.inspect(project, { ref: args[0], selector: args.slice(1).join(' ') || flags.selector, depth: flags.depth });
+      return (await import('../ops/canvas.js')).inspect(project, { ref: args[0], selector: args.slice(1).join(' ') || flags.selector, depth: flags.depth });
     case 'export':
       if (!args[0]) throw new TasteError('Usage: taste export <item|page> [--format png|pdf]');
-      return canvas.exportScreens(project, { ref: args[0], format: flags.format, scale: flags.scale });
+      return (await import('../ops/canvas.js')).exportScreens(project, { ref: args[0], format: flags.format, scale: flags.scale });
     case 'sync':
-      return canvas.sync(project, { page: args[0] });
+      return (await import('../ops/canvas.js')).sync(project, { page: args[0] });
     case 'fork':
       if (!args[0]) throw new TasteError('Usage: taste fork <live item> [--as name]');
-      return canvas.fork(project, { ref: args[0], as: flags.as });
+      return (await import('../ops/canvas.js')).fork(project, { ref: args[0], as: flags.as });
     case 'add':
-      return canvas.add(project, { what: args[0], page: args[1], value: args[0] === 'page' ? args[1] : args.slice(2).join(' '), source: flags.source, width: flags.width, height: flags.height, name: flags.name, fullPage: flags['full-page'] });
+      return (await import('../ops/canvas.js')).add(project, { what: args[0], page: args[1], value: args[0] === 'page' ? args[1] : args.slice(2).join(' '), source: flags.source, width: flags.width, height: flags.height, name: flags.name, fullPage: flags['full-page'] });
     case 'tidy':
-      return canvas.tidy(project, { page: args[0] });
+      return (await import('../ops/canvas.js')).tidy(project, { page: args[0] });
     case 'discover':
-      return canvas.discover(project, { source: flags.source, page: flags.page });
+      return (await import('../ops/canvas.js')).discover(project, { source: flags.source, page: flags.page });
     case 'refs':
-      return canvas.refs(project, { page: args[0] });
+      return (await import('../ops/canvas.js')).refs(project, { page: args[0] });
     case 'selection':
-      return canvas.selection(project);
+      return (await import('../ops/canvas.js')).selection(project);
     case 'share':
-      return share(project, { start: flags.start, stop: flags.stop, renew: flags.new, name: flags.name });
+      return (await import('../ops/share.js')).share(project, { start: flags.start, stop: flags.stop, renew: flags.new, name: flags.name });
     case 'guide':
-      return canvas.guide(project, { write: flags.write });
+      return (await import('../ops/canvas.js')).guide(project, { write: flags.write });
     case 'tokens': {
+      const { tokens } = await import('../ops/tokens.js');
       const known = ['list', 'set', 'rename', 'rm', 'import', 'export', 'lint'];
       const action = known.includes(args[0]) ? args[0] : 'list';
       const rest = known.includes(args[0]) ? args.slice(1) : args;

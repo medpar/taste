@@ -54,9 +54,9 @@ export function toTailwind(tokens) {
   return `${rest.length ? toCss(rest) + '\n' : ''}@theme inline {\n${lines.join('\n')}\n}\n`;
 }
 
-const alias = (value, tokens) => {
+const alias = (value, byName) => {
   const m = /^var\((--[\w-]+)\)$/.exec(value);
-  const hit = m && tokens.find((t) => t.name === m[1]);
+  const hit = m && byName.get(m[1]);
   return hit ? `{${hit.type}.${hit.name.slice(2)}}` : value;
 };
 
@@ -64,12 +64,13 @@ const DTCG_TYPE = { easing: 'cubicBezier', other: undefined };
 
 /** W3C Design Tokens (DTCG) JSON for other tools. Values stay CSS strings, references become aliases. */
 export function toDtcg(tokens) {
+  const byName = new Map(tokens.map((t) => [t.name, t]));
   const out = {};
   for (const t of tokens) {
     const type = t.type in DTCG_TYPE ? DTCG_TYPE[t.type] : t.type;
-    const node = { ...(type ? { $type: type } : {}), $value: alias(t.value, tokens) };
+    const node = { ...(type ? { $type: type } : {}), $value: alias(t.value, byName) };
     if (t.description) node.$description = t.description;
-    if (t.scopes) node.$extensions = { modes: Object.fromEntries(Object.entries(t.scopes).map(([k, v]) => [k, alias(v, tokens)])) };
+    if (t.scopes) node.$extensions = { modes: Object.fromEntries(Object.entries(t.scopes).map(([k, v]) => [k, alias(v, byName)])) };
     (out[t.type] ??= {})[t.name.slice(2)] = node;
   }
   return JSON.stringify(out, null, 2) + '\n';

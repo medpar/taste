@@ -61,22 +61,28 @@ const luminance = (c) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 
 
 /** WCAG 2 contrast ratio between two opaque colours. */
 export function contrast(a, b) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  const la = luminance(a);
+  const lb = luminance(b);
+  const hi = la > lb ? la : lb;
+  const lo = la > lb ? lb : la;
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function toOklab(c) {
-  const [r, g, b] = c.map(linear);
+export function toOklab(c) {
+  const r = linear(c[0]);
+  const g = linear(c[1]);
+  const b = linear(c[2]);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
 
+export const oklabDistance = (x, ax, y, ay) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) + Math.abs(ax - ay) * 0.5;
+
 /** Perceptual distance in OKLab. About 0.02 is the smallest step most people notice. */
 export function distance(a, b) {
-  const [x, y] = [toOklab(a), toOklab(b)];
-  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) + Math.abs(a[3] - b[3]) * 0.5;
+  return oklabDistance(toOklab(a), a[3], toOklab(b), b[3]);
 }
 
 export const toHex = (c) =>

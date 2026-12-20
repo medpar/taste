@@ -21,9 +21,26 @@ export function elementEnd(src, at, tag) {
 }
 
 const lineStart = (src, i) => src.lastIndexOf('\n', i - 1) + 1;
-const indentAt = (src, i) => /^[ \t]*/.exec(src.slice(lineStart(src, i)))[0];
+function indentAt(src, i) {
+  const ls = lineStart(src, i);
+  let j = ls;
+  while (j < src.length && (src[j] === ' ' || src[j] === '\t')) j++;
+  return src.slice(ls, j);
+}
 /** True when only spaces sit between the start of the line and `i`, so the element owns its line. */
-const ownsLine = (src, i) => /^[ \t]*$/.test(src.slice(lineStart(src, i), i));
+function ownsLine(src, i) {
+  for (let j = lineStart(src, i); j < i; j++) if (src[j] !== ' ' && src[j] !== '\t') return false;
+  return true;
+}
+/** Length of trailing whitespace and line break after `end`, or -1 when another token sits on the same line. */
+function trailingLineLen(src, end) {
+  let j = end;
+  while (j < src.length && (src[j] === ' ' || src[j] === '\t')) j++;
+  if (j === src.length) return j - end;
+  if (src[j] === '\r') j++;
+  if (src[j] === '\n') return j + 1 - end;
+  return -1;
+}
 
 function write(abs, src, next, at, tag) {
   writeFile(abs, next);
@@ -36,9 +53,10 @@ export function removeElement(project, id, { at, tag: name, version }) {
   const tag = tagAt(src, at, name);
   let start = at;
   let end = elementEnd(src, at, tag);
-  if (ownsLine(src, at) && /^[ \t]*(\r?\n|$)/.test(src.slice(end))) {
+  const trail = ownsLine(src, at) ? trailingLineLen(src, end) : -1;
+  if (trail >= 0) {
     start = lineStart(src, at);
-    end += /^[ \t]*\r?\n?/.exec(src.slice(end))[0].length;
+    end += trail;
   }
   return write(abs, src, src.slice(0, start) + src.slice(end), null, null);
 }
@@ -109,9 +127,10 @@ function span(src, at, tag) {
   let start = at;
   let end = elementEnd(src, at, tag);
   const markupEnd = end;
-  if (ownsLine(src, at) && /^[ \t]*(\r?\n|$)/.test(src.slice(end))) {
+  const trail = ownsLine(src, at) ? trailingLineLen(src, end) : -1;
+  if (trail >= 0) {
     start = lineStart(src, at);
-    end += /^[ \t]*\r?\n?/.exec(src.slice(end))[0].length;
+    end += trail;
   }
   return { start, end, markup: src.slice(at, markupEnd) };
 }
@@ -146,7 +165,7 @@ export function appendToScreen(project, id, { html, version }) {
  * place. `from` lists the elements to move: `[{at, tag}]`.
  */
 export function moveElements(project, id, { from, to, where = 'after', version }) {
-  const { abs, src } = openDraft(project, id, version);
+  const { abs, src, jsx } = openDraft(project, id, version);
   const destTag = tagAt(src, to.at, to.tag);
   // An element may come with styles for its new place (absolute ones keep their spot inside a positioned frame).
   const spans = from
@@ -164,7 +183,7 @@ export function moveElements(project, id, { from, to, where = 'after', version }
   }
   const indent = indentAt(src, spans[0].at);
   // Each element's lines are made relative to its own indentation before they are joined.
-  const markup = spans.map((s) => reindent(s.markup, indentAt(src, s.at), indent)).join(`\n${indent}`);
+  const markup = spans.map((s) => reindent(s.moved ?? s.markup, indentAt(src, s.at), indent)).join(`\n${indent}`);
   const r = insertMarkup(rest, dest, destTag, markup, where, indent);
   return write(abs, src, r.next, r.pos, /^<([a-zA-Z][\w:.-]*)/.exec(markup)[1]);
 }
