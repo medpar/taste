@@ -14,7 +14,7 @@ import { lockPage, orderPages, removePage, renamePage, restorePage } from '../co
 import { duplicateElement, insertElement, moveElements, removeElement, removeElements, swapElements, unwrapElement, wrapElements } from '../core/elements.js';
 import { editElement, editElements, restoreFile } from '../core/source.js';
 import { patchLayout, readLayout, tidy } from '../core/layout.js';
-import { itemPath, liveTarget, resolveItem } from '../core/project.js';
+import { isFrame, itemPath, kindOf, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintTokens } from '../core/tokens/lint.js';
 import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion } from '../core/tokens/store.js';
@@ -77,7 +77,7 @@ export const routes = {
     const { page, patch } = await readJson(req);
     patchLayout(ctx.project, page, patch);
     // A new width changes how a screen lays out, so its thumbnail is stale.
-    for (const [file, box] of Object.entries(patch)) if (box && Number.isFinite(box.w)) ctx.shooter.request(`${page}/${file}`);
+    for (const [file, box] of Object.entries(patch)) if (box && Number.isFinite(box.w) && isFrame(kindOf(file))) ctx.shooter.request(`${page}/${file}`);
     return { ok: true };
   },
 

@@ -159,7 +159,7 @@ export function initStage(stageEl, worldEl) {
   });
   on('shot', ({ id, v }) => {
     const it = item(id);
-    if (!it) return;
+    if (!it || !isFrame(it)) return;
     it.shot = v;
     thumb(els.get(id), it);
   });

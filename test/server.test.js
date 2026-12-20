@@ -107,3 +107,16 @@ test('a canvas started for a window lists itself, then leaves once no window sho
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'servers.json'), 'utf8')), {});
 });
+
+test('resizing a note or an image never takes a screenshot of it', async (t) => {
+  const project = tempProject(t);
+  const ctx = await startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true });
+  t.after(() => ctx.close());
+  const asked = [];
+  ctx.shooter.request = (id) => asked.push(id);
+  const send = (method, url, body) => fetch(`${ctx.url}${url}`, { method, headers: { 'content-type': 'application/json', origin: ctx.url }, body: JSON.stringify(body) });
+  const { id } = await (await send('POST', '/api/items', { kind: 'note', page: 'app', text: 'Hi', box: { x: 0, y: -300, w: 260, h: 200 } })).json();
+  const note = id.split('/')[1];
+  assert.equal((await send('PUT', '/api/layout', { page: 'app', patch: { [note]: { w: 224 }, 'ref.png': { w: 300 }, 'home.html': { w: 1024 } } })).status, 200);
+  assert.deepEqual(asked, ['app/home.html']);
+});

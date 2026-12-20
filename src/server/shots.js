@@ -3,7 +3,7 @@ import path from 'node:path';
 import { SIG, signature } from '../core/capture.js';
 import { findChrome, launch } from '../core/chrome.js';
 import { patchLayout } from '../core/layout.js';
-import { liveTarget } from '../core/project.js';
+import { isFrame, liveTarget } from '../core/project.js';
 import { tokensVersion } from '../core/tokens/store.js';
 import { TasteError, mtime, readJSON, sha1, writeFile, writeJSON } from '../core/util.js';
 import { pagesOf, syncFile } from './state.js';
@@ -138,7 +138,8 @@ export class Shooter {
             byId = new Map(this.items().map((i) => [i.id, i]));
             item = byId.get(id);
           }
-          if (!item) continue;
+          // Only screens have thumbnails: a note or an image shot as a page would cover itself with its raw file.
+          if (!item || !isFrame(item.kind)) continue;
           this.inFlight.add(id);
           try {
             slot = await this.shoot(item, slot, recordHeight);
