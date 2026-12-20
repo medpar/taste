@@ -14,23 +14,28 @@ export const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#
 
 const KEY = 'taste.me';
 
+let cachedMe = null;
+
 /** Your name and colour, as the other people in a shared project see them. */
 export function me() {
+  if (cachedMe) return cachedMe;
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY));
   } catch {}
   const out = { name: saved?.name || '', color: COLORS.includes(saved?.color) ? saved.color : COLORS[5], pic: typeof saved?.pic === 'string' ? saved.pic : null };
   // Signed in on the relay, a shared copy is that account: the relay says so too.
-  return CLOUD?.user ? { ...out, name: CLOUD.user.name, color: CLOUD.user.color, pic: CLOUD.user.pic } : out;
+  cachedMe = CLOUD?.user ? { ...out, name: CLOUD.user.name, color: CLOUD.user.color, pic: CLOUD.user.pic } : out;
+  return cachedMe;
 }
 
 export function setMe(patch) {
   const next = { ...me(), ...patch };
+  cachedMe = CLOUD?.user ? { ...next, name: CLOUD.user.name, color: CLOUD.user.color, pic: CLOUD.user.pic } : next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {}
-  return next;
+  return cachedMe;
 }
 
 /** A picture's address: relay paths stay as they are in a shared copy, and get the relay's origin on the owner's computer. */

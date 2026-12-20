@@ -1,13 +1,13 @@
 import { h } from '../dom.js';
 import { wroteAt } from '../api.js';
-import { S, commentsOf, emit, isFrame, item, items, on, select, setPage } from '../store.js';
+import { S, comment, commentsOf, emit, isFrame, item, items, on, select, setPage } from '../store.js';
 import { reviewTo, stopReview } from '../panels/review.js';
 import { apply, bounds, cam, fit, initCamera, refreshStageRect, restore, viewRect } from './camera.js';
 import { localEdits, refreshElement } from './edit.js';
 import * as frames from './frames.js';
-import { createEl, renderMarks, setMeasuring, updateEl } from './items.js';
+import { createEl, ensureActs, renderMarks, setMeasuring, updateEl } from './items.js';
 import { initPointer } from './pointer.js';
-import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
+import { bindLive, keepLive, lod, lodMount, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
 import { themeFrame } from './theme.js';
 import { placeThread } from './thread.js';
 import { reveal, revealNode } from './view.js';
@@ -29,12 +29,46 @@ const heights = new Map(); // item id -> content height reported by the frame
 let hover = null; // {item, rect} under the pointer in comment mode
 let emptyEl = null;
 let lodTimer = 0;
+let mountTimer = 0;
+let lastZoomLod = 1;
 let resizeRaf = 0;
+let prevMarkKey = { commentItem: null, elementItem: null };
 
 export const elOf = (id) => els.get(id);
 export const contentHeight = (id) => heights.get(id);
 export const stageEl = () => stage;
 export const rectsOf = (id) => rects.get(id);
+
+/** Hides items far outside the viewport so large canvases skip style recalc and layout for off-screen artboards. */
+function cull() {
+  if (els.size <= 12) {
+    for (const el of els.values()) if (el._off) el.classList.remove('is-offscreen'), (el._off = false);
+    return;
+  }
+  const v = viewRect();
+  if (!v.w || !v.h) return;
+  const x0 = v.x - v.w * 0.55;
+  const x1 = v.x + v.w * 1.55;
+  const y0 = v.y - v.h * 0.55;
+  const y1 = v.y + v.h * 1.55;
+  const selSet = S.sel.length ? new Set(S.sel) : null;
+  const workSet = S.working.length ? new Set(S.working) : null;
+  for (const it of items()) {
+    const el = els.get(it.id);
+    if (!el) continue;
+    const keep =
+      !!el._frame ||
+      S.editing === it.id ||
+      (selSet && selSet.has(it.id)) ||
+      (workSet && workSet.has(it.id)) ||
+      (it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0);
+    const off = !keep;
+    if (el._off !== off) {
+      el._off = off;
+      el.classList.toggle('is-offscreen', off);
+    }
+  }
+}
 
 export function initStage(stageEl, worldEl) {
   stage = stageEl;
@@ -48,12 +82,14 @@ export function initStage(stageEl, worldEl) {
   });
   on('page', () => {
     firstView = true;
+    releaseLive();
     reconcile();
     frame(false);
   });
   on('sel', () => {
     paint();
-    marks();
+    markSelectionChange();
+    cull();
     for (const id of S.sel) if (S.element?.item === id) askRects(id);
   });
   on('tool', () => {
@@ -64,8 +100,20 @@ export function initStage(stageEl, worldEl) {
     }
   });
   on('camera', () => {
+    cull();
+    // Eagerly mount zoomed-in frames during zoom so users never stare at stretched thumbnails until settle.
+    if (cam.z > lastZoomLod && !mountTimer) {
+      mountTimer = setTimeout(() => {
+        mountTimer = 0;
+        lodMount();
+      }, 45);
+    }
+    lastZoomLod = cam.z;
     clearTimeout(lodTimer);
-    lodTimer = setTimeout(lod, 110);
+    lodTimer = setTimeout(() => {
+      lod();
+      cull();
+    }, 110);
   });
   on('frame-layout', ({ id, height, first, swapped }) => {
     heights.set(id, height);
@@ -79,7 +127,10 @@ export function initStage(stageEl, worldEl) {
     }
     askRects(id);
   });
-  on('editing working', paint);
+  on('editing working', () => {
+    paint();
+    cull();
+  });
   // An agent asked to show something: go to its page and bring it into view.
   on('agent-focus', ({ id, page: slug, node }) => {
     if (slug && slug !== S.page) setPage(slug);
@@ -114,6 +165,17 @@ export function initStage(stageEl, worldEl) {
   });
 
   initPointer(stage);
+  world.addEventListener(
+    'pointerover',
+    (e) => {
+      const el = e.target.closest?.('.item-frame');
+      if (el && !el._acts) {
+        const it = item(el.dataset.id);
+        if (it) ensureActs(el, it);
+      }
+    },
+    { passive: true },
+  );
   new ResizeObserver(() => {
     refreshStageRect();
     if (!resizeRaf) {
@@ -149,15 +211,17 @@ function reconcile() {
     rectsSig.delete(id);
     heights.delete(id);
   }
+  const frag = document.createDocumentFragment();
   for (const it of list) {
     let el = els.get(it.id);
     if (!el) {
       el = createEl(it);
       els.set(it.id, el);
-      world.append(el);
+      frag.append(el);
     }
     updateEl(el, it);
   }
+  if (frag.childNodes.length) world.append(frag);
   emptyEl?.remove();
   emptyEl = null;
   if (S.project && !list.length) {
@@ -170,6 +234,7 @@ function reconcile() {
   }
   paint();
   lod();
+  cull();
   marks();
   for (const id of frames.mounted()) askRects(id);
 }
@@ -180,6 +245,10 @@ export function paint() {
   const single = selSet.size === 1;
   for (const [id, el] of els) {
     const on = selSet.has(id);
+    if (on && single && !el._acts) {
+      const it = item(id);
+      if (it) ensureActs(el, it);
+    }
     el.classList.toggle('is-selected', on);
     el.classList.toggle('is-single', on && single);
     el.classList.toggle('is-editing', S.editing === id);
@@ -223,7 +292,20 @@ export function markOne(id) {
   if (S.comment) placeThread();
 }
 
+/** Updates only the items whose comment/element marks actually changed on selection (O(1) instead of O(N)). */
+function markSelectionChange() {
+  const commentItem = S.comment ? comment(S.comment)?.item || null : null;
+  const elementItem = S.element?.item || null;
+  const dirty = new Set([prevMarkKey.commentItem, prevMarkKey.elementItem, commentItem, elementItem].filter(Boolean));
+  prevMarkKey = { commentItem, elementItem };
+  for (const id of dirty) markOne(id);
+}
+
 function marks() {
+  prevMarkKey = {
+    commentItem: S.comment ? comment(S.comment)?.item || null : null,
+    elementItem: S.element?.item || null,
+  };
   for (const id of els.keys()) markOne(id);
 }
 

@@ -16,12 +16,16 @@ let world;
 let stageRect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
 let raf = 0;
 let anim = 0;
+let animTarget = null;
 let saveTimer = 0;
 let settleTimer = 0;
 let lastZ = null;
+let lastSettledZ = null;
 let lastFar = null;
 let lastSaved = '';
 let moving = false;
+
+export const isMoving = () => moving;
 
 export function refreshStageRect() {
   if (!stage) return stageRect;
@@ -36,14 +40,22 @@ export function initCamera(stageEl, worldEl) {
   stage = stageEl;
   world = worldEl;
   refreshStageRect();
+  addEventListener('blur', () => setMoving(false));
 }
 
 const key = () => `taste.cam.${S.project?.root}.${S.page}`;
+
+function syncSettledZoom() {
+  if (!world || !finite(cam.z) || cam.z === lastSettledZ) return;
+  lastSettledZ = cam.z;
+  world.style.setProperty('--iz-s', String(1 / cam.z));
+}
 
 function setMoving(on) {
   if (moving === on || !stage) return;
   moving = on;
   stage.classList.toggle('is-moving', on);
+  if (!on) syncSettledZoom();
 }
 
 function scheduleSave() {
@@ -59,15 +71,25 @@ function scheduleSave() {
   }, 300);
 }
 
-function flush() {
+function flush({ settled = false } = {}) {
   raf = 0;
   if (!world || !stage) return;
   if (!finite(cam.x) || !finite(cam.y) || !finite(cam.z)) return;
-  world.style.transform = `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.z})`;
+  // 2D translate + scale keeps .world in .stage's own layer (will-change: opacity), so WebKit and Blink
+  // paint zoomed screens at full native resolution instead of stretching a 1x 3D layer bitmap.
+  world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`;
   // Only update --iz when zoom actually changes; rewriting it on pure pan forces subtree style recalc.
   if (cam.z !== lastZ) {
     lastZ = cam.z;
-    world.style.setProperty('--iz', String(1 / cam.z));
+    const iz = String(1 / cam.z);
+    world.style.setProperty('--iz', iz);
+    // Update layout/paint-affecting --iz-s on settle or across coarse zoom steps (~35%), not every frame.
+    if (settled || !moving || lastSettledZ == null || Math.abs(Math.log(cam.z / lastSettledZ)) > 0.35) {
+      lastSettledZ = cam.z;
+      world.style.setProperty('--iz-s', iz);
+    }
+  } else if (settled) {
+    syncSettledZoom();
   }
   const far = cam.z < FAR_AT;
   if (far !== lastFar) {
@@ -88,7 +110,7 @@ function markMoving() {
 
 function schedule() {
   markMoving();
-  if (!raf) raf = requestAnimationFrame(flush);
+  if (!raf) raf = requestAnimationFrame(() => flush());
 }
 
 export function apply({ immediate = false } = {}) {
@@ -97,7 +119,7 @@ export function apply({ immediate = false } = {}) {
       cancelAnimationFrame(raf);
       raf = 0;
     }
-    flush();
+    flush({ settled: !moving && !anim });
   } else {
     schedule();
   }
@@ -141,7 +163,7 @@ export function wheelDelta(e) {
     dx *= h;
     dy *= h;
   }
-  return { dx, dy };
+  return { dx: Math.max(-2000, Math.min(2000, dx)), dy: Math.max(-2000, Math.min(2000, dy)) };
 }
 
 /**
@@ -152,7 +174,6 @@ export function wheelDelta(e) {
 export function wheelZoomFactor(dy, deltaMode = 0) {
   if (!finite(dy) || dy === 0) return 1;
   const abs = Math.abs(dy);
-  // Discrete mouse notches (or line/page mode wheels) should feel crisp, not jumpy or sluggish.
   if (deltaMode !== 0 || (abs >= 40 && Number.isInteger(dy))) {
     const step = Math.min(22.3, abs * 0.223);
     return Math.exp(-Math.sign(dy) * step * 0.01);
@@ -161,6 +182,7 @@ export function wheelZoomFactor(dy, deltaMode = 0) {
 }
 
 const stop = () => {
+  animTarget = null;
   if (!anim) return;
   cancelAnimationFrame(anim);
   anim = 0;
@@ -192,15 +214,18 @@ export function zoomAt(clientX, clientY, factor) {
 export function zoomBy(factor) {
   if (!finite(factor) || factor <= 0) return;
   const r = stageBox();
-  const z = clamp(cam.z * factor);
-  if (z === cam.z) return;
-  const ratio = z / cam.z;
-  go({ x: r.width / 2 - (r.width / 2 - cam.x) * ratio, y: r.height / 2 - (r.height / 2 - cam.y) * ratio, z });
+  // Rapid Cmd+/Cmd- presses accumulate smoothly from the in-flight target instead of fighting it.
+  const base = animTarget || cam;
+  const z = clamp(base.z * factor);
+  if (z === base.z) return;
+  const ratio = z / base.z;
+  go({ x: r.width / 2 - (r.width / 2 - base.x) * ratio, y: r.height / 2 - (r.height / 2 - base.y) * ratio, z });
 }
 
 export function zoomTo(z) {
   if (!finite(z) || z <= 0) return;
-  zoomBy(z / cam.z);
+  const base = animTarget || cam;
+  zoomBy(z / base.z);
 }
 
 function go(to, animate = true) {
@@ -216,20 +241,25 @@ function go(to, animate = true) {
   }
   const from = { ...cam };
   const ratio = to.z / from.z;
+  const dz = to.z - from.z;
   const t0 = performance.now();
+  animTarget = { ...to };
   setMoving(true);
   clearTimeout(settleTimer);
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / 240);
+    const k = Math.min(1, (t - t0) / 220);
     const e = 1 - Math.pow(1 - k, 3);
     cam.z = from.z * Math.pow(ratio, e);
-    cam.x = from.x + (to.x - from.x) * e;
-    cam.y = from.y + (to.y - from.y) * e;
-    flush();
+    // Interpolate translation linearly in zoom so the focal point stays locked with zero curved drift.
+    const u = Math.abs(dz) > 1e-6 ? (cam.z - from.z) / dz : e;
+    cam.x = from.x + (to.x - from.x) * u;
+    cam.y = from.y + (to.y - from.y) * u;
+    flush({ settled: k >= 1 });
     if (k < 1) {
       anim = requestAnimationFrame(step);
     } else {
       anim = 0;
+      animTarget = null;
       markMoving();
     }
   };

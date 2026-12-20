@@ -8,7 +8,7 @@ import { pickUnder, pressScreen } from './press.js';
 import { resizeElement } from './handles.js';
 import { marquee } from './marquee.js';
 import * as frames from './frames.js';
-import { place, updateEl } from './items.js';
+import { offsetEl, place, updateEl } from './items.js';
 import { itemAction, openMenu } from './menus.js';
 import { clear as clearGuides, snap } from './snap.js';
 import { elOf } from './stage.js';
@@ -25,10 +25,20 @@ let gesturing = false;
 let lastPanAt = -Infinity;
 let lastWheelAt = -Infinity;
 let lastWheelZoom = false;
+let lastPx = null;
+let lastPy = null;
 
 export function initPointer(stageEl) {
   stage = stageEl;
   stage.addEventListener('pointerdown', down);
+  stage.addEventListener(
+    'pointermove',
+    (e) => {
+      lastPx = e.clientX;
+      lastPy = e.clientY;
+    },
+    { passive: true },
+  );
   stage.addEventListener('dblclick', dbl);
   stage.addEventListener('click', (e) => {
     const b = e.target.closest('.item-act');
@@ -48,14 +58,19 @@ export function initPointer(stageEl) {
     gesturing = false;
     scale = 1;
   };
+  addEventListener('blur', () => {
+    endGesture();
+    setSpace(false);
+  });
   stage.addEventListener('gesturestart', (e) => {
     e.preventDefault();
     refreshStageRect();
     gesturing = true;
     scale = Number.isFinite(e.scale) && e.scale > 0 ? e.scale : 1;
     const r = stageBox();
-    gx = Number.isFinite(e.clientX) && (e.clientX || e.clientY) ? e.clientX : r.left + r.width / 2;
-    gy = Number.isFinite(e.clientY) && (e.clientX || e.clientY) ? e.clientY : r.top + r.height / 2;
+    const has = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX || e.clientY);
+    gx = has ? e.clientX : lastPx ?? r.left + r.width / 2;
+    gy = has ? e.clientY : lastPy ?? r.top + r.height / 2;
   });
   stage.addEventListener('gesturechange', (e) => {
     e.preventDefault();
@@ -201,11 +216,13 @@ function drag(e, it, label = false) {
       dx += fix.dx;
       dy += fix.dy;
     } else clearGuides();
+    const rx = Math.round(dx);
+    const ry = Math.round(dy);
     moving.forEach((m, i) => {
-      m.x = Math.round(from[i].x + dx);
-      m.y = Math.round(from[i].y + dy);
+      m.x = from[i].x + rx;
+      m.y = from[i].y + ry;
       const el = elOf(m.id);
-      if (el) place(el, m);
+      if (el) offsetEl(el, rx, ry);
     });
   };
 
@@ -239,6 +256,10 @@ function drag(e, it, label = false) {
         S.busy = false;
         return copyAt(copies);
       }
+      moving.forEach((m) => {
+        const el = elOf(m.id);
+        if (el) place(el, m);
+      });
       commitBoxes(moving, from, moving.length === 1 ? 'move' : `move of ${moving.length} items`);
     },
   });

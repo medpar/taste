@@ -1,5 +1,6 @@
 import { h } from '../../dom.js';
-import { setStyle } from '../../canvas/edit.js';
+import { S } from '../../store.js';
+import { setStyle, setStyles } from '../../canvas/edit.js';
 import { colorRow, field, iconButton, section, select, tokenOf } from './fields.js';
 import { splitTop } from './gradient.js';
 
@@ -24,9 +25,15 @@ export function radiusSection(st, own, rerender) {
   } else {
     const range = h('input.dp-range', { type: 'range', min: 0, max: 64, value: Math.min(64, v), 'aria-label': 'Radius' });
     const f = field('border-radius', { value: st['border-radius'] || '0px', own: own.get('border-radius'), ic: 'radius', min: 0 });
+    let raf = 0;
+    const stopHold = () => (S.holding = false);
+    range.addEventListener('pointerdown', () => (S.holding = true));
+    range.addEventListener('pointerup', stopHold);
+    range.addEventListener('pointercancel', stopHold);
+    range.addEventListener('change', stopHold);
     range.addEventListener('input', () => {
       f.querySelector('input').value = range.value;
-      setStyle('border-radius', `${range.value}px`);
+      if (!raf) raf = requestAnimationFrame(() => ((raf = 0), setStyle('border-radius', `${range.value}px`)));
     });
     body = h('div.dp-flex', {}, range, f);
   }
@@ -72,7 +79,10 @@ const SIDES = [['all', 'All'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'B
 
 export function borderSection(st, own) {
   const all = stroke(st.border);
-  const sides = ['top', 'right', 'bottom', 'left'].filter((s) => parseFloat(stroke(st[`border-${s}`]).width) > 0 && stroke(st[`border-${s}`]).style !== 'none');
+  const sides = ['top', 'right', 'bottom', 'left'].filter((s) => {
+    const p = stroke(st[`border-${s}`]);
+    return parseFloat(p.width) > 0 && p.style !== 'none';
+  });
   if (!sides.length) return section('Border', null, { add: () => setStyle('border', '1px solid #d9d9d9') });
   const side = sides.length === 4 && st.border ? 'all' : sides[0];
   const b = side === 'all' ? all : stroke(st[`border-${side}`]);
@@ -84,8 +94,9 @@ export function borderSection(st, own) {
   };
   const move = (next) => {
     const val = `${b.width} ${b.style} ${owned.color || b.color}`;
-    for (const s of ['border', 'border-top', 'border-right', 'border-bottom', 'border-left']) setStyle(s, null);
-    setStyle(next === 'all' ? 'border' : `border-${next}`, val);
+    const patch = { border: null, 'border-top': null, 'border-right': null, 'border-bottom': null, 'border-left': null };
+    patch[next === 'all' ? 'border' : `border-${next}`] = val;
+    setStyles(patch);
   };
   const styleSel = select('border-style', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']], b.style, (v) => set({ style: v }), { aria: 'Border style' });
   return section(
@@ -155,8 +166,10 @@ export function filtersSection(st) {
   const list = [...parseFilters(st.filter), ...parseFilters(st['backdrop-filter'], true)];
   const save = (next) => {
     const back = (x) => x.name.startsWith('backdrop-');
-    setStyle('filter', next.filter((x) => !back(x)).map((x) => `${x.name}(${x.value})`).join(' ') || null);
-    setStyle('backdrop-filter', next.filter(back).map((x) => `${x.name.slice(9)}(${x.value})`).join(' ') || null);
+    setStyles({
+      filter: next.filter((x) => !back(x)).map((x) => `${x.name}(${x.value})`).join(' ') || null,
+      'backdrop-filter': next.filter(back).map((x) => `${x.name.slice(9)}(${x.value})`).join(' ') || null,
+    });
   };
   const fresh = (name) => {
     const d = ALL.find((y) => y[0] === name);

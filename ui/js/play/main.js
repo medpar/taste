@@ -24,8 +24,9 @@ let frame = null; // the iframe on show
 let next = null; // the one loading behind it
 let seq = 0;
 
+let cachedScreens = [];
 const send = (f, msg) => f?.contentWindow?.postMessage({ taste: 1, ...msg }, '*');
-const screensFor = () => P.screens.map(({ id, title, page, w, variant }) => ({ id, title, page, w, variant }));
+const screensFor = () => cachedScreens;
 
 async function loadState() {
   const r = await fetch('api/state', { cache: 'no-store' });
@@ -37,6 +38,7 @@ async function loadState() {
       .filter((it) => /^(html|jsx|live)$/.test(it.kind) && it.src)
       .map((it) => ({ id: it.id, title: it.title, page: p.slug, pageTitle: p.title, w: it.w, h: it.h, src: it.src, kind: it.kind, variant: !!it.variantOf })),
   );
+  cachedScreens = P.screens.map(({ id, title, page, w, variant }) => ({ id, title, page, w, variant }));
   emit('state');
 }
 
@@ -57,8 +59,15 @@ export function open(id, { replace = false, url } = {}) {
   load(entry);
 }
 
+function clearTimers(f) {
+  if (!f) return;
+  clearTimeout(f._tLoad);
+  clearTimeout(f._tMax);
+}
+
 /** Loads a step into a second iframe behind the first, and swaps them once it is ready, so nothing flashes. */
 function load(entry) {
+  clearTimers(next);
   next?.remove();
   const s = screen(entry.id);
   const f = h('iframe.pl-frame.is-next', { name: `play-${++seq}`, src: entry.url, 'aria-label': s?.title || 'Screen', allow: 'clipboard-read; clipboard-write; fullscreen; autoplay' });
@@ -67,8 +76,8 @@ function load(entry) {
   next = f;
   viewBox().append(f);
   // A page without the frame script (a live app that blocks it) shows once it has loaded.
-  f.addEventListener('load', () => setTimeout(() => show(f), 600));
-  setTimeout(() => show(f), 5000);
+  f.addEventListener('load', () => (f._tLoad = setTimeout(() => show(f), 600)), { once: true });
+  f._tMax = setTimeout(() => show(f), 5000);
   P.y = entry.y || 0;
   remember();
   emit('nav');
@@ -76,6 +85,7 @@ function load(entry) {
 
 function show(f) {
   if (f !== next) return;
+  clearTimers(f);
   next = null;
   const old = frame;
   frame = f;
@@ -137,9 +147,9 @@ export function close() {
 const prefetched = new Set();
 /** The screens one click away load ahead, so the next click is instant. */
 function prefetch(ids) {
-  for (const id of ids.slice(0, 8)) {
+  for (const id of ids.slice(0, 4)) {
     const src = screen(id)?.src;
-    if (!src || prefetched.has(src)) continue;
+    if (!src || prefetched.has(src) || prefetched.size >= 24) continue;
     prefetched.add(src);
     document.head.append(h('link', { rel: 'prefetch', href: src }));
   }
@@ -237,6 +247,7 @@ addEventListener('popstate', (e) => {
 function listen() {
   if (SHARED || !window.EventSource) return;
   const es = new EventSource('api/events');
+  addEventListener('pagehide', () => es.close(), { once: true });
   let t = 0;
   es.onmessage = (ev) => {
     const m = JSON.parse(ev.data);

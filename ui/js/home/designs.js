@@ -49,20 +49,23 @@ export function designMenu(anchor, d, reload) {
   const forget = async () => (await attempt(() => api('DELETE', '/api/home/designs', { repo: d.repo }))) && reload();
   const btn = anchor.nodeType ? anchor : null;
   btn?.setAttribute('aria-expanded', 'true');
-  const el = menu(anchor, [
-    !d.missing && { label: 'Open', kbd: '↵', run: () => openDesign(d) },
-    !d.missing && { label: isNative() ? 'Show in Finder' : 'Show folder', run: () => (isNative() ? post({ type: 'reveal', repo: d.repo }) : attempt(() => api('POST', '/api/home/reveal', { repo: d.repo }))) },
-    '-',
-    d.archived ? { label: 'Restore', run: () => archive(false) } : { label: 'Archive', run: () => archive(true) },
-    { label: 'Remove from list', run: forget },
-    !d.missing && '-',
-    !d.missing && { label: 'Delete…', danger: true, run: () => confirmDelete(d, (r) => r && (reload(), toast(`Moved ${d.name}'s taste folder to the Trash`))) },
-  ]);
-  new MutationObserver((_, obs) => !el.isConnected && (btn?.setAttribute('aria-expanded', 'false'), obs.disconnect())).observe(document.body, { childList: true });
+  menu(
+    anchor,
+    [
+      !d.missing && { label: 'Open', kbd: '↵', run: () => openDesign(d) },
+      !d.missing && { label: isNative() ? 'Show in Finder' : 'Show folder', run: () => (isNative() ? post({ type: 'reveal', repo: d.repo }) : attempt(() => api('POST', '/api/home/reveal', { repo: d.repo }))) },
+      '-',
+      d.archived ? { label: 'Restore', run: () => archive(false) } : { label: 'Archive', run: () => archive(true) },
+      { label: 'Remove from list', run: forget },
+      !d.missing && '-',
+      !d.missing && { label: 'Delete…', danger: true, run: () => confirmDelete(d, (r) => r && (reload(), toast(`Moved ${d.name}'s taste folder to the Trash`))) },
+    ],
+    { onClose: () => btn?.setAttribute('aria-expanded', 'false') },
+  );
 }
 
 function cover(d) {
-  if (d.cover) return h('div.card-cover', {}, h('img', { src: `/home/cover?repo=${encodeURIComponent(d.repo)}&id=${encodeURIComponent(d.cover.id)}&v=${d.cover.v}`, alt: '', loading: 'lazy', draggable: false }));
+  if (d.cover) return h('div.card-cover', {}, h('img', { src: `/home/cover?repo=${encodeURIComponent(d.repo)}&id=${encodeURIComponent(d.cover.id)}&v=${d.cover.v}`, alt: '', loading: 'lazy', decoding: 'async', draggable: false }));
   return h('div.card-cover', {}, h('div.card-blank', {}, d.missing ? 'Folder not found' : (d.name[0] || '?').toUpperCase()));
 }
 

@@ -14,12 +14,18 @@ import { connectHelp } from './connect.js';
 
 const key = () => `taste.autosend:${S.project?.root}`;
 let draft = '';
+let autoCacheKey = null;
+let autoCacheVal = false;
 export const autoSend = () => {
+  const k = key();
+  if (autoCacheKey === k) return autoCacheVal;
+  autoCacheKey = k;
   try {
-    return localStorage.getItem(key()) === '1';
+    autoCacheVal = localStorage.getItem(k) === '1';
   } catch {
-    return false;
+    autoCacheVal = false;
   }
+  return autoCacheVal;
 };
 
 /** Sends comments to the agent: the ones given, or every open one. */
@@ -64,7 +70,7 @@ export function handoff(ids) {
     note.style.height = `${Math.min(note.scrollHeight, 96)}px`;
   };
   note.addEventListener('input', () => ((draft = note.value), grow()));
-  requestAnimationFrame(grow);
+  if (draft) requestAnimationFrame(grow);
   const n = ids.length;
   const send = async () => {
     if (!n && !note.value.trim()) return note.focus();
@@ -87,8 +93,10 @@ export function handoff(ids) {
     type: 'checkbox',
     checked: autoSend(),
     onchange: (e) => {
+      autoCacheKey = key();
+      autoCacheVal = e.target.checked;
       try {
-        e.target.checked ? localStorage.setItem(key(), '1') : localStorage.removeItem(key());
+        e.target.checked ? localStorage.setItem(autoCacheKey, '1') : localStorage.removeItem(autoCacheKey);
       } catch {}
     },
   });

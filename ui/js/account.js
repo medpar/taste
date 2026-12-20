@@ -20,6 +20,7 @@ const call = async (method, url, body) => {
 export async function loadAccount(fresh = false) {
   const r = await call('GET', `/api/home/account${fresh ? '?fresh=1' : ''}`).catch(() => null);
   if (r) Object.assign(A, { account: r.account, sync: r.sync, relay: A.loaded ? A.relay : r.relay || A.relay, loaded: true });
+  else A.loaded = true;
   return A.account;
 }
 

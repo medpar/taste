@@ -1,4 +1,5 @@
 import { h } from '../../dom.js';
+import { S } from '../../store.js';
 import { setAttrs } from '../../canvas/edit.js';
 import { field, hex, iconButton, select } from './fields.js';
 
@@ -37,9 +38,15 @@ const NONE = { 'data-shader': null, 'data-colors': null, 'data-speed': null, 'da
 function slider(label, key, value, { min, max, step }) {
   const range = h('input.dp-range', { type: 'range', min, max, step, value, 'aria-label': label });
   const num = field(key, { value: String(value), tag: label, unit: '', list: null, aria: label, apply: (v) => setAttrs({ [key]: String(parseFloat(v) || 0) }) });
+  let raf = 0;
+  const stopHold = () => (S.holding = false);
+  range.addEventListener('pointerdown', () => (S.holding = true));
+  range.addEventListener('pointerup', stopHold);
+  range.addEventListener('pointercancel', stopHold);
+  range.addEventListener('change', stopHold);
   range.addEventListener('input', () => {
     num.querySelector('input').value = range.value;
-    setAttrs({ [key]: range.value });
+    if (!raf) raf = requestAnimationFrame(() => ((raf = 0), setAttrs({ [key]: range.value })));
   });
   return h('div.fl-slider', {}, num, range);
 }

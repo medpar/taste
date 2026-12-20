@@ -19,7 +19,10 @@ let layout = localStorage.getItem(VIEW_KEY) || 'grid';
 
 const view = () => (['archive', 'shared', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'recents');
 
+let lastLoad = 0;
+
 async function load() {
+  lastLoad = Date.now();
   const r = await attempt(() => api('GET', '/api/home'));
   if (r) Object.assign(state, r, { loaded: true });
   render();
@@ -52,6 +55,7 @@ function side() {
   const live = state.designs.filter((d) => !d.archived);
   const nav = (id, label, glyph, count) =>
     h('button.home-nav', { 'aria-current': view() === id ? 'page' : null, onclick: () => (location.hash = id) }, icon(glyph), h('span', {}, label), count != null ? h('small', {}, String(count)) : null);
+  let searchTimer = 0;
   const search = h('input.input', {
     type: 'search',
     placeholder: 'Search designs',
@@ -60,7 +64,10 @@ function side() {
     oninput: (e) => {
       state.query = e.target.value;
       if (view() === 'settings') location.hash = 'recents';
-      renderMain();
+      if (state.designs.length > 40) {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderMain, 50);
+      } else renderMain();
     },
   });
   return [
@@ -122,8 +129,8 @@ function render() {
 
 addEventListener('hashchange', () => (view() === 'shared' && refreshShared(), render()));
 addEventListener('taste-home-reload', load);
-// Coming back to the window (from a canvas, say) shows what changed meanwhile.
-addEventListener('focus', () => state.loaded && (load(), loadTabs().then(renderTabs)));
+// Coming back to the window (from a canvas, say) shows what changed meanwhile, throttled to avoid redundant scans.
+addEventListener('focus', () => state.loaded && Date.now() - lastLoad > 3000 && (load(), loadTabs().then(renderTabs)));
 initTabBar(document.getElementById('tabs'), { here: () => null });
 loadTabs().then(renderTabs);
 initTips();

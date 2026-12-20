@@ -37,7 +37,7 @@ export function measure() {
   const w = Math.round(P.size === 'custom' ? P.w : preset?.w || own?.w || 1440);
   const fixed = Math.round(P.size === 'custom' ? P.h : preset?.h || 0);
   const z = P.zoom === 'fit' ? Math.min(1, roomW / w, fixed ? roomH / fixed : 1) : P.zoom;
-  return { w, h: fixed || Math.max(200, Math.floor(roomH / z)), z, device: !!fixed };
+  return { w, h: fixed || Math.max(200, Math.floor(roomH / z)), z, device: !!fixed, roomW };
 }
 
 export function layout() {
@@ -50,7 +50,7 @@ export function layout() {
   device.style.height = `${Math.round(m.h * m.z)}px`;
   device.style.setProperty('--z', String(m.z));
   device.classList.toggle('is-device', m.device && m.w < 1100);
-  stage.classList.toggle('is-wide', m.w * m.z > stage.clientWidth - PAD_X);
+  stage.classList.toggle('is-wide', m.w * m.z > m.roomW);
   readout.textContent = `${m.w} × ${m.h}${m.z === 1 ? '' : `  ·  ${Math.round(m.z * 100)}%`}`;
   P.shown = m;
   emit('size');
@@ -63,7 +63,12 @@ function drag(e, axis) {
   const start = { x: e.clientX, y: e.clientY, w: m.w, h: m.h, z: m.z };
   stage.classList.add('is-sizing');
   device.setPointerCapture(e.pointerId);
-  const move = (ev) => {
+  let latest = null;
+  let raf = 0;
+  const step = () => {
+    raf = 0;
+    const ev = latest;
+    if (!ev) return;
     P.size = 'custom';
     if (axis !== 'y') P.w = Math.max(240, Math.round(start.w + ((ev.clientX - start.x) * 2) / start.z));
     P.h = axis === 'x' && !m.device ? 0 : Math.max(240, Math.round(start.h + (ev.clientY - start.y) / start.z));
@@ -71,7 +76,15 @@ function drag(e, axis) {
     if (P.zoom === 'fit') P.zoom = start.z;
     layout();
   };
+  const move = (ev) => {
+    latest = ev;
+    if (!raf) raf = requestAnimationFrame(step);
+  };
   const up = () => {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      step();
+    }
     stage.classList.remove('is-sizing');
     device.removeEventListener('pointermove', move);
     emit('sized');
@@ -83,12 +96,15 @@ function drag(e, axis) {
 
 export function mountViewport(root) {
   view = h('div.pl-view');
-  readout = h('div.pl-readout', { 'aria-live': 'polite' });
+  readout = h('div.pl-readout');
   const edge = (cls, axis, label) => h(`div.pl-edge.${cls}`, { title: label, 'aria-hidden': 'true', onpointerdown: (e) => drag(e, axis) });
   device = h('div.pl-device', {}, view, h('div.pl-shield'), edge('is-x', 'x', 'Drag to change the width'), edge('is-y', 'y', 'Drag to change the height'), edge('is-xy', 'xy', 'Drag to change the size'), readout);
   stage = h('main.pl-stage', { 'aria-label': 'Preview' }, device);
   root.append(stage);
-  new ResizeObserver(() => layout()).observe(stage);
+  let resizeRaf = 0;
+  new ResizeObserver(() => {
+    if (!resizeRaf) resizeRaf = requestAnimationFrame(() => ((resizeRaf = 0), layout()));
+  }).observe(stage);
   on('nav', layout);
   on('working', () => device.classList.toggle('is-working', P.working));
 }

@@ -5,7 +5,7 @@ import { setTheme } from '../../canvas/theme.js';
 import { editToken, newToken } from './edit.js';
 import { swatch } from './swatch.js';
 import { exportDialog, importDialog } from './io.js';
-import { GROUP, darkScope, duplicate, refresh, remove, scopesOf, shownValue, tokenData, valueIn } from './model.js';
+import { GROUP, darkScope, duplicate, refresh, remove, scopesOf, shownValue, tokenData, tokenFailed, valueIn } from './model.js';
 
 /**
  * The Tokens tab of the left panel: every token in one list, grouped by kind,
@@ -34,6 +34,7 @@ function row(t, flagged) {
   return h(
     'button.tk-row',
     {
+      'data-token': t.name,
       class: [flagged ? 'is-flagged' : '', S.tokenOpen === t.name ? 'is-open' : ''].join(' '),
       title: t.description || t.name,
       onclick: (e) => editToken(t, e.currentTarget),
@@ -95,27 +96,44 @@ function checks(findings) {
 export function renderTokens() {
   const data = tokenData();
   if (!data) {
+    if (tokenFailed()) return [h('div.empty', {}, h('b', {}, 'Could not load tokens'), h('button.btn', { onclick: refresh, style: { marginTop: '8px' } }, 'Try again'))];
     refresh();
     return [h('div.empty', {}, 'Loading tokens')];
   }
-  const flagged = new Set(data.findings.filter((f) => f.level === 'warn').flatMap((f) => f.tokens));
+  const flagged = new Set();
+  for (const f of data.findings) if (f.level === 'warn') for (const name of f.tokens) flagged.add(name);
   const list = h('div.side-scroll.tk-list');
+  const groupKeys = Object.keys(GROUP);
   const draw = () => {
     const q = query.trim().toLowerCase().replace(/^--/, '');
-    const shown = data.tokens.filter((t) => (!only || only.names.has(t.name)) && (!q || t.name.toLowerCase().includes(q) || shownValue(t).toLowerCase().includes(q)));
-    const groups = Object.keys(GROUP)
-      .map((g) => [g, shown.filter((t) => t.group === g)])
-      .filter(([, items]) => items.length);
-    list.replaceChildren(
-      ...(only ? [h('button.tk-only', { title: only.label, onclick: () => ((only = null), emit('tokens')) }, icon('close', 12), h('span', {}, only.label))] : []),
-      ...(groups.length
-        ? groups.map(([g, items]) => h('section.tk-group', {}, h('div.tk-group-head', {}, GROUP[g], h('span', {}, String(items.length))), items.map((t) => row(t, flagged.has(t.name)))))
-        : [h('div.empty', {}, data.tokens.length ? 'No token matches.' : [h('b', {}, 'No tokens yet'), 'Import the CSS variables or token JSON your project has, or add the first one with +.'])]),
-      // replaceChildren prints null as text, so an empty result is left out.
-      ...[checks(data.findings)].filter(Boolean),
-    );
+    const buckets = new Map();
+    for (const t of data.tokens) {
+      if (only && !only.names.has(t.name)) continue;
+      if (q && !t.name.toLowerCase().includes(q) && !shownValue(t).toLowerCase().includes(q)) continue;
+      let arr = buckets.get(t.group);
+      if (!arr) buckets.set(t.group, (arr = []));
+      arr.push(t);
+    }
+    const groups = [];
+    for (const g of groupKeys) {
+      const items = buckets.get(g);
+      if (items?.length) groups.push([g, items]);
+    }
+    const frag = document.createDocumentFragment();
+    if (only) frag.append(h('button.tk-only', { title: only.label, onclick: () => ((only = null), emit('tokens')) }, icon('close', 12), h('span', {}, only.label)));
+    if (groups.length) {
+      for (const [g, items] of groups) {
+        frag.append(h('section.tk-group', {}, h('div.tk-group-head', {}, GROUP[g], h('span', {}, String(items.length))), items.map((t) => row(t, flagged.has(t.name)))));
+      }
+    } else {
+      frag.append(h('div.empty', {}, data.tokens.length ? 'No token matches.' : [h('b', {}, 'No tokens yet'), 'Import the CSS variables or token JSON your project has, or add the first one with +.']));
+    }
+    const chk = checks(data.findings);
+    if (chk) frag.append(chk);
+    list.replaceChildren(frag);
   };
   draw();
+  let searchTimer = 0;
   const search =
     searching || query
       ? h('input.input.tk-search', {
@@ -124,10 +142,16 @@ export function renderTokens() {
           value: query,
           'aria-label': 'Find a token',
           spellcheck: false,
-          oninput: (e) => ((query = e.target.value), draw()),
+          oninput: (e) => {
+            query = e.target.value;
+            if (data.tokens.length > 100) {
+              clearTimeout(searchTimer);
+              searchTimer = setTimeout(draw, 50);
+            } else draw();
+          },
           onkeydown: (e) => {
             e.stopPropagation();
-            if (e.key === 'Escape') (query = ''), (searching = false), emit('tokens');
+            if (e.key === 'Escape') (clearTimeout(searchTimer), (query = ''), (searching = false), emit('tokens'));
           },
         })
       : null;

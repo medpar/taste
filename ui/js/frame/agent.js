@@ -176,19 +176,40 @@
     return list[(i + (rel === 'next' ? 1 : list.length - 1)) % list.length];
   }
 
+  let tokenColorKey = '';
+  let tokenColorMap = {};
+
+  function resolveTokenColors(tokens) {
+    const key = (tokens || []).join(',');
+    if (key === tokenColorKey) return tokenColorMap;
+    tokenColorKey = key;
+    const byValue = {};
+    if (tokens && tokens.length) {
+      // Batch all token probes in one DOM write so the browser performs 1 style recalc instead of N.
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+      const probes = [];
+      for (const name of tokens) {
+        const p = document.createElement('i');
+        p.style.color = `var(${name})`;
+        wrap.append(p);
+        probes.push([name, p]);
+      }
+      document.body.append(wrap);
+      for (const [name, p] of probes) {
+        if (!p.style.color) continue;
+        const v = getComputedStyle(p).color;
+        if (v) (byValue[v] = byValue[v] || []).push(name);
+      }
+      wrap.remove();
+    }
+    tokenColorMap = byValue;
+    return byValue;
+  }
+
   /** The colours used inside an element, most used first, with the tokens that hold each one. */
   function colors(el, tokens) {
-    const probe = document.createElement('i');
-    probe.style.display = 'none';
-    document.body.append(probe);
-    const byValue = {};
-    for (const name of tokens || []) {
-      probe.style.color = '';
-      probe.style.color = `var(${name})`;
-      const v = probe.style.color && getComputedStyle(probe).color;
-      if (v) (byValue[v] = byValue[v] || []).push(name);
-    }
-    probe.remove();
+    const byValue = resolveTokenColors(tokens);
     const counts = new Map();
     const add = (v) => v && !/rgba\(0, 0, 0, 0\)|transparent/.test(v) && counts.set(v, (counts.get(v) || 0) + 1);
     const all = [el, ...el.querySelectorAll('*')].slice(0, 800);
@@ -383,10 +404,12 @@
       lastRects = sig;
       post({ t: 'rects', rects });
     } else if (m.t === 'theme') {
+      tokenColorKey = '';
       theme(m.scope);
     } else if (m.t === 'motion') {
       motion(!!m.on);
     } else if (m.t === 'tokens') {
+      tokenColorKey = '';
       const link = document.querySelector('link[data-taste-tokens]');
       if (link) link.href = '/tokens.css?v=' + m.v;
     }

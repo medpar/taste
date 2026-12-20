@@ -10,17 +10,51 @@ export const GROUP = { color: 'Colours', type: 'Type', space: 'Spacing', radius:
 export const KIND = { color: 'Colour', type: 'Type', space: 'Spacing', radius: 'Radius', shadow: 'Shadow', motion: 'Motion', other: 'Token' };
 
 let data = null; // {tokens, sets, findings, formats, version}
+let failed = false;
 let loading = false;
+let refreshAgain = false;
+let tokenMap = new Map();
+let cachedScopes = [];
+let cachedDark = null;
+let resolveCache = new Map();
+
 export const tokenData = () => data;
+export const tokenFailed = () => failed;
+export const tokenByName = (name) => tokenMap.get(name) || null;
+
+function indexTokens(d) {
+  tokenMap = new Map();
+  const scopeSet = new Set();
+  for (const t of d.tokens || []) {
+    tokenMap.set(t.name, t);
+    if (t.scopes) for (const s of Object.keys(t.scopes)) scopeSet.add(s);
+  }
+  cachedScopes = [...scopeSet].sort((a, b) => /dark/i.test(b) - /dark/i.test(a));
+  cachedDark = cachedScopes.find((s) => /dark/i.test(s)) || null;
+  resolveCache.clear();
+}
 
 export async function refresh() {
-  if (loading) return;
+  if (loading) {
+    refreshAgain = true;
+    return;
+  }
   loading = true;
+  failed = false;
   const d = await attempt(() => api('GET', '/api/tokens'));
   loading = false;
-  if (d) data = d;
-  if (d) restoreTheme(scopesOf());
+  if (d) {
+    data = d;
+    indexTokens(d);
+    restoreTheme(cachedScopes);
+  } else {
+    failed = !data;
+  }
   emit('tokens');
+  if (refreshAgain) {
+    refreshAgain = false;
+    refresh();
+  }
 }
 
 export function initTokens() {
@@ -30,27 +64,38 @@ export function initTokens() {
 }
 
 /** Scopes the tokens define besides the base, a dark theme first. */
-export function scopesOf(tokens = data?.tokens || []) {
+export function scopesOf(tokens) {
+  if (!tokens || tokens === data?.tokens) return cachedScopes;
   const all = [...new Set(tokens.flatMap((t) => Object.keys(t.scopes || {})))];
   return all.sort((a, b) => /dark/i.test(b) - /dark/i.test(a));
 }
-export const darkScope = (tokens) => scopesOf(tokens).find((s) => /dark/i.test(s)) || null;
+export const darkScope = (tokens) => (!tokens || tokens === data?.tokens ? cachedDark : scopesOf(tokens).find((s) => /dark/i.test(s)) || null);
 
 /** A token's value in a scope; undefined when the scope does not change it. */
 export const valueIn = (t, scope) => (!scope || scope === (t.scope || ':root') ? t.value : t.scopes?.[scope]);
 export const shownValue = (t, scope = S.theme) => valueIn(t, scope) ?? t.value;
 
-/** Follows var(--other) so an alias shows what it points at. */
+/** Follows var(--other) so an alias shows what it points at. O(1) lookup + memoized per version/scope. */
 export function resolve(value, scope = S.theme, depth = 0) {
   if (!value || depth > 6 || !value.includes('var(')) return value;
+  const ck = depth === 0 ? `${scope || ''}\0${value}` : null;
+  if (ck && resolveCache.has(ck)) return resolveCache.get(ck);
   const next = value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^)]+))?\)/g, (_m, name, fallback) => {
-    const t = data?.tokens.find((x) => x.name === name);
+    const t = tokenMap.get(name);
     return (t && shownValue(t, scope)) || fallback || 'transparent';
   });
-  return resolve(next, scope, depth + 1);
+  const out = resolve(next, scope, depth + 1);
+  if (ck) {
+    if (resolveCache.size > 4000) resolveCache.clear();
+    resolveCache.set(ck, out);
+  }
+  return out;
 }
 
-const probe = document.createElement('canvas').getContext('2d');
+const probeCanvas = document.createElement('canvas');
+probeCanvas.width = 1;
+probeCanvas.height = 1;
+const probe = probeCanvas.getContext('2d');
 /** `#rrggbb` when the browser reads the value as an opaque colour; otherwise null. */
 export function toHex(value) {
   probe.fillStyle = '#000001';
@@ -97,14 +142,13 @@ export async function remove(t) {
 }
 
 export async function duplicate(t) {
-  const names = new Set(data.tokens.map((x) => x.name));
   let name = `${t.name}-copy`;
-  for (let n = 2; names.has(name); n++) name = `${t.name}-copy-${n}`;
+  for (let n = 2; tokenMap.has(name); n++) name = `${t.name}-copy-${n}`;
   const copy = { ...t, name };
   await restore(copy);
   record({ label: 'token copy', undo: () => api('DELETE', '/api/tokens', { name, set: t.set }), redo: () => restore(copy) });
   await refresh();
-  return data.tokens.find((x) => x.name === name);
+  return tokenMap.get(name) || null;
 }
 
 /** Renames a token and every use of it in the screens, stylesheets and components of taste/. */
@@ -116,5 +160,5 @@ export async function rename(t, to) {
   record({ label: 'token rename', undo: () => api('PATCH', '/api/tokens', { name: next, to: t.name, set: t.set }), redo: () => api('PATCH', '/api/tokens', { name: t.name, to: next, set: t.set }) });
   toast(r.files.length ? `Renamed to ${next} and in ${r.files.length} file${r.files.length > 1 ? 's' : ''}` : `Renamed to ${next}`);
   await refresh();
-  return data.tokens.find((x) => x.name === next);
+  return tokenMap.get(next) || null;
 }

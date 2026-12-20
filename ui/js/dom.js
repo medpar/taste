@@ -36,8 +36,9 @@ export const clear = (el) => {
 };
 
 export const mount = (el, ...kids) => {
-  el.replaceChildren();
-  append(el, kids);
+  const frag = document.createDocumentFragment();
+  append(frag, kids);
+  el.replaceChildren(frag);
   return el;
 };
 
@@ -63,9 +64,23 @@ export async function attempt(fn) {
 }
 
 let openMenu = null;
+let menuOutside = null;
+let menuTimer = 0;
+let menuOnClose = null;
 export function closeMenu() {
+  if (menuTimer) {
+    clearTimeout(menuTimer);
+    menuTimer = 0;
+  }
+  if (menuOutside) {
+    removeEventListener('pointerdown', menuOutside, true);
+    menuOutside = null;
+  }
   openMenu?.remove();
   openMenu = null;
+  const cb = menuOnClose;
+  menuOnClose = null;
+  cb?.();
 }
 
 /**
@@ -73,8 +88,9 @@ export function closeMenu() {
  * right-click). Items are `{label, kbd, run, disabled, danger}` or '-' for a
  * rule; falsy items are left out, and so are rules with nothing between them.
  */
-export function menu(anchor, items) {
+export function menu(anchor, items, { onClose } = {}) {
   closeMenu();
+  menuOnClose = onClose || null;
   const list = items.filter(Boolean).filter((it, i, a) => it !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
   const el = h(
     'div.menu',
@@ -108,7 +124,13 @@ export function menu(anchor, items) {
   // It grows from the corner nearest what opened it.
   el.style.setProperty('--origin', `${left < r.left - 20 ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`);
   openMenu = el;
-  setTimeout(() => addEventListener('pointerdown', (e) => !el.contains(e.target) && closeMenu(), { once: true, capture: true }));
+  menuOutside = (e) => {
+    if (!el.contains(e.target)) closeMenu();
+  };
+  menuTimer = setTimeout(() => {
+    menuTimer = 0;
+    if (openMenu === el && menuOutside) addEventListener('pointerdown', menuOutside, true);
+  });
   el.addEventListener('keydown', (e) => {
     const all = [...el.querySelectorAll('button:not(:disabled)')];
     const i = all.indexOf(document.activeElement);

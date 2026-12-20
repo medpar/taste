@@ -120,6 +120,16 @@ function render() {
   );
 }
 
+let barScheduled = false;
+function scheduleRender() {
+  if (barScheduled) return;
+  barScheduled = true;
+  queueMicrotask(() => {
+    barScheduled = false;
+    render();
+  });
+}
+
 export function initToolbar() {
   const app = document.getElementById('app');
   for (const which of ['left', 'right']) {
@@ -129,7 +139,7 @@ export function initToolbar() {
     } catch {}
     if (saved === '0' || (saved === null && innerWidth < 900)) app.classList.add(`no-${which}`);
   }
-  on('state page tool panel review peers share working preview', render);
+  on('state page tool panel review peers share working preview', scheduleRender);
   on('camera', () => {
     if (!zoomLabel) return;
     const text = `${Math.round(cam.z * 100)}%`;

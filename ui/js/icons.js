@@ -134,9 +134,16 @@ PATHS.noteItem = PATHS.note;
 export const svg = (name, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size <= 12 ? 2.25 : 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
 
+const cache = new Map();
+const parser = typeof document !== 'undefined' ? document.createElement('span') : null;
+
 export function icon(name, size = 16) {
-  const span = document.createElement('span');
-  span.style.display = 'contents';
-  span.innerHTML = svg(name, size);
-  return span.firstChild;
+  const key = `${name}:${size}`;
+  let tpl = cache.get(key);
+  if (!tpl) {
+    parser.innerHTML = svg(name, size);
+    tpl = parser.firstChild;
+    cache.set(key, tpl);
+  }
+  return tpl.cloneNode(true);
 }

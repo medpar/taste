@@ -3,7 +3,7 @@ import { copy, h } from '../../dom.js';
 import { icon } from '../../icons.js';
 import { S, emit, on } from '../../store.js';
 import { swatch } from './swatch.js';
-import { KIND, create, darkScope, duplicate, remove, rename, resolve, setValue, toHex, tokenData, valueIn } from './model.js';
+import { KIND, create, darkScope, duplicate, remove, rename, resolve, setValue, toHex, tokenByName, valueIn } from './model.js';
 
 /**
  * The editor a token opens in, beside the left panel: a large preview, the
@@ -22,6 +22,11 @@ function selectOnFocus(input) {
   return input;
 }
 
+function syncOpenHighlight() {
+  for (const r of document.querySelectorAll('#left .tk-row.is-open')) r.classList.remove('is-open');
+  if (S.tokenOpen) document.querySelector(`#left .tk-row[data-token="${CSS.escape(S.tokenOpen)}"]`)?.classList.add('is-open');
+}
+
 export function closeToken() {
   pop?.remove();
   pop = null;
@@ -30,7 +35,7 @@ export function closeToken() {
   removeEventListener('keydown', esc, true);
   if (S.tokenOpen) {
     S.tokenOpen = null;
-    emit('tokens');
+    syncOpenHighlight();
   }
 }
 
@@ -92,10 +97,22 @@ function nameField(t) {
   return h('label.tk-field', {}, h('span', {}, 'Name'), h('span.tk-input.has-prefix', {}, h('i', {}, '--'), input));
 }
 
+const usesCache = new Map();
+on('state frames', () => usesCache.clear());
+
 function uses(t) {
   const line = h('p.tk-uses', {}, ' ');
+  const cached = usesCache.get(t.name);
+  const show = (r) => (line.textContent = r.uses.length ? `Used in ${r.uses.length} file${r.uses.length > 1 ? 's' : ''} in taste/` : 'Not used by any screen yet');
+  if (cached) {
+    show(cached);
+    return line;
+  }
   api('GET', `/api/tokens/uses?name=${encodeURIComponent(t.name)}`)
-    .then((r) => (line.textContent = r.uses.length ? `Used in ${r.uses.length} file${r.uses.length > 1 ? 's' : ''} in taste/` : 'Not used by any screen yet'))
+    .then((r) => {
+      usesCache.set(t.name, r);
+      show(r);
+    })
     .catch(() => (line.textContent = ''));
   return line;
 }
@@ -129,7 +146,7 @@ function open(t) {
   }
   pop.replaceChildren(...kids.filter(Boolean));
   place();
-  if (changed) emit('tokens');
+  if (changed) syncOpenHighlight();
 }
 
 /** Opens a token from its row in the list. A second click on the same row closes it. */
@@ -149,7 +166,7 @@ export function newToken(button) {
     const n = name.value.trim().replace(/^-*/, '');
     if (!n || !value.value.trim()) return (n ? value : name).focus();
     const r = await create(`--${n}`, value.value.trim());
-    const t = r && tokenData()?.tokens.find((x) => x.name === `--${n}`);
+    const t = r && tokenByName(`--${n}`);
     if (t) open(t);
   };
   for (const el of [name, value]) el.addEventListener('keydown', (e) => (e.stopPropagation(), e.key === 'Enter' && add()));
@@ -172,9 +189,9 @@ on('side', () => S.side !== 'tokens' && closeToken());
 on('tokens theme', () => {
   // Keep the editor beside its row after the list redraws, and on the token's new values unless one is being typed.
   if (!pop || !S.tokenOpen) return;
-  const t = tokenData()?.tokens.find((x) => x.name === S.tokenOpen);
+  const t = tokenByName(S.tokenOpen);
   if (!t) return closeToken();
-  anchor = [...document.querySelectorAll('.tk-row')].find((r) => r.querySelector('.tk-name')?.textContent === S.tokenOpen.slice(2)) || anchor;
+  anchor = document.querySelector(`#left .tk-row[data-token="${CSS.escape(S.tokenOpen)}"]`) || anchor;
   if (pop.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') place();
   else open(t);
 });

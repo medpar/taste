@@ -8,7 +8,7 @@
 /* The label of a screen spans its width: its name on the left, what it offers on the right. */
 .item-frame .item-label {
   container: label / inline-size;
-  width: calc(var(--w) * 1px / var(--iz));
+  width: calc(var(--w) * 1px / var(--iz-s));
   align-items: center;
 }
 .item-frame .item-label b {

@@ -28,33 +28,68 @@ export const S = {
 const subs = new Map();
 
 export function on(events, fn) {
-  for (const e of events.split(' ')) {
+  const list = events.split(' ');
+  for (const e of list) {
     if (!subs.has(e)) subs.set(e, new Set());
     subs.get(e).add(fn);
   }
+  return () => {
+    for (const e of list) subs.get(e)?.delete(fn);
+  };
 }
 
 let pagesRef = null;
+const pageIndex = new Map();
 const itemIndex = new Map();
+let allItemsCache = [];
+
 let commentsRef = null;
 const commentsIndex = new Map();
+const commentById = new Map();
+const openByItem = new Map();
+const openByPage = new Map();
+let defaultCounts = { open: 0, addressed: 0, closed: 0 };
 
 function ensureItems() {
   if (pagesRef === S.pages) return;
   pagesRef = S.pages;
+  pageIndex.clear();
   itemIndex.clear();
-  for (const p of S.pages) for (const it of p.items) itemIndex.set(it.id, it);
+  const flat = [];
+  for (const p of S.pages) {
+    pageIndex.set(p.slug, p);
+    for (const it of p.items) {
+      itemIndex.set(it.id, it);
+      flat.push(it);
+    }
+  }
+  allItemsCache = flat;
 }
 
 function ensureComments() {
   if (commentsRef === S.comments) return;
   commentsRef = S.comments;
   commentsIndex.clear();
+  commentById.clear();
+  openByItem.clear();
+  openByPage.clear();
+  const out = { open: 0, addressed: 0, closed: 0 };
   for (const c of S.comments) {
+    commentById.set(c.id, c);
+    out[c.status]++;
     let list = commentsIndex.get(c.item);
     if (!list) commentsIndex.set(c.item, (list = []));
     list.push(c);
+    if (c.status === 'open' && c.item) {
+      openByItem.set(c.item, (openByItem.get(c.item) || 0) + 1);
+      const slash = c.item.indexOf('/');
+      if (slash > 0) {
+        const slug = c.item.slice(0, slash);
+        openByPage.set(slug, (openByPage.get(slug) || 0) + 1);
+      }
+    }
   }
+  defaultCounts = out;
 }
 
 export function emit(event, data) {
@@ -65,9 +100,14 @@ export function emit(event, data) {
   for (const fn of subs.get(event) || []) fn(data);
 }
 
-export const page = () => S.pages.find((p) => p.slug === S.page) || null;
+export const pageBySlug = (slug) => {
+  if (!slug) return null;
+  ensureItems();
+  return pageIndex.get(slug) || null;
+};
+export const page = () => pageBySlug(S.page);
 export const items = () => page()?.items || [];
-export const allItems = () => S.pages.flatMap((p) => p.items);
+export const allItems = () => (ensureItems(), allItemsCache);
 export const item = (id) => {
   if (!id) return null;
   ensureItems();
@@ -76,8 +116,13 @@ export const item = (id) => {
 export const isFrame = (it) => it.kind === 'html' || it.kind === 'jsx' || it.kind === 'live';
 /** A page of the running app: it has screens, and every one is a live screen. */
 export const isLivePage = (p) => {
-  const frames = p.items.filter(isFrame);
-  return frames.length > 0 && frames.every((i) => i.kind === 'live');
+  let hasFrame = false;
+  for (const i of p.items) {
+    if (!isFrame(i)) continue;
+    hasFrame = true;
+    if (i.kind !== 'live') return false;
+  }
+  return hasFrame;
 };
 /** In a list of live pages, the ", live" a page's name may end with says nothing new. */
 export const shortTitle = (p, live = isLivePage(p)) => (live ? p.title.replace(/[,\s–-]+live$/i, '') || p.title : p.title);
@@ -85,9 +130,15 @@ export const commentsOf = (id) => {
   ensureComments();
   return commentsIndex.get(id) || [];
 };
-export const comment = (id) => S.comments.find((c) => c.id === id) || null;
+export const openCountOf = (id) => (ensureComments(), openByItem.get(id) || 0);
+export const openCountInPage = (slug) => (ensureComments(), openByPage.get(slug) || 0);
+export const comment = (id) => (id ? (ensureComments(), commentById.get(id) || null) : null);
 
 export const counts = (list = S.comments) => {
+  if (list === S.comments) {
+    ensureComments();
+    return defaultCounts;
+  }
   const out = { open: 0, addressed: 0, closed: 0 };
   for (const c of list) out[c.status]++;
   return out;
@@ -110,7 +161,7 @@ export function select(ids, { comment: c = null, element = null, elements = null
 }
 
 /** Whether an item is locked on the canvas, by itself or by its page. */
-export const isLocked = (it) => !!it && (!!it.locked || !!S.pages.find((p) => p.slug === it.page)?.locked);
+export const isLocked = (it) => !!it && (!!it.locked || !!pageBySlug(it.page)?.locked);
 
 export function setPage(slug) {
   if (S.page === slug) return;
@@ -127,8 +178,11 @@ export function setPage(slug) {
 }
 
 export function setPanel(panel) {
+  const app = document.getElementById('app');
+  const closed = app?.classList.contains('no-right');
+  if (S.panel === panel && !closed) return;
   S.panel = panel;
-  document.getElementById('app').classList.remove('no-right');
+  app?.classList.remove('no-right');
   emit('panel');
 }
 

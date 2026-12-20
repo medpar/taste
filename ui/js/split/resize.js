@@ -27,11 +27,12 @@ export function resizer(i, ctx) {
   if (start) line.setAttribute('aria-valuenow', String(Math.round((start.sizes[i] / (start.sizes[i] + start.sizes[i + 1])) * 100)));
 
   /** Moves `px` of width from the pane after the line to the one before it. */
-  function shift(px) {
+  function shift(px, knownTotal = 0) {
     const s = ctx.split();
     const els = ctx.els();
     if (!s || !els[i + 1]) return;
-    const total = els.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+    const total = knownTotal || els.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+    if (!total) return;
     const pair = s.sizes[i] + s.sizes[i + 1];
     const min = Math.min(MIN / total, pair / 2);
     const a = Math.max(min, Math.min(pair - min, s.sizes[i] + px / total));
@@ -48,12 +49,26 @@ export function resizer(i, ctx) {
     line.setPointerCapture(e.pointerId);
     line.classList.add('is-dragging');
     document.documentElement.classList.add('is-resizing');
+    const total = ctx.els().reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
     let x = e.clientX;
+    let dxPending = 0;
+    let raf = 0;
+    const flush = () => {
+      raf = 0;
+      if (!dxPending) return;
+      shift(dxPending, total);
+      dxPending = 0;
+    };
     const move = (ev) => {
-      shift(ev.clientX - x);
+      dxPending += ev.clientX - x;
       x = ev.clientX;
+      if (!raf) raf = requestAnimationFrame(flush);
     };
     const up = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        flush();
+      }
       line.removeEventListener('pointermove', move);
       line.removeEventListener('pointerup', up);
       line.removeEventListener('pointercancel', up);
@@ -71,7 +86,7 @@ export function resizer(i, ctx) {
     if (!s) return;
     const pair = s.sizes[i] + s.sizes[i + 1];
     const total = ctx.els().reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
-    shift(((pair / 2 - s.sizes[i]) * total) | 0);
+    shift(((pair / 2 - s.sizes[i]) * total) | 0, total);
     ctx.saved();
   });
 

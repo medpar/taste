@@ -1,6 +1,6 @@
 import { copy, h } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, allItems, emit, select, setPage } from '../store.js';
+import { S, item, select, setPage } from '../store.js';
 import { reveal } from '../canvas/view.js';
 
 /**
@@ -22,7 +22,7 @@ function goTo(id) {
 const pathText = (p) => p.split('/').flatMap((part, i, all) => (i < all.length - 1 ? [part + '/', h('wbr')] : [part]));
 
 function detail(c) {
-  const screens = c.screens.map((id) => allItems().find((i) => i.id === id)).filter(Boolean);
+  const screens = c.screens.map(item).filter(Boolean);
   const link = c.link?.importSource || c.link?.filePath;
   const named = c.link?.exportName && c.link.exportName !== 'default' ? c.link.exportName : null;
   const line = link ? `import ${named ? `{ ${named} }` : c.name} from '${link.replace(/\.[jt]sx?$/, '')}';` : '';
@@ -59,7 +59,7 @@ export function renderKit() {
         ? shown.flatMap((c) => [
             h(
               'button.row.kit-row',
-              { 'aria-expanded': String(open === c.name), onclick: () => ((open = open === c.name ? null : c.name), emit('kit')) },
+              { 'aria-expanded': String(open === c.name), onclick: () => ((open = open === c.name ? null : c.name), draw()) },
               h('span.row-glyph', {}, icon('component', 14)),
               h('span.row-name', {}, c.name),
               h('span.row-count', { title: `Used ${c.uses} times` }, c.uses ? String(c.uses) : ''),

@@ -197,6 +197,11 @@ export function setStyle(prop, value) {
   change({ style: { [prop]: value } });
 }
 
+/** Sets several style properties at once in a single frame IPC and one file write. */
+export function setStyles(style) {
+  change({ style });
+}
+
 /** Sets data attributes on the picked elements (a shader's settings), shown at once and written as setStyle writes. */
 export function setAttrs(attrs) {
   change({ attrs });
@@ -216,17 +221,24 @@ function change({ style, attrs }) {
   }
   for (const [k, v] of Object.entries(style || {})) pending.style[k] = v || null;
   Object.assign(pending.attrs, attrs || {});
-  clearTimeout(styleTimer);
   const nodes = all.map((e) => e.node);
-  styleTimer = setTimeout(() => {
+  const flush = () => {
+    // Wait until an active scrub/slider drag finishes before writing to disk & reloading the frame.
+    if (S.holding) {
+      styleTimer = setTimeout(flush, 120);
+      return;
+    }
     const edit = {};
     if (Object.keys(pending.style).length) edit.style = pending.style;
     if (Object.keys(pending.attrs).length) edit.attrs = pending.attrs;
     pending = { style: {}, attrs: {} };
+    if (!edit.style && !edit.attrs) return;
     const label = edit.attrs ? 'shader change' : 'style change';
     if (nodes.length > 1) writeMany(it, nodes.map((node) => ({ node, edit })), label);
     else write(it, nodes[0], edit, label);
-  }, 250);
+  };
+  clearTimeout(styleTimer);
+  styleTimer = setTimeout(flush, 250);
 }
 
 export function setClasses(value) {

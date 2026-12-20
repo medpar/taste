@@ -1,5 +1,5 @@
 import { h } from '../../dom.js';
-import { setAttrs, setStyle } from '../../canvas/edit.js';
+import { setAttrs, setStyle, setStyles } from '../../canvas/edit.js';
 import { check, clear, colorRow, field, hex, iconButton, section, select } from './fields.js';
 import { convert, gradientEditor, layerCss, parseLayer, splitTop } from './gradient.js';
 import { shaderAttrs, shaderRow } from './shader.js';
@@ -27,13 +27,15 @@ const FITS = [
   ['tile', 'Tile'],
 ];
 
-/** Writes the layers, with the sizes and repeats images and noise need. */
+/** Writes the layers in a single IPC, with the sizes and repeats images and noise need. */
 function writeLayers(next) {
-  setStyle('background-image', next.length ? next.map(layerCss).join(', ') : null);
   const sized = next.some((l) => l.type === 'image' || l.type === 'noise');
-  setStyle('background-size', sized ? next.map((l) => (l.type === 'image' ? (l.fit === 'tile' ? 'auto' : l.fit) : l.type === 'noise' ? '200px 200px' : 'auto')).join(', ') : null);
-  setStyle('background-repeat', sized ? next.map((l) => (l.type === 'image' && l.fit !== 'tile' ? 'no-repeat' : 'repeat')).join(', ') : null);
-  setStyle('background-position', sized ? next.map((l) => (l.type === 'image' ? 'center' : '0% 0%')).join(', ') : null);
+  setStyles({
+    'background-image': next.length ? next.map(layerCss).join(', ') : null,
+    'background-size': sized ? next.map((l) => (l.type === 'image' ? (l.fit === 'tile' ? 'auto' : l.fit) : l.type === 'noise' ? '200px 200px' : 'auto')).join(', ') : null,
+    'background-repeat': sized ? next.map((l) => (l.type === 'image' && l.fit !== 'tile' ? 'no-repeat' : 'repeat')).join(', ') : null,
+    'background-position': sized ? next.map((l) => (l.type === 'image' ? 'center' : '0% 0%')).join(', ') : null,
+  });
 }
 
 const chip = (l) => h('span.fl-chip', { style: { background: l.type === 'image' ? `center / cover no-repeat ${layerCss(l)}` : `${layerCss(l)}, var(--chrome-2)` } });
@@ -101,11 +103,12 @@ export function fillSection(st, own, el, { textual } = {}) {
   // A new fill: a colour when there is none, else a gentle sheen on top that can become any gradient.
   const add = () => (color || layers.length ? writeLayers([{ type: 'linear', angle: 180, repeating: false, shape: 'circle', at: 'center', stops: [{ color: 'rgba(255, 255, 255, 0.5)', pos: 0 }, { color: 'rgba(255, 255, 255, 0)', pos: 100 }] }, ...layers]) : setStyle('background-color', '#d9d9d9'));
   const clipped = st['background-clip'] === 'text';
-  const clip = (on) => {
-    setStyle('background-clip', on ? 'text' : null);
-    setStyle('-webkit-background-clip', on ? 'text' : null);
-    setStyle('-webkit-text-fill-color', on ? 'transparent' : null);
-  };
+  const clip = (on) =>
+    setStyles({
+      'background-clip': on ? 'text' : null,
+      '-webkit-background-clip': on ? 'text' : null,
+      '-webkit-text-fill-color': on ? 'transparent' : null,
+    });
   const body = rows.length || textual ? h('div.dp-rows', {}, ...rows, textual && (layers.length || clipped) ? check('Clip to text', clipped, clip) : null) : null;
   return section('Fill', rows.length ? body : null, {
     add,

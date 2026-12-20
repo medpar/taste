@@ -1,9 +1,9 @@
-import { api } from '../api.js';
 import { canEdit } from '../cloud.js';
 import { add, h } from '../dom.js';
 import { S, emit, isLocked, on } from '../store.js';
 import { setClasses } from '../canvas/edit.js';
 import * as frames from '../canvas/frames.js';
+import { refresh as refreshTokens, tokenData } from './tokens/model.js';
 import { GROUP, parseStyle, section, setNamed } from './design/fields.js';
 import { flexSection, layoutSection, positionChecks } from './design/layout.js';
 import { blendingSection, borderSection, filtersSection, outlineSection, radiusSection, shadowSections } from './design/paint.js';
@@ -20,27 +20,53 @@ import { computedSections } from './design/computed.js';
  * (HTML or JSX). Token names are offered in every field.
  */
 
-let tokens = null;
-const loadTokens = () =>
-  api('GET', '/api/tokens')
-    .then((r) => (tokens = r.tokens))
-    .catch(() => (tokens = []));
-on('tokens-changed', loadTokens);
-const allTokens = () => (tokens ? Promise.resolve(tokens) : loadTokens());
+const GROUPS = [...new Set(Object.values(GROUP))];
+let listHost = null;
+let listVer = null;
 
-function lists() {
-  return [...new Set(Object.values(GROUP))].map((g) => h('datalist', { id: `tokens-${g}` }, (tokens || []).filter((t) => t.group === g).map((t) => h('option', { value: `var(${t.name})` }, t.value))));
+function syncLists() {
+  const data = tokenData();
+  const ver = data ? `${data.version}:${data.tokens.length}` : 'empty';
+  if (listHost && listVer === ver) return;
+  listVer = ver;
+  if (!listHost) {
+    listHost = h('div', { id: 'st-lists', hidden: true });
+    document.body.append(listHost);
+  }
+  const byGroup = new Map(GROUPS.map((g) => [g, []]));
+  for (const t of data?.tokens || []) {
+    const arr = byGroup.get(t.group);
+    if (arr) arr.push(t);
+  }
+  const frag = document.createDocumentFragment();
+  for (const g of GROUPS) {
+    const dl = h('datalist', { id: `tokens-${g}` });
+    for (const t of byGroup.get(g)) dl.append(h('option', { value: `var(${t.name})` }, t.value));
+    frag.append(dl);
+  }
+  listHost.replaceChildren(frag);
+}
+
+on('tokens', syncLists);
+
+async function allTokens() {
+  let d = tokenData();
+  if (!d) {
+    await refreshTokens();
+    d = tokenData();
+  }
+  return d?.tokens || [];
 }
 
 const TEXT_TAGS = /^(p|h[1-6]|span|a|label|button|li|td|th|strong|em|small|b|i|blockquote|figcaption|dt|dd|code|pre)$/;
 
 /** The panel for the picked element. Live screens get a read-only list instead. */
 export function styleBlock(it, el) {
-  if (!tokens) loadTokens().then(() => S.element === el && document.getElementById('st-lists')?.replaceChildren(...lists()));
+  syncLists();
   const editable = canEdit() && (it.kind === 'html' || it.kind === 'jsx') && el.node?.src?.at != null && !isLocked(it);
   const st = el.styles || {};
   const own = parseStyle(el.node?.inline || '');
-  const block = h('div.dp', {}, h('div', { id: 'st-lists', hidden: true }, lists()));
+  const block = h('div.dp');
   // The colours used inside the element and the tokens holding them: read once, for the colour rows and the list.
   const colors = allTokens()
     .then((all) => frames.colors(it.id, el.i, all.filter((t) => t.group === 'color').map((t) => t.name)))

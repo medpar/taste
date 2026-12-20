@@ -12,6 +12,10 @@ import { SIZES } from './viewport.js';
 
 let A = {}; // the player's actions
 let bar;
+let sizeBtn = null;
+let zoomBtn = null;
+let lastSizeKey = '';
+let lastZoomText = '';
 
 const btn = (name, label, kbd, onclick, opts = {}) => h('button.pl-btn', { title: kbd ? `${label}  ${kbd}` : label, 'aria-label': label, onclick, ...opts }, icon(name, 15));
 
@@ -47,8 +51,8 @@ function render() {
     h(
       'div.pl-end',
       {},
-      h('button.pl-btn.pl-text', { title: 'Window size  1–5', 'aria-haspopup': 'menu', onclick: sizeMenu }, icon(size?.icon || 'frame', 15), h('span', {}, size?.label || 'Custom')),
-      h('button.pl-btn.pl-text', { title: P.zoom === 'fit' ? 'Shown to fit. Show at 100%  Z' : 'Shown at its size. Fit the window  Z', onclick: () => A.zoomTo(P.zoom === 'fit' ? 1 : 'fit') }, P.zoom === 'fit' ? 'Fit' : `${Math.round(P.zoom * 100)}%`),
+      (sizeBtn = h('button.pl-btn.pl-text', { title: 'Window size  1–5', 'aria-haspopup': 'menu', onclick: sizeMenu }, icon(size?.icon || 'frame', 15), h('span', {}, size?.label || 'Custom'))),
+      (zoomBtn = h('button.pl-btn.pl-text', { title: P.zoom === 'fit' ? 'Shown to fit. Show at 100%  Z' : 'Shown at its size. Fit the window  Z', onclick: () => A.zoomTo(P.zoom === 'fit' ? 1 : 'fit') }, P.zoom === 'fit' ? 'Fit' : `${Math.round(P.zoom * 100)}%`)),
       h(
         'button.pl-btn.pl-text',
         {
@@ -156,7 +160,19 @@ export function mountBar(root, actions) {
   A = actions;
   bar = h('header.pl-bar', { role: 'toolbar', 'aria-label': 'Preview' });
   root.append(bar);
-  on('nav state hints links errors size working', render);
+  on('nav state hints links errors working', render);
+  on('size', () => {
+    const zText = P.zoom === 'fit' ? 'Fit' : `${Math.round(P.zoom * 100)}%`;
+    if (P.size !== lastSizeKey) {
+      lastSizeKey = P.size;
+      lastZoomText = zText;
+      return render();
+    }
+    if (zoomBtn && zText !== lastZoomText) {
+      lastZoomText = zText;
+      zoomBtn.textContent = zText;
+    }
+  });
   addEventListener('keydown', keys);
   render();
 }

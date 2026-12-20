@@ -29,6 +29,7 @@
 
 .world {
   --iz: 1;
+  --iz-s: 1;
   position: absolute;
   left: 0;
   top: 0;
@@ -36,12 +37,12 @@
   height: 0;
   transform-origin: 0 0;
 }
-/* Promote the world onto a GPU layer while actively panning or zooming, then
-   release on settle so WebKit and Blink re-rasterize crisply at the final scale. */
-.stage.is-moving .world {
-  will-change: transform;
-}
+/* Keep the world out of its own compositing layer so WebKit and Blink paint
+   zoomed artboards at native resolution instead of stretching a 1x bitmap. */
 .stage.is-panning .world {
+  pointer-events: none;
+}
+.stage.is-moving .item-label .item-acts {
   pointer-events: none;
 }
 
@@ -49,6 +50,10 @@
   position: absolute;
   left: 0;
   top: 0;
+  contain: layout style;
+}
+.item.is-offscreen {
+  display: none;
 }
 .item-body {
   position: absolute;
@@ -56,10 +61,10 @@
   overflow: hidden;
   contain: layout style;
   background: #fff;
-  box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0 0 calc(1px * var(--iz-s)) rgba(0, 0, 0, 0.1);
 }
 .item.is-selected .item-body {
-  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
+  box-shadow: 0 0 0 calc(2px * var(--iz-s)) var(--select);
 }
 .item-frame .item-body > iframe,
 .item-shot {
@@ -87,24 +92,24 @@
   display: grid;
   place-items: center;
   color: #9a9fa6;
-  font-size: calc(13px * var(--iz));
+  font-size: calc(13px * var(--iz-s));
   background: #fafafa;
 }
 
-/* The name above an artboard. */
+/* The name above an artboard. Positioned with pure transform so zooming triggers zero layout. */
 .item-label {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 6px * var(--iz));
+  bottom: 100%;
   display: flex;
   gap: 6px;
-  max-width: calc(var(--w) * 1px / var(--iz));
+  max-width: calc(var(--w) * 1px / var(--iz-s));
   overflow: hidden;
   font-size: 12px;
   line-height: 16px;
   color: var(--ink-2);
   white-space: nowrap;
-  transform: scale(var(--iz));
+  transform: scale(var(--iz)) translateY(-6px);
   transform-origin: 0 100%;
 }
 .item-label b {
@@ -149,15 +154,17 @@
 .item.is-selected.is-single .handle {
   display: block;
 }
-/* A screen resizes from its whole right edge: no handle drawn, a line while the pointer is on it. */
+/* A screen resizes from its whole right edge: pure transform scaling so zooming triggers zero layout. */
 .item-frame .handle-e {
   display: block;
   top: 0;
   bottom: 0;
-  right: calc(-5px * var(--iz));
-  width: calc(10px * var(--iz));
+  right: -5px;
+  width: 10px;
   background: none;
   box-shadow: none;
+  transform: scaleX(var(--iz));
+  transform-origin: 50% 50%;
   cursor: ew-resize;
 }
 .item-frame .handle-e::after {
@@ -166,8 +173,8 @@
   top: 0;
   bottom: 0;
   left: 50%;
-  width: calc(2px * var(--iz));
-  margin-left: calc(-1px * var(--iz));
+  width: 2px;
+  margin-left: -1px;
   background: var(--select);
   opacity: 0;
 }
@@ -176,11 +183,14 @@
   opacity: 1;
 }
 .handle-se {
-  right: calc(-5px * var(--iz));
-  bottom: calc(-5px * var(--iz));
-  width: calc(10px * var(--iz));
-  height: calc(10px * var(--iz));
-  border-radius: calc(2px * var(--iz));
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px var(--select);
+  transform: scale(var(--iz));
+  transform-origin: 50% 50%;
   cursor: nwse-resize;
 }
 
@@ -189,10 +199,10 @@
   padding: 14px 16px;
   background: var(--note, #fff1a8);
   color: #2a281d;
-  box-shadow: 0 calc(1px * var(--iz)) calc(2px * var(--iz)) rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 calc(1px * var(--iz-s)) calc(2px * var(--iz-s)) rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 .item-note.is-selected .item-body {
-  box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select), 0 6px 18px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 calc(2px * var(--iz-s)) var(--select), 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 .note-text {
   height: 100%;
@@ -282,7 +292,7 @@
   --pi: var(--pin-closed-ink);
 }
 .pin.is-clear {
-  transform: translate(calc(5px * var(--iz)), calc(-100% - 5px * var(--iz))) scale(var(--iz));
+  transform: scale(var(--iz)) translate(5px, calc(-100% - 5px));
 }
 .pin:hover {
   z-index: 3;

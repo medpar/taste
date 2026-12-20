@@ -14,9 +14,20 @@ const RENDER = { comments: renderComments, inspect: renderInspect };
 
 let right;
 let stale = false;
+let queued = false;
+
+function schedule() {
+  if (queued) return;
+  queued = true;
+  queueMicrotask(() => {
+    queued = false;
+    render();
+  });
+}
 
 /** Redraws the panel. A redraw would throw away what is being typed in it, so it waits for the field to lose focus. */
 export function render() {
+  if (!right) return;
   if (S.holding || (isTyping() && right.contains(document.activeElement) && !document.activeElement.dataset.redraw)) {
     stale = true;
     return;
@@ -46,8 +57,14 @@ export function render() {
 export function initRight() {
   right = document.getElementById('right');
   right.addEventListener('focusout', () => stale && setTimeout(() => stale && render()));
-  on('state sel panel review element agent', render);
+  on('state panel review', schedule);
+  on('sel', () => {
+    if (S.review || S.panel === 'inspect' || S.comment || right.querySelector('.c-item.is-selected') || S.panel === 'comments') schedule();
+  });
+  on('element', () => S.panel === 'inspect' && !S.review && schedule());
+  on('agent', () => S.panel === 'comments' && !S.review && schedule());
   // A drag in the panel ends: draw what changed meanwhile.
   addEventListener('pointerup', () => stale && !S.holding && setTimeout(() => stale && render()));
+  addEventListener('pointercancel', () => stale && !S.holding && setTimeout(() => stale && render()));
   render();
 }

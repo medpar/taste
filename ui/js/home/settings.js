@@ -5,10 +5,17 @@ import { accountSection } from './account.js';
 /** Settings: your account, the agents that can use Taste, the command line, and where things live. */
 
 let agents = null;
+let loadingAgents = false;
+let agentsFailed = false;
 
 async function loadAgents(redraw) {
+  if (loadingAgents) return;
+  loadingAgents = true;
+  agentsFailed = false;
   const r = await attempt(() => api('GET', '/api/home/agents'));
+  loadingAgents = false;
   if (r) agents = r.agents;
+  else agentsFailed = true;
   redraw();
 }
 
@@ -38,7 +45,7 @@ function agentRow(a, redraw) {
 }
 
 export function settings(state, redraw) {
-  if (!agents) loadAgents(redraw);
+  if (!agents && !agentsFailed) loadAgents(redraw);
   return h(
     'div.settings',
     {},
@@ -48,7 +55,7 @@ export function settings(state, redraw) {
       {},
       h('h2', {}, 'Agents'),
       h('p', {}, 'Connected agents can read and edit your designs, take screenshots and answer comments through the Taste MCP.'),
-      h('div.set-rows', {}, agents ? agents.map((a) => agentRow(a, redraw)) : h('div.set-row', {}, h('span.set-state', {}, 'Looking for agents…'))),
+      h('div.set-rows', {}, agents ? agents.map((a) => agentRow(a, redraw)) : agentsFailed ? h('div.set-row', {}, h('span.set-state', {}, 'Could not inspect agents.'), h('button.btn.btn-line', { onclick: () => loadAgents(redraw) }, 'Try again')) : h('div.set-row', {}, h('span.set-state', {}, 'Looking for agents…'))),
     ),
     h(
       'section',

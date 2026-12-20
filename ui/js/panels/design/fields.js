@@ -1,5 +1,6 @@
 import { add as append, h } from '../../dom.js';
 import { icon } from '../../icons.js';
+import { S } from '../../store.js';
 import { setStyle } from '../../canvas/edit.js';
 
 /**
@@ -21,8 +22,11 @@ export const alpha = (v) => {
   return m ? Math.round(parseFloat(m[1]) * 100) : 100;
 };
 export const clear = (v) => !v || /^rgba\(0, 0, 0, 0\)$|^transparent$|^none$/.test(v);
+const unitRe = new Map();
 export const px = (v, unit = 'px') => {
-  const m = new RegExp(`^(-?[\\d.]+)${unit}$`).exec(String(v || '').trim());
+  let re = unitRe.get(unit);
+  if (!re) unitRe.set(unit, (re = new RegExp(`^(-?[\\d.]+)${unit}$`)));
+  const m = re.exec(String(v || '').trim());
   return m ? String(Math.round(parseFloat(m[1]) * 10) / 10) : v || '';
 };
 export const tokenOf = (v) => /^var\((--[\w-]+)\)$/.exec(String(v || '').trim())?.[1] || null;
@@ -72,25 +76,42 @@ function scrub(label, input, apply, min) {
     const start = parseFloat(input.value || input.placeholder);
     if (Number.isNaN(start)) return;
     e.preventDefault();
-    label.setPointerCapture(e.pointerId);
+    try {
+      label.setPointerCapture(e.pointerId);
+    } catch {}
     const x0 = e.clientX;
+    let latest = null;
+    let raf = 0;
+    S.holding = true;
     document.body.classList.add('is-scrubbing');
-    const move = (m) => {
+    const stepApply = () => {
+      raf = 0;
+      const m = latest;
+      if (!m) return;
       const step = m.shiftKey ? 10 : m.altKey ? 0.1 : 1;
       const v = Math.max(min, Math.round((start + Math.round((m.clientX - x0) / 2) * step) * 10) / 10);
       if (String(v) === input.value) return;
       input.value = String(v);
       apply(input.value);
     };
-    const up = () => {
-      document.body.classList.remove('is-scrubbing');
-      label.removeEventListener('pointermove', move);
-      label.removeEventListener('pointerup', up);
-      label.removeEventListener('pointercancel', up);
+    const move = (m) => {
+      latest = m;
+      if (!raf) raf = requestAnimationFrame(stepApply);
     };
-    label.addEventListener('pointermove', move);
-    label.addEventListener('pointerup', up);
-    label.addEventListener('pointercancel', up);
+    const up = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        stepApply();
+      }
+      S.holding = false;
+      document.body.classList.remove('is-scrubbing');
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
   });
 }
 
@@ -151,24 +172,46 @@ export function colorRow(prop, computed, own, { apply = (v) => setStyle(prop, v)
 /** A titled section, with an add (+) or remove (−) button and any icons of its own in the header. */
 /** Sections folded away, by title, kept across elements and visits. */
 const FOLD_KEY = 'taste.dp.folded';
-const folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'));
+const folded = new Set(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem(FOLD_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  })(),
+);
 
 /** A section of the panel. One with something in it folds from its title, as the left panel's sections do. */
 export function section(title, body, { add, remove, tools = [], open = true } = {}) {
   const full = open && body;
-  const sec = h('section.dp-sec', { class: full ? (folded.has(title) ? 'is-folded' : '') : 'is-empty' });
+  const isFolded = folded.has(title);
+  const sec = h('section.dp-sec', { class: full ? (isFolded ? 'is-folded' : '') : 'is-empty' });
+  let bodyEl = null;
+  let built = false;
+  const ensureBody = () => {
+    if (built || !full) return;
+    built = true;
+    bodyEl = h('div.dp-body', {}, typeof body === 'function' ? body() : body);
+    sec.append(bodyEl);
+  };
   const fold = (e) => {
     const shut = sec.classList.toggle('is-folded');
     shut ? folded.add(title) : folded.delete(title);
-    localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
+    if (!shut) ensureBody();
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
+    } catch {}
     e.currentTarget.setAttribute('aria-expanded', String(!shut));
     e.currentTarget.firstChild.classList.toggle('is-open', !shut);
   };
   const name = full
-    ? h('button.dp-title', { 'aria-expanded': String(!folded.has(title)), title: `Show or hide ${title.toLowerCase()}`, onclick: fold }, h('span.twisty', { class: folded.has(title) ? '' : 'is-open' }, icon('chevron', 12)), title)
+    ? h('button.dp-title', { 'aria-expanded': String(!isFolded), title: `Show or hide ${title.toLowerCase()}`, onclick: fold }, h('span.twisty', { class: isFolded ? '' : 'is-open' }, icon('chevron', 12)), title)
     : h('span', {}, title);
   const head = h('div.dp-head', {}, name, h('span.dp-tools', {}, ...tools, add ? iconButton('plus', `Add ${title.toLowerCase()}`, add) : null, remove ? iconButton('minus', `Remove ${title.toLowerCase()}`, remove) : null));
-  return append(sec, head, full ? h('div.dp-body', {}, body) : null);
+  append(sec, head);
+  if (full && !isFolded) ensureBody();
+  return sec;
 }
 
 /** A checkbox with its shortcut, as Paper shows Absolute position ⌥P. */

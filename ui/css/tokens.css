@@ -51,6 +51,8 @@
   border-radius: 6px;
   text-align: left;
   white-space: nowrap;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
 }
 .tk-row:hover {
   background: var(--chrome-2);

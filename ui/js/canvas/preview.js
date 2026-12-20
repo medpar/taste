@@ -67,7 +67,7 @@ export function previewSomething() {
 
 const dist = (it, p) => Math.hypot(it.x + it.w / 2 - p.x, it.y + it.h / 2 - p.y);
 
-export const canPreview = () => screens().length > 0;
+export const canPreview = () => items().some(isFrame);
 
 /** The first time a screen is selected, a line says what a click inside it and P do. */
 const TIP = 'taste.tip.screen';

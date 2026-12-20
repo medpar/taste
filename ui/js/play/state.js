@@ -27,10 +27,30 @@ export function on(names, fn) {
 }
 export const emit = (name, data) => subs.get(name)?.forEach((fn) => fn(data));
 
+let screensRef = null;
+const byId = new Map();
+const byPage = new Map();
+
+function ensureIndex() {
+  if (screensRef === P.screens) return;
+  screensRef = P.screens;
+  byId.clear();
+  byPage.clear();
+  for (const s of P.screens) {
+    byId.set(s.id, s);
+    if (!s.variant) {
+      let arr = byPage.get(s.page);
+      if (!arr) byPage.set(s.page, (arr = []));
+      arr.push(s);
+    }
+  }
+}
+
 export const here = () => P.hist[P.at] || null;
-export const screen = (id) => P.screens.find((s) => s.id === id);
+export const screen = (id) => (id ? (ensureIndex(), byId.get(id)) : undefined);
 /** The screens of the page the one on show belongs to, in the canvas's order. */
 export const siblings = () => {
-  const s = screen(here()?.id);
-  return P.screens.filter((x) => x.page === s?.page && !x.variant);
+  ensureIndex();
+  const s = byId.get(here()?.id);
+  return s ? byPage.get(s.page) || [] : [];
 };

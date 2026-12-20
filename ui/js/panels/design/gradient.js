@@ -129,6 +129,11 @@ export function convert(l, type) {
 
 /** Which stop is being edited, per element and layer, so a redraw of the panel keeps it. */
 const chosen = new Map();
+const setChosen = (k, v) => {
+  chosen.delete(k);
+  chosen.set(k, v);
+  if (chosen.size > 60) chosen.delete(chosen.keys().next().value);
+};
 const keyOf = (n) => `${S.element?.item}:${S.element?.anchor?.selector}:${n}`;
 
 /**
@@ -147,27 +152,41 @@ export function gradientEditor(l, n, save) {
     k.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      chosen.set(keyOf(n), i);
+      setChosen(keyOf(n), i);
       knobs.forEach((x, j) => x.classList.toggle('is-on', j === i));
       const r = bar.getBoundingClientRect();
       let moved = false;
+      let latest = null;
+      let raf = 0;
       S.holding = true;
-      const move = (m) => {
+      const paint = () => {
+        raf = 0;
+        const m = latest;
+        if (!m) return;
         moved = true;
         s.pos = round(Math.max(0, Math.min(100, ((m.clientX - r.left) / r.width) * 100)));
         k.style.left = `${s.pos}%`;
         fill.style.background = preview();
         save(l);
       };
+      const move = (m) => {
+        latest = m;
+        if (!raf) raf = requestAnimationFrame(paint);
+      };
       const up = () => {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          paint();
+        }
         removeEventListener('pointermove', move);
         removeEventListener('pointerup', up);
+        removeEventListener('pointercancel', up);
         S.holding = false;
         if (!moved) emit('element');
-        else setTimeout(() => emit('element'), 300);
       };
       addEventListener('pointermove', move);
       addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
     });
     k.addEventListener('keydown', (e) => {
       e.stopPropagation();

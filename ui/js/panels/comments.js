@@ -1,7 +1,7 @@
 import { add, h, menu } from '../dom.js';
 import { handoff } from './handoff.js';
 import { icon } from '../icons.js';
-import { S, counts, describe, emit, item, select } from '../store.js';
+import { S, comment, counts, describe, emit, item, pageBySlug, select } from '../store.js';
 import { STATUS, agentSaid, ago, focusComment, num, ordered, patch } from '../threads.js';
 
 /**
@@ -19,17 +19,26 @@ const SCOPE = { all: 'All pages', page: 'This page', screen: 'Selected screens' 
 let query = '';
 let scope = 'all';
 
-function inScope(c) {
+function inScope(c, selSet) {
   if (scope === 'page') return item(c.item)?.page === S.page;
-  if (scope === 'screen') return S.sel.includes(c.item);
+  if (scope === 'screen') return selSet.has(c.item);
   return true;
 }
 
-const matches = (c, q) => !q || [c.body, describe(c.anchor), item(c.item)?.title || c.item, ...c.thread.map((r) => r.text)].some((s) => s.toLowerCase().includes(q));
+function matches(c, q) {
+  if (!q) return true;
+  if (c.body.toLowerCase().includes(q)) return true;
+  const desc = describe(c.anchor);
+  if (desc && desc.toLowerCase().includes(q)) return true;
+  const title = item(c.item)?.title || c.item;
+  if (title.toLowerCase().includes(q)) return true;
+  for (const r of c.thread) if (r.text.toLowerCase().includes(q)) return true;
+  return false;
+}
 
-function row(c) {
+function row(c, takenSet) {
   const said = agentSaid(c);
-  const taken = c.status === 'open' && S.agent?.taken?.ids.includes(c.id) && Date.now() - Date.parse(S.agent.taken.at) < 3600e3;
+  const taken = c.status === 'open' && takenSet && takenSet.has(c.id);
   const replies = c.thread.length;
   // Close or reopen without opening the thread, as Paper's resolve button does.
   const closed = c.status === 'closed';
@@ -60,45 +69,65 @@ function row(c) {
   );
 }
 
-/** Groups in reading order, each headed by its screen; the page shows too when every page is listed. */
-function groups(list) {
+/** Groups in reading order, each headed by its screen; the page shows too when every page is listed. O(N). */
+function groups(list, takenSet) {
+  const byItem = new Map();
+  for (const c of list) byItem.set(c.item, (byItem.get(c.item) || 0) + 1);
   const out = [];
   let last = null;
-  for (const c of ordered(list)) {
+  const multiPage = S.pages.length > 1;
+  for (const c of list) {
     if (c.item !== last) {
       last = c.item;
       const it = item(c.item);
-      const pg = it && scope === 'all' ? S.pages.find((p) => p.slug === it.page) : null;
-      const n = list.filter((x) => x.item === c.item).length;
-      out.push(h('button.c-group-head', { title: `taste/pages/${c.item}`, onclick: () => focusComment(c) }, h('span', {}, it ? it.title : c.item), pg && S.pages.length > 1 ? h('small', {}, pg.title) : null, h('small', {}, String(n))));
+      const pg = it && scope === 'all' && multiPage ? pageBySlug(it.page) : null;
+      const n = byItem.get(c.item) || 0;
+      out.push(h('button.c-group-head', { title: `taste/pages/${c.item}`, onclick: () => focusComment(c) }, h('span', {}, it ? it.title : c.item), pg ? h('small', {}, pg.title) : null, h('small', {}, String(n))));
     }
-    out.push(row(c));
+    out.push(row(c, takenSet));
   }
   return out;
 }
 
 export function renderComments(el) {
-  const placed = S.comments.filter(inScope);
+  const selSet = scope === 'screen' ? new Set(S.sel) : null;
+  const placed = scope === 'all' ? S.comments : S.comments.filter((c) => inScope(c, selSet));
   const k = counts(placed);
-  const sel = S.comments.find((c) => c.id === S.comment);
+  const sel = comment(S.comment);
   // A selected comment is always listed, even when the filter would hide it.
   if (sel && sel.status !== S.filter) S.filter = sel.status;
+  const takenRecent = S.agent?.taken && Date.now() - Date.parse(S.agent.taken.at) < 3600e3 ? new Set(S.agent.taken.ids) : null;
+  const sortedPlaced = ordered(placed);
   const scroller = h('div.side-scroll', {});
   const draw = () => {
     const qq = query.trim().toLowerCase();
-    const now = placed.filter((c) => c.status === S.filter && matches(c, qq));
-    scroller.replaceChildren(...(now.length ? groups(now) : [h('div.empty', {}, ...(qq || scope !== 'all' ? [h('b', {}, 'No comment matches'), 'Clear the search or list every page.'] : [h('b', {}, EMPTY[S.filter][0]), EMPTY[S.filter][1]]))]));
+    const now = sortedPlaced.filter((c) => c.status === S.filter && matches(c, qq));
+    const frag = document.createDocumentFragment();
+    const nodes = now.length
+      ? groups(now, takenRecent)
+      : [h('div.empty', {}, ...(qq || scope !== 'all' ? [h('b', {}, 'No comment matches'), 'Clear the search or list every page.'] : [h('b', {}, EMPTY[S.filter][0]), EMPTY[S.filter][1]]))];
+    for (const n of nodes) frag.append(n);
+    scroller.replaceChildren(frag);
   };
+  let searchTimer = 0;
   const search = h('input.input', {
     type: 'search',
     placeholder: 'Find in comments',
     value: query,
     'aria-label': 'Find in comments',
-    oninput: (e) => ((query = e.target.value), draw()),
-    onkeydown: (e) => (e.stopPropagation(), e.key === 'Escape' && ((query = ''), (e.target.value = ''), draw(), e.target.blur())),
+    oninput: (e) => {
+      query = e.target.value;
+      if (sortedPlaced.length > 60) {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(draw, 50);
+      } else draw();
+    },
+    onkeydown: (e) => (e.stopPropagation(), e.key === 'Escape' && (clearTimeout(searchTimer), (query = ''), (e.target.value = ''), draw(), e.target.blur())),
   });
   search.dataset.redraw = '1';
   const pickScope = (e) => menu(e.currentTarget, Object.entries(SCOPE).map(([id, label]) => ({ label: `${scope === id ? '✓ ' : ''}${label}`, disabled: id === 'screen' && !S.sel.length, run: () => ((scope = id), emit('panel')) })));
+  const openIds = [];
+  for (const c of sortedPlaced) if (c.status === 'open') openIds.push(c.id);
   add(
     el,
     h(
@@ -114,7 +143,7 @@ export function renderComments(el) {
     ),
     h('div.c-tools', {}, search, h('button.btn.c-scope', { title: 'Which comments to list', onclick: pickScope }, h('span', {}, SCOPE[scope]), icon('down', 12))),
     scroller,
-    handoff(ordered(placed.filter((c) => c.status === 'open')).map((c) => c.id)),
+    handoff(openIds),
   );
   draw();
 }

@@ -75,10 +75,12 @@ html.native .app {
   text-overflow: ellipsis;
 }
 .zoom {
-  min-width: 52px;
+  width: 54px;
+  min-width: 54px;
   justify-content: center;
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
+  contain: layout style;
 }
 .mark-count {
   display: inline-grid;
@@ -196,6 +198,8 @@ button.twisty:focus-visible {
   border-radius: 6px;
   text-align: left;
   white-space: nowrap;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
   transition: background-color 120ms var(--ease);
 }
 /* A screen's row holds two controls: its chevron and the rest, which selects it. */
@@ -378,6 +382,8 @@ button.row > .row-glyph {
   font-size: 12px;
   color: var(--ink-2);
   white-space: nowrap;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24px;
   cursor: default;
 }
 .layer:hover {

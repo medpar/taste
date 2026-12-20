@@ -9,33 +9,69 @@ const who = () => (CLOUD ? { 'x-taste-name': encodeURIComponent(me().name || 'Gu
 export let wroteAt = 0;
 
 export async function api(method, path, body) {
-  if (method !== 'GET') wroteAt = Date.now();
+  if (method !== 'GET' && path !== '/api/selection') wroteAt = Date.now();
   const r = await fetch(path, { method, headers: { ...who(), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `${method} ${path} failed`);
   return data;
 }
 
-/** Loads the whole canvas state. It is small, so every change reloads it rather than patching. */
-export async function load() {
-  const d = await api('GET', '/api/state');
-  Object.assign(S, { project: d.project, pages: d.pages, comments: d.comments, sources: d.sources, chrome: d.chrome, tokenInfo: d.tokens, syncedAt: d.syncedAt, components: d.components || [], working: d.working || [], agent: d.agent || null });
-  if (!page()) {
-    // A tab of another project opens this canvas on its page with ?page=.
-    const query = new URLSearchParams(location.search);
-    const asked = query.get('page');
-    query.delete('page');
-    if (asked) history.replaceState(null, '', location.pathname + (query.size ? `?${query}` : '') + location.hash);
-    let saved = null;
-    try {
-      saved = localStorage.getItem(`taste.page.${d.project.root}`);
-    } catch {}
-    S.page = [asked, saved].map((s) => d.pages.find((p) => p.slug === s)?.slug).find(Boolean) || d.pages[0]?.slug || null;
+let loadSeq = 0;
+let inFlight = null;
+let reloadQueued = false;
+
+/** Loads the whole canvas state, coalescing concurrent refreshes and dropping out-of-order answers. */
+export function load() {
+  if (inFlight) {
+    reloadQueued = true;
+    return inFlight;
   }
-  S.sel = S.sel.filter((id) => d.pages.some((p) => p.items.some((i) => i.id === id)));
-  if (S.comment && !d.comments.some((c) => c.id === S.comment)) S.comment = null;
-  document.title = `${d.project.name}: Taste`;
-  emit('state');
+  const seq = ++loadSeq;
+  inFlight = (async () => {
+    try {
+      const d = await api('GET', '/api/state');
+      if (seq !== loadSeq) return;
+      Object.assign(S, {
+        project: d.project,
+        pages: d.pages,
+        comments: d.comments,
+        sources: d.sources,
+        chrome: d.chrome,
+        tokenInfo: d.tokens,
+        syncedAt: d.syncedAt,
+        components: d.components || [],
+        working: d.working || [],
+        agent: d.agent || null,
+      });
+      if (!page()) {
+        // A tab of another project opens this canvas on its page with ?page=.
+        const query = new URLSearchParams(location.search);
+        const asked = query.get('page');
+        query.delete('page');
+        if (asked) history.replaceState(null, '', location.pathname + (query.size ? `?${query}` : '') + location.hash);
+        let saved = null;
+        try {
+          saved = localStorage.getItem(`taste.page.${d.project.root}`);
+        } catch {}
+        S.page = [asked, saved].map((s) => d.pages.find((p) => p.slug === s)?.slug).find(Boolean) || d.pages[0]?.slug || null;
+      }
+      if (S.sel.length) {
+        const valid = new Set();
+        for (const p of d.pages) for (const i of p.items) valid.add(i.id);
+        S.sel = S.sel.filter((id) => valid.has(id));
+      }
+      if (S.comment && !d.comments.some((c) => c.id === S.comment)) S.comment = null;
+      document.title = `${d.project.name}: Taste`;
+      emit('state');
+    } finally {
+      inFlight = null;
+      if (reloadQueued) {
+        reloadQueued = false;
+        load().catch(() => {});
+      }
+    }
+  })();
+  return inFlight;
 }
 
 let timer = null;
@@ -69,8 +105,14 @@ function heard(m) {
 export function connect() {
   if (CLOUD) return joinRoom(CLOUD.link + 'ws', heard);
   const es = new EventSource('/api/events');
+  let opened = false;
   es.onmessage = (e) => heard(JSON.parse(e.data));
-  es.onopen = reload;
+  // Initial connect immediately follows boot's load(); only reload on reconnects.
+  es.onopen = () => {
+    if (opened) reload();
+    opened = true;
+  };
+  addEventListener('pagehide', () => es.close(), { once: true });
 }
 
 export async function upload(file, { page: slug, x, y, w, h }) {
@@ -85,13 +127,21 @@ export async function upload(file, { page: slug, x, y, w, h }) {
 let selTimer = null;
 /** Tells the server what is selected, so `taste selection` can answer an agent. */
 export function publishSelection() {
+  if (CLOUD) return;
   clearTimeout(selTimer);
   selTimer = setTimeout(() => {
     const el = S.element;
     api('PUT', '/api/selection', {
       items: S.sel,
       comment: S.comment,
-      element: el ? { item: el.item, selector: el.anchor.selector, line: el.anchor.line, describe: `<${el.anchor.tag}${el.anchor.classes ? '.' + el.anchor.classes.split(' ').slice(0, 2).join('.') : ''}>${el.anchor.text ? ` "${el.anchor.text}"` : ''}${el.anchor.component ? ` in ${el.anchor.component}` : ''}` } : null,
+      element: el
+        ? {
+            item: el.item,
+            selector: el.anchor.selector,
+            line: el.anchor.line,
+            describe: `<${el.anchor.tag}${el.anchor.classes ? '.' + el.anchor.classes.split(' ').slice(0, 2).join('.') : ''}>${el.anchor.text ? ` "${el.anchor.text}"` : ''}${el.anchor.component ? ` in ${el.anchor.component}` : ''}`,
+          }
+        : null,
     }).catch(() => {});
   }, 200);
 }

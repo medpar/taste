@@ -89,9 +89,14 @@ function signedIn(a, redraw) {
   ];
 }
 
+let loadingAccount = false;
+
 /** Settings › Account. */
 export function accountSection(redraw) {
-  if (!A.loaded) loadAccount(true).then(redraw);
+  if (!A.loaded && !loadingAccount) {
+    loadingAccount = true;
+    loadAccount(true).finally(() => ((loadingAccount = false), redraw()));
+  }
   return h('section', {}, h('h2', {}, 'Account'), A.account ? signedIn(A.account, redraw) : signedOut(redraw));
 }
 
@@ -124,7 +129,10 @@ async function loadShared(redraw) {
 /** Shared with you: the projects you own or were invited to, on any computer you sign in on. */
 export function sharedView(redraw) {
   if (!A.loaded) {
-    loadAccount().then(redraw);
+    if (!loadingAccount) {
+      loadingAccount = true;
+      loadAccount().finally(() => ((loadingAccount = false), redraw()));
+    }
     return null;
   }
   if (!A.account)

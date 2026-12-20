@@ -19,17 +19,37 @@ let retry = 0;
 let again = 0;
 let layer = null;
 let stage = null;
+let drawRaf = 0;
+let connectedOnce = false;
 
 const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
 const throttle = (fn, ms) => {
   let last = 0;
   let timer = 0;
+  let latest = null;
   return (...a) => {
-    clearTimeout(timer);
+    latest = a;
     const wait = last + ms - Date.now();
-    if (wait <= 0) return (last = Date.now()), fn(...a);
-    timer = setTimeout(() => ((last = Date.now()), fn(...a)), wait);
+    if (wait <= 0) {
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      last = Date.now();
+      return fn(...latest);
+    }
+    if (!timer) {
+      timer = setTimeout(() => {
+        timer = 0;
+        last = Date.now();
+        fn(...latest);
+      }, wait);
+    }
   };
+};
+
+const scheduleDraw = () => {
+  if (!drawRaf) drawRaf = requestAnimationFrame(() => ((drawRaf = 0), draw()));
 };
 
 /** Joins the room at `where` (a ws:, http: or relative URL). */
@@ -44,14 +64,17 @@ export function joinRoom(where, handle = null) {
 }
 
 export function leaveRoom() {
+  const active = !!(ws || url || P.peers.size || P.live || P.following);
   clearTimeout(again);
   url = null;
+  connectedOnce = false;
   const old = ws;
   ws = null;
   old?.close();
   P.peers.clear();
   P.live = false;
   P.following = null;
+  if (!active) return;
   draw();
   emit('peers');
 }
@@ -63,8 +86,9 @@ function dial() {
   sock.onopen = () => {
     retry = 0;
     P.live = true;
-    // What changed while away: a shared copy reloads, as the canvas does when its events come back.
-    onEvent?.({ type: 'change' });
+    // Reload on reconnects (not initial boot, which already fetched /api/state).
+    if (connectedOnce) onEvent?.({ type: 'change' });
+    connectedOnce = true;
     hello();
     tellView();
     send({ t: 'sel', page: S.page, sel: S.sel });
@@ -96,8 +120,8 @@ function dial() {
         if (P.following === p.id) go(p);
       }
     }
-    draw();
-    if (m.t !== 'move' && m.t !== 'view') emit('peers');
+    scheduleDraw();
+    if (m.t === 'welcome' || m.t === 'peers') emit('peers');
   };
   sock.onclose = (e) => {
     if (ws !== sock) return;

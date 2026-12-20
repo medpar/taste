@@ -22,12 +22,19 @@ function acts(it) {
   );
 }
 
+/** Lazily mounts label action buttons (history, variations, preview) on first hover or selection. */
+export function ensureActs(el, it) {
+  if (!el || el._acts || !isFrame(it)) return;
+  el._acts = acts(it);
+  el._label.append(el._acts);
+}
+
 export function createEl(it) {
   const kind = isFrame(it) ? 'frame' : it.kind;
   const el = h(`div.item.item-${kind}`, { 'data-id': it.id });
   el._name = h('b');
   el._meta = h('span');
-  el._label = h('div.item-label', {}, el._name, el._meta, kind === 'frame' ? acts(it) : null);
+  el._label = h('div.item-label', {}, el._name, el._meta);
   el._body = h('div.item-body');
   el._marks = h('div.item-marks');
   el.append(el._label, el._body, el._marks, h(`div.handle.handle-${kind === 'frame' ? 'e' : 'se'}`, { 'data-handle': kind === 'frame' ? 'e' : 'se' }));
@@ -38,7 +45,14 @@ export function createEl(it) {
 
 export function place(el, it) {
   const prev = el._box;
-  if (!prev || prev.x !== it.x || prev.y !== it.y) el.style.transform = `translate3d(${it.x}px, ${it.y}px, 0)`;
+  // Position items with left/top (not translate3d) so resting items do not get 1x-capped GPU layers
+  // that blur at high zoom in WebKit or consume VRAM across large canvases.
+  if (el._dragged) {
+    el._dragged = false;
+    el.style.transform = '';
+  }
+  if (!prev || prev.x !== it.x) el.style.left = `${it.x}px`;
+  if (!prev || prev.y !== it.y) el.style.top = `${it.y}px`;
   if (!prev || prev.w !== it.w) {
     el.style.width = `${it.w}px`;
     el.style.setProperty('--w', it.w);
@@ -47,6 +61,13 @@ export function place(el, it) {
   const z = it.z || 0;
   if (!prev || prev.z !== z) el.style.zIndex = z;
   el._box = { x: it.x, y: it.y, w: it.w, h: it.h, z };
+}
+
+/** Smooth zero-layout visual offset while an item is actively dragged; cleared by place() on drop. */
+export function offsetEl(el, dx, dy) {
+  if (!el) return;
+  el._dragged = !!(dx || dy);
+  el.style.transform = el._dragged ? `translate(${dx}px, ${dy}px)` : '';
 }
 
 export function updateEl(el, it) {
@@ -196,5 +217,6 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
       ),
     );
   }
+  if (!out.length && !el._marks.childElementCount) return;
   el._marks.replaceChildren(...out);
 }

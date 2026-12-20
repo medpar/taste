@@ -26,15 +26,17 @@ export function startDrag(e, tab, ctx) {
   let ghost = null;
   let mark = null;
   let target = null;
+  let ghostW = 0;
+  let ghostH = 0;
+  let rowRect = null;
+  let tabMetrics = [];
+  let cachedZones = [];
+  let latest = null;
+  let raf = 0;
 
-  const others = () => [...ctx.list.querySelectorAll('.tab')].filter((el) => el !== from);
   const spot = (x) => {
-    const tabs = others();
-    const at = tabs.findIndex((el) => {
-      const r = el.getBoundingClientRect();
-      return x < r.left + r.width / 2;
-    });
-    return at < 0 ? tabs.length : at;
+    const at = tabMetrics.findIndex((m) => x < m.mid);
+    return at < 0 ? tabMetrics.length : at;
   };
 
   function begin() {
@@ -48,19 +50,28 @@ export function startDrag(e, tab, ctx) {
     ghost = h('div.tab-ghost', { 'aria-hidden': 'true' }, words.join(' '));
     mark = h('div.drop-mark', { 'aria-hidden': 'true' }, h('span'));
     document.body.append(ghost, mark);
+    // Measure once on drag start so pointermove triggers zero layout thrashing.
+    ghostW = ghost.offsetWidth;
+    ghostH = ghost.offsetHeight;
+    rowRect = ctx.list.getBoundingClientRect();
+    tabMetrics = [...ctx.list.querySelectorAll('.tab')]
+      .filter((el) => el !== from)
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, mid: r.left + r.width / 2 };
+      });
+    cachedZones = ctx.zones();
   }
 
   function show(x, y) {
-    ghost.style.transform = `translate(${Math.min(x + 12, innerWidth - ghost.offsetWidth - 4)}px, ${Math.min(y + 10, innerHeight - ghost.offsetHeight - 4)}px)`;
-    const row = ctx.list.getBoundingClientRect();
-    if (y < row.bottom + 4) {
+    ghost.style.transform = `translate(${Math.min(x + 12, innerWidth - ghostW - 4)}px, ${Math.min(y + 10, innerHeight - ghostH - 4)}px)`;
+    if (y < rowRect.bottom + 4) {
       const at = spot(x);
-      const tabs = others();
-      const edge = tabs[at] ? tabs[at].getBoundingClientRect().left - 1 : tabs.length ? tabs.at(-1).getBoundingClientRect().right + 1 : row.left;
+      const edge = tabMetrics[at] ? tabMetrics[at].left - 1 : tabMetrics.length ? tabMetrics.at(-1).right + 1 : rowRect.left;
       target = { at };
-      return place('is-caret', { left: edge - 1, top: row.top + 6, width: 2, height: row.height - 6 });
+      return place('is-caret', { left: edge - 1, top: rowRect.top + 6, width: 2, height: rowRect.height - 6 });
     }
-    const zone = ctx.zones().find((z) => inside(z.hit || z.rect, x, y));
+    const zone = cachedZones.find((z) => inside(z.hit || z.rect, x, y));
     target = zone ? { zone } : null;
     if (!zone) return mark.classList.remove('is-on');
     mark.firstChild.textContent = zone.label;
@@ -72,14 +83,23 @@ export function startDrag(e, tab, ctx) {
     Object.assign(mark.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   }
 
+  const paint = () => {
+    raf = 0;
+    if (latest) show(latest.clientX, latest.clientY);
+  };
   const move = (ev) => {
     if (ev.pointerId !== e.pointerId) return;
     if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
     if (!on) begin();
-    show(ev.clientX, ev.clientY);
+    latest = ev;
+    if (!raf) raf = requestAnimationFrame(paint);
   };
   const end = (ev, cancel = false) => {
     if (ev?.pointerId != null && ev.pointerId !== e.pointerId) return;
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
     removeEventListener('pointermove', move, true);
     removeEventListener('pointerup', up, true);
     removeEventListener('pointercancel', stop, true);

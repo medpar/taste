@@ -2,7 +2,7 @@ import { api, load } from '../api.js';
 import { canEdit } from '../cloud.js';
 import { attempt, h } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, commentsOf, isFrame, items, select } from '../store.js';
+import { S, isFrame, items, openCountOf, select } from '../store.js';
 import { itemMenu } from '../canvas/menus.js';
 import { renameTo } from '../canvas/actions.js';
 import { fitAll, reveal } from '../canvas/view.js';
@@ -84,14 +84,52 @@ async function tidyUp() {
   fitAll();
 }
 
-function screenRow(it, redraw) {
-  const n = commentsOf(it.id).filter((c) => c.status === 'open').length;
+let lastOpenKey = '';
+
+function openKeyOf(list) {
+  let k = '';
+  for (const it of list) if (layersShown(it)) k += it.id + '\0';
+  return k;
+}
+
+/**
+ * Fast-path selection/element update: patches `.is-selected` and `.is-picked` in place without tearing
+ * down the entire left panel when the set of expanded layer trees did not change. Returns false to fall
+ * back to a full rebuild.
+ */
+export function patchOutlineSelection(left) {
+  if (!left || renaming) return false;
+  const list = items();
+  if (openKeyOf(list) !== lastOpenKey) return false;
+  const selSet = new Set(S.sel);
+  const rows = left.querySelectorAll('.side-scroll .row[data-id]');
+  if (rows.length !== list.length) return false;
+  for (const r of rows) r.classList.toggle('is-selected', selSet.has(r.dataset.id));
+  const elItem = S.element?.item || null;
+  const pickedSet = elItem ? new Set(S.elements.map((e) => e.i)) : null;
+  let pickedRow = null;
+  for (const tree of left.querySelectorAll('.layers[data-item]')) {
+    const mine = tree.dataset.item === elItem;
+    for (const row of tree.querySelectorAll('.layer')) {
+      const on = mine && pickedSet.has(Number(row.dataset.i));
+      row.classList.toggle('is-picked', on);
+      if (on && Number(row.dataset.i) === S.element?.i) pickedRow = row;
+    }
+  }
+  if (elItem && !pickedRow) return false; // picked element may be collapsed under a folded ancestor -> full rebuild to reveal it
+  pickedRow?.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
+function screenRow(it, redraw, selSet, workSet) {
+  const n = openCountOf(it.id);
   const open = layersShown(it);
   return [
     h(
       'div.row',
       {
-        class: S.sel.includes(it.id) ? 'is-selected' : '',
+        'data-id': it.id,
+        class: selSet.has(it.id) ? 'is-selected' : '',
         oncontextmenu: (e) => {
           e.preventDefault();
           if (!S.sel.includes(it.id)) select([it.id]);
@@ -117,7 +155,7 @@ function screenRow(it, redraw) {
         },
         h('span.row-glyph', {}, icon(GLYPH[it.kind] || 'html', 14)),
         renaming === it.id ? nameField(it, redraw) : h('span.row-name', {}, it.title),
-        S.working.includes(it.id) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
+        workSet.has(it.id) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
         it.changed ? h('span.row-dot', { title: 'Changed since the last sync' }) : null,
         n ? h('span.row-count.has-open', { title: `${n} open comment${n > 1 ? 's' : ''}` }, String(n)) : null,
       ),
@@ -130,11 +168,16 @@ function screenRow(it, redraw) {
 /** “On this page”: the screens, references and notes of the page in view. */
 export function screensSection(redraw) {
   const list = items();
-  const tidy = list.filter(isFrame).length > 1 ? h('button.icon-btn', { title: 'Tidy up: lay the screens out in rows', 'aria-label': 'Tidy up screens', onclick: tidyUp }, icon('tidy')) : null;
+  lastOpenKey = openKeyOf(list);
+  const selSet = new Set(S.sel);
+  const workSet = new Set(S.working);
+  let frameCount = 0;
+  for (const it of list) if (isFrame(it) && ++frameCount > 1) break;
+  const tidy = frameCount > 1 ? h('button.icon-btn', { title: 'Tidy up: lay the screens out in rows', 'aria-label': 'Tidy up screens', onclick: tidyUp }, icon('tidy')) : null;
   return [
     sectionHead('screens', 'On this page', redraw, tidy),
     isFolded('screens')
       ? null
-      : h('div.side-scroll', {}, list.length ? h('div.rows', { role: 'list', 'aria-label': 'On this page' }, list.map((it) => screenRow(it, redraw))) : h('div.empty', {}, 'Nothing here yet. Press F to draw a screen, or paste an image.')),
+      : h('div.side-scroll', {}, list.length ? h('div.rows', { role: 'list', 'aria-label': 'On this page' }, list.map((it) => screenRow(it, redraw, selSet, workSet))) : h('div.empty', {}, 'Nothing here yet. Press F to draw a screen, or paste an image.')),
   ];
 }

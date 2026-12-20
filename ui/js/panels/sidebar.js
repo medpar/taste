@@ -3,9 +3,9 @@ import { canEdit } from '../cloud.js';
 import { attempt, h, menu, mount, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
-import { S, emit, isLivePage, on, setPage, shortTitle } from '../store.js';
+import { S, emit, isLivePage, on, openCountInPage, setPage, shortTitle } from '../store.js';
 import { renderKit } from './kit.js';
-import { isFolded, screensSection, sectionHead } from './outline.js';
+import { isFolded, patchOutlineSelection, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
 import { sync } from './toolbar.js';
 import { lockPage } from '../canvas/arrange.js';
@@ -102,15 +102,16 @@ function pageMenu(e, p) {
 let dragging = null;
 
 /** Rows of pages, with a separator above a page that asks for one, except at the top of its list. */
-const pageRows = (list, label, live, openCounts) =>
-  h('div.rows', { role: 'list', 'aria-label': label }, list.map((p, i) => [p.divider && i > 0 ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p, live, openCounts)]));
+const pageRows = (list, label, live) =>
+  h('div.rows', { role: 'list', 'aria-label': label }, list.map((p, i) => [p.divider && i > 0 ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p, live)]));
 
-function pageRow(p, live = false, openCounts = null) {
+function pageRow(p, live = false) {
   if (renaming === p.slug) return pageInput(p);
-  const open = openCounts ? openCounts.get(p.slug) || 0 : S.comments.filter((c) => c.status === 'open' && c.item.startsWith(p.slug + '/')).length;
+  const open = openCountInPage(p.slug);
   return h(
     'button.row',
     {
+      'data-page': p.slug,
       'aria-current': String(p.slug === S.page),
       draggable: true,
       onclick: () => setPage(p.slug),
@@ -159,13 +160,34 @@ function sideTabs() {
   return h('div.side-tabs', {}, h('div.seg', { role: 'group', 'aria-label': 'Left panel' }, tab('design', 'Design', '⌥1'), tab('components', 'Components', '⌥2'), tab('tokens', 'Tokens', '⌥3')));
 }
 
+let scheduled = false;
+let needsFull = false;
+let lastRenderedSide = null;
+let lastRenderedPage = null;
+
+function schedule(full = true) {
+  if (full) needsFull = true;
+  if (scheduled) return;
+  scheduled = true;
+  queueMicrotask(() => {
+    scheduled = false;
+    const fullNow = needsFull;
+    needsFull = false;
+    if (!fullNow && S.side === 'design' && lastRenderedSide === 'design' && lastRenderedPage === S.page && patchOutlineSelection(document.getElementById('left'))) {
+      return;
+    }
+    render();
+  });
+}
+
 function render() {
   const left = document.getElementById('left');
   // A name being typed is not redrawn away: the field would lose its text and the focus.
   if (left.contains(document.activeElement) && document.activeElement.matches('.side-name')) return;
-  const open = (list) => list.filter((c) => c.status === 'open').length;
   // Keep the scroll position of the item list across redraws.
   const scrollTop = left.querySelector('.side-scroll')?.scrollTop || 0;
+  lastRenderedSide = S.side;
+  lastRenderedPage = S.page;
   if (S.side === 'components') return mount(left, sideTabs(), ...[renderKit()].flat());
   if (S.side === 'tokens') {
     const typing = document.activeElement?.classList.contains('tk-search') ? document.activeElement.selectionStart : null;
@@ -176,27 +198,19 @@ function render() {
     return;
   }
   // Designs first; pages of live screens, which show the running app, in a section of their own.
-  const openCounts = new Map();
-  for (const c of S.comments) {
-    if (c.status !== 'open' || !c.item) continue;
-    const slash = c.item.indexOf('/');
-    if (slash > 0) {
-      const slug = c.item.slice(0, slash);
-      openCounts.set(slug, (openCounts.get(slug) || 0) + 1);
-    }
-  }
-  const live = S.pages.filter(isLivePage);
-  const designs = S.pages.filter((p) => !live.includes(p));
+  const live = [];
+  const designs = [];
+  for (const p of S.pages) (isLivePage(p) ? live : designs).push(p);
   const syncBtn = h('button.icon-btn', { title: 'Sync live screens  ⇧S', 'aria-label': 'Sync live screens', onclick: () => sync() }, icon('rotate'));
   mount(
     left,
     sideTabs(),
     sectionHead('pages', 'Pages', render, canEdit() && h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
-    !isFolded('pages') ? pageRows(designs, 'Pages', false, openCounts) : null,
+    !isFolded('pages') ? pageRows(designs, 'Pages', false) : null,
     adding ? pageInput(null) : null,
     live.length ? h('div.side-rule') : null,
     live.length ? sectionHead('live', 'Live app', render, syncBtn) : null,
-    live.length && !isFolded('live') ? pageRows(live, 'Live app', true, openCounts) : null,
+    live.length && !isFolded('live') ? pageRows(live, 'Live app', true) : null,
     h('div.side-rule'),
     ...screensSection(render),
   );
@@ -206,7 +220,10 @@ function render() {
 }
 
 export function initSidebar() {
-  on('state page sel layers element side kit working', render);
-  on('tokens theme', () => S.side === 'tokens' && render());
+  on('state side', () => schedule(true));
+  on('page layers working', () => S.side === 'design' && schedule(true));
+  on('sel element', () => S.side === 'design' && schedule(false));
+  on('kit', () => S.side === 'components' && schedule(true));
+  on('tokens theme', () => S.side === 'tokens' && schedule(true));
   render();
 }
