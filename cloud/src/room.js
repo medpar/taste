@@ -6,7 +6,7 @@ import { existsSync, mountDisk, readFileSync, statSync } from './memfs.js';
 import { isFrame, loadProject, scan } from '../../src/core/project.js';
 import { listComments } from '../../src/core/comments.js';
 import { toCss } from '../../src/core/tokens/export.js';
-import { allTokens } from '../../src/core/tokens/store.js';
+import { allTokens, listSets, tokensVersion } from '../../src/core/tokens/store.js';
 import { TasteError, isInside } from '../../src/core/util.js';
 import { routes } from '../../src/server/api.js';
 import { serveFrame } from '../../src/server/frames.js';
@@ -20,6 +20,7 @@ import { applyPut, filesMessage, manifestMessage, ownerHttp, rename, uploadDone 
 
 const CHUNK = 1 << 20;
 const ASSET = /\.(css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico)$/i;
+const IMMUTABLE = { 'cache-control': 'private, max-age=31536000, immutable' };
 const json = (obj, status = 200) => Response.json(obj, { status, headers: { 'cache-control': 'no-store' } });
 const text = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 const sha1 = (buf) => crypto.createHash('sha1').update(buf).digest('hex');
@@ -56,6 +57,8 @@ export class Room extends DurableObject {
     );
     this.peers = new Peers(state, this);
     this.taste = null;
+    this._summary = null;
+    this._tokensCss = null;
     // Sockets say they are still there without waking the room.
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -78,6 +81,7 @@ export class Room extends DurableObject {
       this.sql.exec('INSERT INTO chunks (path, i, data) VALUES (?, ?, ?)', rel, i, part.buffer.slice(part.byteOffset, part.byteOffset + part.length));
     }
     this.sql.exec('INSERT OR REPLACE INTO files (path, size, mtime, sha) VALUES (?, ?, ?, ?)', rel, buf.length, Date.now(), sha1(buf));
+    this._summary = null;
     (this.writer === 'owner' ? this.uploaded : this.changed).add(abs);
   }
   unstore(abs) {
@@ -85,6 +89,7 @@ export class Room extends DurableObject {
     if (!rel) return;
     this.sql.exec('DELETE FROM chunks WHERE path = ?', rel);
     this.sql.exec('DELETE FROM files WHERE path = ?', rel);
+    this._summary = null;
     (this.writer === 'owner' ? this.uploaded : this.changed).add(abs);
   }
 
@@ -176,6 +181,7 @@ export class Room extends DurableObject {
    * else the first image, since a moodboard has no screens yet.
    */
   summary() {
+    if (this._summary) return this._summary;
     const t = this.project();
     if (!t) return { ready: false };
     const pages = scan(t.project);
@@ -184,14 +190,14 @@ export class Room extends DurableObject {
     const frame = items.find((it) => isFrame(it.kind) && shot(it.id));
     const image = !frame && items.find((it) => it.kind === 'image');
     const edited = Math.max(0, ...items.map((it) => it.mtime || 0));
-    return {
+    return (this._summary = {
       ready: true,
       pages: pages.length,
       screens: items.filter((it) => isFrame(it.kind)).length,
       comments: listComments(t.project, { status: 'open' }).length,
       edited: edited ? new Date(edited).toISOString() : null,
       cover: frame ? `shot/${encodeURI(frame.id)}.webp?v=${Math.round(shot(frame.id).mtimeMs)}` : image ? `file/${encodeURI(image.id)}?v=${image.mtime}` : null,
-    };
+    });
   }
 
   /** Rooms made before accounts do not know their own name: the link says it. */
@@ -250,17 +256,36 @@ export class Room extends DurableObject {
 
   /* ---------- files the canvas loads ---------- */
 
-  bytes(abs, headers = {}) {
-    if (!existsSync(abs) || !statSync(abs).isFile()) return text('Not found', 404);
-    return new Response(readFileSync(abs), { headers: { 'content-type': mimeOf(abs), 'cache-control': 'no-cache', ...headers } });
+  bytes(abs, headers = {}, request = null) {
+    const st = statSync(abs, { throwIfNoEntry: false });
+    if (!st?.isFile()) return text('Not found', 404);
+    const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}-${st.ino.toString(36)}"`;
+    const h = { 'cache-control': 'no-cache', ...headers, etag };
+    if (request?.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: h });
+    return new Response(readFileSync(abs), { headers: { 'content-type': mimeOf(abs), ...h } });
   }
 
   async serve(request, rest, url, t) {
     const { project } = t;
-    if (rest === '/tokens.css') return new Response(toCss(allTokens(project)), { headers: { 'content-type': 'text/css; charset=utf-8' } });
+    const versioned = url.searchParams.get('v') ? IMMUTABLE : {};
+    if (rest === '/tokens.css') {
+      const key = `${tokensVersion(project)}:${listSets(project).join(',')}`;
+      if (!this._tokensCss || this._tokensCss.key !== key) {
+        const css = toCss(allTokens(project));
+        this._tokensCss = { key, css, etag: `"${sha1(css).slice(0, 12)}"` };
+      }
+      const h = { 'cache-control': 'no-cache', ...versioned, etag: this._tokensCss.etag };
+      if (request.headers.get('if-none-match') === this._tokensCss.etag) return new Response(null, { status: 304, headers: h });
+      return new Response(this._tokensCss.css, { headers: { 'content-type': 'text/css; charset=utf-8', ...h } });
+    }
     // JSX screens and React are built on the owner's computer; its Taste uploads what they serve.
     const link = request.headers.get('x-taste-link') || '/';
-    const snapshot = (p) => this.bytes(path.join(project.root, '.cache', 'cloud', p), { 'content-type': p.endsWith('.css') ? 'text/css; charset=utf-8' : p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8' });
+    const snapshot = (p, extra = {}) =>
+      this.bytes(
+        path.join(project.root, '.cache', 'cloud', p),
+        { 'content-type': p.endsWith('.css') ? 'text/css; charset=utf-8' : p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', ...extra },
+        request,
+      );
     const page = (res) => (res.ok ? res.text().then((html) => new Response(linked(html, link), res)) : res);
     if (rest.startsWith('/frame/')) {
       const id = decodeURI(rest.slice(7));
@@ -269,20 +294,21 @@ export class Room extends DurableObject {
       await serveFrame(t, fakeReq('GET', {}, Buffer.alloc(0)), res, id, url.searchParams.get('v'));
       return page(res.toResponse());
     }
-    if (rest.startsWith('/frame-js/') || rest.startsWith('/vendor/')) return snapshot(decodeURI(rest.slice(1)));
+    if (rest.startsWith('/frame-js/')) return snapshot(decodeURI(rest.slice(1)), versioned);
+    if (rest.startsWith('/vendor/')) return snapshot(decodeURI(rest.slice(1)), { 'cache-control': 'private, max-age=86400' });
     const inside = (base, rel) => {
       const abs = path.join(base, rel);
       return isInside(base, abs) ? abs : null;
     };
-    if (rest.startsWith('/file/')) return this.bytes(inside(path.join(project.root, 'pages'), rest.slice(6)) || '/none');
-    if (rest.startsWith('/shot/')) return this.bytes(inside(t.shooter.dir(), rest.slice(6)) || '/none');
+    if (rest.startsWith('/file/')) return this.bytes(inside(path.join(project.root, 'pages'), rest.slice(6)) || '/none', versioned, request);
+    if (rest.startsWith('/shot/')) return this.bytes(inside(t.shooter.dir(), rest.slice(6)) || '/none', versioned, request);
     if (rest.startsWith('/repo/')) {
       const ok = ASSET.test(rest) && !rest.split('/').some((s) => s.startsWith('.'));
-      return this.bytes((ok && inside(project.repo, rest.slice(6))) || '/none');
+      return this.bytes((ok && inside(project.repo, rest.slice(6))) || '/none', versioned, request);
     }
     for (const dir of project.config.public || []) {
       const abs = inside(path.resolve(project.root, dir), rest);
-      if (abs && existsSync(abs)) return this.bytes(abs);
+      if (abs && existsSync(abs)) return this.bytes(abs, versioned, request);
     }
     return text('Not found', 404);
   }

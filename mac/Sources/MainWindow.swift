@@ -22,8 +22,10 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
     private let seed: [String]
     private var home = Server()
     private var homeURL: URL?
-    /// The canvases this window started, by project folder. They stop when Taste quits.
+    /// The canvases this window started, by project folder, with MRU eviction to bound memory.
     private var canvases: [String: Server] = [:]
+    private var canvasOrder: [String] = []
+    private static let maxCanvases = 4
     /// The project on screen; nil on your designs.
     private(set) var project: URL?
     /// Counts what was asked for, so a server that answers late does not replace a newer choice.
@@ -137,7 +139,13 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
             self.canvases[key]?.stop()
             let server = Server()
             self.canvases[key] = server
-            server.start(project: dir) { [weak self] result in
+            self.canvasOrder.removeAll { $0 == key }
+            self.canvasOrder.append(key)
+            while self.canvasOrder.count > MainWindow.maxCanvases {
+                let oldest = self.canvasOrder.removeFirst()
+                self.canvases.removeValue(forKey: oldest)?.stop()
+            }
+            server.start(project: dir, checkExisting: false) { [weak self] result in
                 slow.cancel()
                 guard let self, mine == self.ticket else { return }
                 switch result {

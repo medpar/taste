@@ -21,19 +21,24 @@ final class Server {
     /// The canvas that already runs for this project, if one does. `taste open` starts one before it opens the app,
     /// so the app has nothing to read from the project folder itself.
     static func running(project: URL, done: @escaping (URL?) -> Void) {
-        let wanted = [project.appendingPathComponent("taste"), project].map { $0.resolvingSymlinksInPath().path }
-        guard let data = try? Data(contentsOf: registry),
-              let all = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]],
-              let (root, entry) = all.first(where: { wanted.contains(URL(fileURLWithPath: $0.key).resolvingSymlinksInPath().path) }),
-              let port = entry["port"] as? Int, let pid = entry["pid"] as? Int, pid > 0, kill(pid_t(pid), 0) == 0,
-              let url = URL(string: "http://127.0.0.1:\(port)")
-        else { return done(nil) }
-        var request = URLRequest(url: url.appendingPathComponent("api/ping"))
-        request.timeoutInterval = 1.5
-        URLSession.shared.dataTask(with: request) { data, _, _ in
-            let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            DispatchQueue.main.async { done(body?["root"] as? String == root ? url : nil) }
-        }.resume()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let wanted = [project.appendingPathComponent("taste"), project].map { $0.resolvingSymlinksInPath().path }
+            guard let data = try? Data(contentsOf: registry),
+                  let all = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]],
+                  let (root, entry) = all.first(where: { wanted.contains(URL(fileURLWithPath: $0.key).resolvingSymlinksInPath().path) }),
+                  let port = entry["port"] as? Int, let pid = entry["pid"] as? Int, pid > 0, kill(pid_t(pid), 0) == 0,
+                  let url = URL(string: "http://127.0.0.1:\(port)")
+            else {
+                DispatchQueue.main.async { done(nil) }
+                return
+            }
+            var request = URLRequest(url: url.appendingPathComponent("api/ping"))
+            request.timeoutInterval = 1.5
+            URLSession.shared.dataTask(with: request) { data, _, _ in
+                let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                DispatchQueue.main.async { done(body?["root"] as? String == root ? url : nil) }
+            }.resume()
+        }
     }
 
     /// Where node and the Taste CLI live. Written into Info.plist when the app is built.
@@ -61,8 +66,12 @@ final class Server {
         }
     }
 
-    func start(project: URL, done: @escaping (Result<URL, Failure>) -> Void) {
+    func start(project: URL, checkExisting: Bool = true, done: @escaping (Result<URL, Failure>) -> Void) {
         let finish = once(done)
+        if !checkExisting {
+            launch(["serve", "--project", project.path, "--port", "0", "--exit-with-parent"], in: project, finish: finish)
+            return
+        }
         Server.running(project: project) { [weak self] url in
             if let url { return finish(.success(url)) }
             self?.launch(["serve", "--project", project.path, "--port", "0", "--exit-with-parent"], in: project, finish: finish)
@@ -72,6 +81,14 @@ final class Server {
     /// The dashboard. `seed` lists projects the app opened before Taste kept a list of them.
     func startHome(seed: [String], done: @escaping (Result<URL, Failure>) -> Void) {
         launch(["home", "--no-open", "--port", "0", "--exit-with-parent"] + seed.flatMap { ["--add", $0] }, in: URL(fileURLWithPath: NSHomeDirectory()), finish: once(done))
+    }
+
+    /// Runs a short command of the CLI off the main thread, such as `init`, and answers on the main queue.
+    static func runAsync(_ arguments: [String], in folder: URL, done: @escaping (Result<String, Failure>) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = run(arguments, in: folder)
+            DispatchQueue.main.async { done(result) }
+        }
     }
 
     /// Runs a short command of the CLI, such as `init`, and answers with what it printed.
@@ -135,7 +152,10 @@ final class Server {
             }
             if found != nil {
                 self.buffer.removeAll(keepingCapacity: false)
-                handle.readabilityHandler = nil
+                // Keep draining stdout so the child Node process never blocks on a full 64 KB pipe buffer.
+                handle.readabilityHandler = { h in
+                    if h.availableData.isEmpty { h.readabilityHandler = nil }
+                }
             } else if self.buffer.count > 65536 {
                 self.buffer.removeFirst(self.buffer.count - 16384)
             }
@@ -179,6 +199,10 @@ final class Server {
     func stop() {
         outputPipe?.fileHandleForReading.readabilityHandler = nil
         errorsPipe?.fileHandleForReading.readabilityHandler = nil
+        try? outputPipe?.fileHandleForReading.close()
+        try? errorsPipe?.fileHandleForReading.close()
+        outputPipe = nil
+        errorsPipe = nil
         guard let process else { return }
         try? input.fileHandleForWriting.close()
         if process.isRunning { process.terminate() }

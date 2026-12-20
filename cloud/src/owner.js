@@ -50,7 +50,7 @@ export function applyPut(room, m) {
   } finally {
     room.writer = 'people';
   }
-  uploadDone(room);
+  if (!m.more) uploadDone(room);
   return { t: 'ack', id: m.id, conflicts };
 }
 
@@ -141,5 +141,7 @@ async function destroy(room) {
   room.sql.exec('DELETE FROM chunks; DELETE FROM files; DELETE FROM meta;');
   mountDisk(room.repo, [], { load: () => null, write: () => {}, remove: () => {} });
   room.taste = null;
+  room._summary = null;
+  room._tokensCss = null;
   return { ok: true };
 }

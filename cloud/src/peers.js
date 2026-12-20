@@ -19,6 +19,19 @@ export class Peers {
   constructor(state, room) {
     this.state = state;
     this.room = room;
+    // Ephemeral presence (cursor, viewport, selection) stays in RAM so 60Hz pointer moves
+    // do not call ws.serializeAttachment() on every packet; identity persists across hibernation.
+    this.live = new Map();
+  }
+
+  stateOf(ws) {
+    let s = this.live.get(ws);
+    if (!s) {
+      const a = ws.deserializeAttachment() || {};
+      s = { page: a.page ?? null, x: a.x ?? null, y: a.y ?? null, sel: a.sel || [], view: a.view ?? null };
+      this.live.set(ws, s);
+    }
+    return s;
   }
 
   /** `user`, when the person signed in: their account's name, colour and picture, which they cannot change here. */
@@ -26,27 +39,38 @@ export class Peers {
     if (request.headers.get('upgrade') !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
     const host = role === 'owner' && new URL(request.url).searchParams.get('host') === '1';
     const [client, server] = Object.values(new WebSocketPair());
-    const me = { id: crypto.randomUUID().slice(0, 8), role, host, name: '', color: '', pic: null, user: user ? { name: user.name, color: user.color, pic: user.pic } : null, page: null, x: null, y: null, sel: [], view: null };
+    const me = { id: crypto.randomUUID().slice(0, 8), role, host, name: '', color: '', pic: null, user: user ? { name: user.name, color: user.color, pic: user.pic } : null };
     this.state.acceptWebSocket(server, [host ? 'host' : 'peer', role]);
     server.serializeAttachment(me);
+    this.live.set(server, { page: null, x: null, y: null, sel: [], view: null });
     const t = this.room.taste;
     send(server, { t: 'welcome', id: me.id, role, peers: this.list(), working: t ? [...t.working.keys()] : [] });
     return new Response(null, { status: 101, webSocket: client });
   }
 
   list(except) {
-    return this.state
-      .getWebSockets('peer')
-      .filter((ws) => ws !== except)
-      .map((ws) => ws.deserializeAttachment())
-      .filter((p) => p.name)
-      .map(({ id, name, color, pic, role, page, x, y, sel, view }) => ({ id, name, color, pic, role, page, x, y, sel, view }));
+    const out = [];
+    for (const ws of this.state.getWebSockets('peer')) {
+      if (ws === except) continue;
+      const p = ws.deserializeAttachment();
+      if (!p?.name) continue;
+      const s = this.stateOf(ws);
+      out.push({ id: p.id, name: p.name, color: p.color, pic: p.pic, role: p.role, page: s.page, x: s.x, y: s.y, sel: s.sel, view: s.view });
+    }
+    return out;
   }
 
   /** Taste's own events (change, working, agent…) to everyone looking. */
-  broadcast(evt, except) {
+  broadcast(evt, except, onlyPage = null) {
     const line = JSON.stringify(evt);
-    for (const ws of this.state.getWebSockets('peer')) if (ws !== except) send(ws, line);
+    for (const ws of this.state.getWebSockets('peer')) {
+      if (ws === except) continue;
+      if (onlyPage) {
+        const peerPage = this.live.get(ws)?.page;
+        if (peerPage && peerPage !== onlyPage) continue;
+      }
+      send(ws, line);
+    }
   }
 
   toOwner(m) {
@@ -76,26 +100,28 @@ export class Peers {
       return this.peersChanged();
     }
     if (!me.name) return;
+    const s = this.stateOf(ws);
     if (m.t === 'move') {
-      Object.assign(me, { page: clean(m.page, 120), x: +m.x || 0, y: +m.y || 0 });
-      ws.serializeAttachment(me);
-      return this.broadcast({ t: 'move', id: me.id, page: me.page, x: me.x, y: me.y }, ws);
+      s.page = clean(m.page, 120);
+      s.x = +m.x || 0;
+      s.y = +m.y || 0;
+      return this.broadcast({ t: 'move', id: me.id, page: s.page, x: s.x, y: s.y }, ws, s.page);
     }
     if (m.t === 'gone') {
-      Object.assign(me, { x: null, y: null });
-      ws.serializeAttachment(me);
-      return this.broadcast({ t: 'move', id: me.id, page: me.page, x: null, y: null }, ws);
+      s.x = null;
+      s.y = null;
+      return this.broadcast({ t: 'move', id: me.id, page: s.page, x: null, y: null }, ws);
     }
     if (m.t === 'sel') {
-      Object.assign(me, { page: clean(m.page, 120), sel: (Array.isArray(m.sel) ? m.sel : []).slice(0, 50).map((s) => clean(s, 200)) });
-      ws.serializeAttachment(me);
-      return this.broadcast({ t: 'sel', id: me.id, page: me.page, sel: me.sel }, ws);
+      s.page = clean(m.page, 120);
+      s.sel = (Array.isArray(m.sel) ? m.sel : []).slice(0, 50).map((x) => clean(x, 200));
+      return this.broadcast({ t: 'sel', id: me.id, page: s.page, sel: s.sel }, ws);
     }
     if (m.t === 'view') {
       const v = m.view || {};
-      me.view = { page: clean(v.page, 120), x: +v.x || 0, y: +v.y || 0, z: +v.z || 1, w: +v.w || 0, h: +v.h || 0 };
-      ws.serializeAttachment(me);
-      return this.broadcast({ t: 'view', id: me.id, view: me.view }, ws);
+      s.page = clean(v.page, 120);
+      s.view = { page: s.page, x: +v.x || 0, y: +v.y || 0, z: +v.z || 1, w: +v.w || 0, h: +v.h || 0 };
+      return this.broadcast({ t: 'view', id: me.id, view: s.view }, ws);
     }
   }
 
@@ -118,6 +144,7 @@ export class Peers {
   }
 
   closed(ws) {
+    this.live.delete(ws);
     try {
       ws.close(1000, 'bye');
     } catch {}

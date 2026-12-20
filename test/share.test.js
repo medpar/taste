@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { denied } from '../cloud/src/roles.js';
+import * as memfs from '../cloud/src/memfs.js';
 import { assetFiles, isSynced, mergeComment, plan, syncedFiles } from '../src/core/share.js';
 import { tempProject } from './helpers.js';
 
@@ -68,4 +69,37 @@ test('a comment link comments; what needs the owner’s computer stays there', (
   assert.equal(denied('edit', 'PUT /api/layout'), null);
   assert.match(denied('edit', 'POST /api/shot'), /owner/);
   assert.match(denied('owner', 'DELETE /api/share'), /owner/);
+});
+
+test('cloud memfs tracks monotonic inodes, indexed directories, and clean renames/removals', () => {
+  const backing = new Map();
+  const prefix = '/test-room/repo';
+  memfs.mountDisk(prefix, [[`${prefix}/taste/pages/app/a.html`, 4, 1000]], {
+    load: (p) => backing.get(p) || Buffer.from('<p/>'),
+    write: (p, buf) => backing.set(p, Buffer.from(buf)),
+    remove: (p) => backing.delete(p),
+  });
+  const a = `${prefix}/taste/pages/app/a.html`;
+  const st1 = memfs.statSync(a);
+  assert.ok(st1.ino > 0 && st1.isFile());
+  assert.equal(memfs.statSync(`${prefix}/taste/pages`).isDirectory(), true);
+  assert.deepEqual(memfs.readdirSync(`${prefix}/taste/pages`), ['app']);
+
+  // Overwriting bumps `ino` even within the same millisecond so stat caches always invalidate.
+  memfs.writeFileSync(a, '<h1>hi</h1>');
+  const st2 = memfs.statSync(a);
+  assert.ok(st2.ino > st1.ino);
+  assert.equal(memfs.readFileSync(a, 'utf8'), '<h1>hi</h1>');
+
+  const b = `${prefix}/taste/pages/app/b.html`;
+  memfs.renameSync(a, b);
+  assert.equal(memfs.existsSync(a), false);
+  assert.deepEqual(memfs.readdirSync(`${prefix}/taste/pages/app`), ['b.html']);
+  const entries = memfs.readdirSync(`${prefix}/taste/pages`, { withFileTypes: true });
+  assert.equal(entries[0].isDirectory(), true);
+
+  memfs.mkdirSync(`${prefix}/taste/pages`);
+  memfs.rmSync(`${prefix}/taste/pages/app`, { recursive: true });
+  assert.equal(memfs.existsSync(`${prefix}/taste/pages/app`), false);
+  assert.deepEqual(memfs.readdirSync(`${prefix}/taste/pages`), []);
 });

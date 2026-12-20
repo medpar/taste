@@ -57,13 +57,16 @@ async function asset(env, request, p) {
   return new Response(res.body, { status: res.status, headers: { ...Object.fromEntries(res.headers), 'cache-control': 'no-cache' } });
 }
 
+let cachedIndexHtml = null;
+let cachedFrameAgent = null;
+
 /** Taste's canvas, told it is a shared copy and what this link may do. */
 async function canvas(env, request, info, link) {
-  const html = await (await env.ASSETS.fetch(new URL('/index.html', request.url))).text();
+  if (!cachedIndexHtml) cachedIndexHtml = await (await env.ASSETS.fetch(new URL('/index.html', request.url))).text();
   const here = `/s/${link.room}${link.key}/`;
   const meta = { role: info.role, project: info.name, owner: info.owner, link: here, ready: info.ready, invited: info.invited, user: info.user, signIn: accessReady(env) || env.AUTH_DEV === '1' ? `/auth?to=${encodeURIComponent(here)}` : null };
   const head = `<meta name="taste-cloud" content="${esc(JSON.stringify(meta))}">`;
-  return new Response(html.replace('<head>', `<head>\n${head}`), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PRIVATE } });
+  return new Response(cachedIndexHtml.replace('<head>', `<head>\n${head}`), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PRIVATE } });
 }
 
 const bytes = (s) => new TextEncoder().encode(s);
@@ -118,10 +121,18 @@ async function route(request, env, url) {
   if (p === '/auth' && request.method === 'GET') return signIn(request, env, url);
   if (p === '/account' || p.startsWith('/account/')) return account(request, env, url);
   if (p.startsWith('/a/')) return picture(env, p.slice(3));
-  // The script every screen loads to answer the canvas: the same for every room.
+  // The script every screen loads to answer the canvas: the same for every room, cached per isolate.
   if (p === '/frame-agent.js' || p.endsWith('/frame-agent.js')) {
-    const parts = await Promise.all(FRAME_SCRIPTS.map((f) => env.ASSETS.fetch(new URL(`/js/frame/${f}`, request.url)).then((r) => r.text())));
-    return new Response(parts.join('\n'), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' } });
+    if (!cachedFrameAgent) {
+      const parts = await Promise.all(FRAME_SCRIPTS.map((f) => env.ASSETS.fetch(new URL(`/js/frame/${f}`, request.url)).then((r) => r.text())));
+      const body = parts.join('\n');
+      const digest = await crypto.subtle.digest('SHA-256', bytes(body));
+      const etag = `"fa-${[...new Uint8Array(digest).slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
+      cachedFrameAgent = { body, etag };
+    }
+    const headers = { 'access-control-allow-origin': '*', 'cache-control': 'no-cache', etag: cachedFrameAgent.etag };
+    if (request.headers.get('if-none-match') === cachedFrameAgent.etag) return new Response(null, { status: 304, headers });
+    return new Response(cachedFrameAgent.body, { headers: { 'content-type': 'text/javascript; charset=utf-8', ...headers } });
   }
   const link = linkOf(request, url);
   if (!link) return text('Not found', 404);

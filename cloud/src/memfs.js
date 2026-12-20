@@ -7,25 +7,21 @@ import path from 'node:path';
  * through to the Durable Object's storage. The Worker's bundle aliases
  * `node:fs` to this module, so the core runs unchanged.
  *
- * Folders are implied by the files in them, as in object storage, plus the
- * ones made empty with mkdirSync.
+ * Directories are indexed in `dirChildren` for O(1) `isDir` and O(children)
+ * `readdirSync`, each file carries a monotonic `ino` so Taste's stat caches
+ * stay active, and loaded binary buffers are evicted LRU to stay well within
+ * the Worker's 128 MB isolate memory limit.
  */
 
-const files = new Map(); // abs path -> { data: Buffer | null, size, mtime }
-const dirs = new Set(['/']);
+const files = new Map(); // abs path -> { data: Buffer | null, size, mtime, ino }
+const dirChildren = new Map([['/', new Set()]]); // dir path -> Set<child basename>
+const explicitDirs = new Set(['/']);
 const mounts = new Map(); // prefix -> { load, write, remove }
 
-/**
- * Gives a room its part of the disk, `prefix`, filled from storage, and says
- * where its writes go. Several rooms can share one isolate, each under its own
- * prefix. `list` is [path, size, mtime][], with paths inside the prefix.
- */
-export function mountDisk(prefix, list, hooks) {
-  for (const k of [...files.keys()]) if (k.startsWith(prefix + '/')) files.delete(k);
-  for (const [p, size, mtime] of list) files.set(norm(p), { data: null, size, mtime });
-  mkdirSync(prefix);
-  mounts.set(prefix, hooks);
-}
+let nextIno = 1;
+const loadedData = new Map(); // abs path -> bytes currently held in f.data
+let loadedBytes = 0;
+const MAX_LOADED_BYTES = 32 << 20; // 32 MB cap on cached buffers backed by storage
 
 const none = { load: () => null, write: () => {}, remove: () => {} };
 const hooksOf = (p) => {
@@ -33,27 +29,139 @@ const hooksOf = (p) => {
   return none;
 };
 
+const norm = (p) => path.posix.resolve('/', String(p));
+const fail = (code, p) => Object.assign(new Error(`${code}: ${p}`), { code, path: p });
+
+function linkDir(d) {
+  if (dirChildren.has(d)) return;
+  dirChildren.set(d, new Set());
+  if (d === '/') return;
+  const parent = path.posix.dirname(d);
+  const name = path.posix.basename(d);
+  linkDir(parent);
+  dirChildren.get(parent).add(name);
+}
+
+function pruneDir(d) {
+  let cur = d;
+  while (cur !== '/') {
+    const kids = dirChildren.get(cur);
+    if (!kids || kids.size > 0 || explicitDirs.has(cur)) break;
+    dirChildren.delete(cur);
+    const parent = path.posix.dirname(cur);
+    dirChildren.get(parent)?.delete(path.posix.basename(cur));
+    cur = parent;
+  }
+}
+
+function untrackData(p) {
+  const bytes = loadedData.get(p);
+  if (bytes !== undefined) {
+    loadedBytes -= bytes;
+    loadedData.delete(p);
+  }
+}
+
+function trackData(p, f) {
+  if (!f.data || p.includes('.tmp-') || hooksOf(p) === none) return;
+  untrackData(p);
+  loadedData.set(p, f.data.length);
+  loadedBytes += f.data.length;
+  if (loadedBytes > MAX_LOADED_BYTES) {
+    for (const [k, bytes] of loadedData) {
+      if (loadedBytes <= MAX_LOADED_BYTES) break;
+      if (k === p) continue;
+      loadedData.delete(k);
+      loadedBytes -= bytes;
+      const entry = files.get(k);
+      if (entry) entry.data = null;
+    }
+  }
+}
+
+function setFile(p, entry) {
+  const existed = files.has(p);
+  untrackData(p);
+  files.set(p, entry);
+  if (!existed) {
+    const parent = path.posix.dirname(p);
+    linkDir(parent);
+    dirChildren.get(parent).add(path.posix.basename(p));
+  }
+  trackData(p, entry);
+}
+
+function delFile(p) {
+  if (!files.delete(p)) return false;
+  untrackData(p);
+  const parent = path.posix.dirname(p);
+  if (!dirChildren.has(p)) dirChildren.get(parent)?.delete(path.posix.basename(p));
+  pruneDir(parent);
+  return true;
+}
+
+function collectUnder(p, outFiles = [], outDirs = []) {
+  if (files.has(p)) {
+    outFiles.push(p);
+    return { outFiles, outDirs };
+  }
+  const kids = dirChildren.get(p);
+  if (!kids) return { outFiles, outDirs };
+  outDirs.push(p);
+  const pre = p === '/' ? '/' : p + '/';
+  for (const name of kids) {
+    const child = pre + name;
+    if (files.has(child)) outFiles.push(child);
+    if (dirChildren.has(child)) collectUnder(child, outFiles, outDirs);
+  }
+  return { outFiles, outDirs };
+}
+
+/**
+ * Gives a room its part of the disk, `prefix`, filled from storage, and says
+ * where its writes go. Several rooms can share one isolate, each under its own
+ * prefix. `list` is [path, size, mtime][], with paths inside the prefix.
+ */
+export function mountDisk(prefix, list, hooks) {
+  prefix = norm(prefix);
+  const { outFiles, outDirs } = collectUnder(prefix);
+  for (const k of outFiles) delFile(k);
+  for (const d of outDirs) explicitDirs.delete(d);
+  for (let i = outDirs.length - 1; i >= 0; i--) pruneDir(outDirs[i]);
+  mounts.set(prefix, hooks);
+  mkdirSync(prefix);
+  for (const [p, size, mtime] of list) setFile(norm(p), { data: null, size, mtime, ino: ++nextIno });
+}
+
 /** Writes a file without telling the hooks: for what storage already holds. */
 export function putQuiet(p, data, mtime = Date.now()) {
   const buf = Buffer.from(data);
-  files.set(norm(p), { data: buf, size: buf.length, mtime });
+  setFile(norm(p), { data: buf, size: buf.length, mtime, ino: ++nextIno });
 }
 
-export const diskFiles = (prefix) => [...files.keys()].filter((k) => k.startsWith(prefix + '/'));
+export const diskFiles = (prefix) => collectUnder(norm(prefix)).outFiles;
 
-const norm = (p) => path.posix.resolve('/', String(p));
-const fail = (code, p) => Object.assign(new Error(`${code}: ${p}`), { code, path: p });
-const isDir = (p) => {
-  if (dirs.has(p)) return true;
-  const pre = p.endsWith('/') ? p : p + '/';
-  for (const k of files.keys()) if (k.startsWith(pre)) return true;
-  return false;
-};
-const content = (p, f) => (f.data ??= Buffer.from(hooksOf(p).load(p) || new Uint8Array(0)));
+const isDir = (p) => dirChildren.has(p);
+function content(p, f) {
+  if (f.data) {
+    // Touch in LRU order when backed by storage.
+    if (loadedData.has(p)) {
+      const b = loadedData.get(p);
+      loadedData.delete(p);
+      loadedData.set(p, b);
+    }
+    return f.data;
+  }
+  f.data = Buffer.from(hooksOf(p).load(p) || new Uint8Array(0));
+  trackData(p, f);
+  return f.data;
+}
+
 const stats = (file, f) => ({
   isFile: () => file,
   isDirectory: () => !file,
   isSymbolicLink: () => false,
+  ino: f ? f.ino : 0,
   size: f ? f.size : 0,
   mtimeMs: f ? f.mtime : 0,
   mtime: new Date(f ? f.mtime : 0),
@@ -97,7 +205,7 @@ export function writeFileSync(p, data, opts) {
   p = norm(p);
   const enc = typeof opts === 'string' ? opts : opts?.encoding;
   const buf = typeof data === 'string' ? Buffer.from(data, enc || 'utf8') : Buffer.from(data.buffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data);
-  files.set(p, { data: buf, size: buf.length, mtime: Date.now() });
+  setFile(p, { data: buf, size: buf.length, mtime: Date.now(), ino: ++nextIno });
   // Taste writes a temporary file and renames it: only the final name is stored.
   if (!p.includes('.tmp-')) hooksOf(p).write(p, buf);
 }
@@ -109,45 +217,42 @@ export function appendFileSync(p, data) {
 
 export function mkdirSync(p) {
   p = norm(p);
-  for (let d = p; d !== '/'; d = path.posix.dirname(d)) dirs.add(d);
+  linkDir(p);
+  for (let d = p; d !== '/'; d = path.posix.dirname(d)) explicitDirs.add(d);
 }
 
 export function readdirSync(p, opts) {
   p = norm(p);
-  if (!isDir(p)) throw fail(files.has(p) ? 'ENOTDIR' : 'ENOENT', p);
-  const pre = p === '/' ? '/' : p + '/';
-  const seen = new Map();
-  for (const k of [...files.keys(), ...dirs]) {
-    if (!k.startsWith(pre) || k === p) continue;
-    const [name, ...rest] = k.slice(pre.length).split('/');
-    if (name) seen.set(name, seen.get(name) || rest.length > 0 || dirs.has(k));
-  }
-  const names = [...seen.keys()].sort();
+  const kids = dirChildren.get(p);
+  if (!kids) throw fail(files.has(p) ? 'ENOTDIR' : 'ENOENT', p);
+  const names = [...kids].sort();
   if (!opts?.withFileTypes) return names;
+  const pre = p === '/' ? '/' : p + '/';
   return names.map((name) => {
-    const dir = seen.get(name) && !files.has(pre + name);
+    const dir = dirChildren.has(pre + name) && !files.has(pre + name);
     return { name, parentPath: p, path: p, isFile: () => !dir, isDirectory: () => dir, isSymbolicLink: () => false };
   });
 }
 
-function under(p) {
-  const pre = p + '/';
-  return [...files.keys()].filter((k) => k === p || k.startsWith(pre));
-}
-
 export function rmSync(p, opts = {}) {
   p = norm(p);
-  const list = files.has(p) ? [p] : under(p);
-  if (!list.length && !dirs.has(p)) {
+  if (files.has(p)) {
+    delFile(p);
+    hooksOf(p).remove(p);
+    return;
+  }
+  if (!dirChildren.has(p)) {
     if (opts.force) return;
     throw fail('ENOENT', p);
   }
-  if (!files.has(p) && list.length && !opts.recursive) throw fail('ENOTEMPTY', p);
-  for (const k of list) {
-    files.delete(k);
+  const { outFiles, outDirs } = collectUnder(p);
+  if (outFiles.length && !opts.recursive) throw fail('ENOTEMPTY', p);
+  for (const k of outFiles) {
+    delFile(k);
     hooksOf(k).remove(k);
   }
-  for (const d of [...dirs]) if (d === p || d.startsWith(p + '/')) dirs.delete(d);
+  for (const d of outDirs) explicitDirs.delete(d);
+  for (let i = outDirs.length - 1; i >= 0; i--) pruneDir(outDirs[i]);
 }
 export const unlinkSync = (p) => rmSync(p);
 export const rmdirSync = (p, opts) => rmSync(p, { ...opts, recursive: true });
@@ -157,17 +262,18 @@ export function renameSync(from, to) {
   to = norm(to);
   if (files.has(from)) {
     const buf = content(from, files.get(from));
-    files.delete(from);
+    delFile(from);
     if (!from.includes('.tmp-')) hooksOf(from).remove(from);
-    files.set(to, { data: buf, size: buf.length, mtime: Date.now() });
+    setFile(to, { data: buf, size: buf.length, mtime: Date.now(), ino: ++nextIno });
     hooksOf(to).write(to, buf);
     return;
   }
-  const list = under(from);
-  if (!list.length && !dirs.has(from)) throw fail('ENOENT', from);
-  for (const k of list) renameSync(k, to + k.slice(from.length));
+  if (!dirChildren.has(from)) throw fail('ENOENT', from);
+  const { outFiles, outDirs } = collectUnder(from);
+  for (const k of outFiles) renameSync(k, to + k.slice(from.length));
   mkdirSync(to);
-  for (const d of [...dirs]) if (d === from || d.startsWith(from + '/')) dirs.delete(d);
+  for (const d of outDirs) explicitDirs.delete(d);
+  for (let i = outDirs.length - 1; i >= 0; i--) pruneDir(outDirs[i]);
 }
 
 export function copyFileSync(from, to) {
@@ -178,7 +284,7 @@ export function cpSync(from, to) {
   from = norm(from);
   to = norm(to);
   if (files.has(from)) return copyFileSync(from, to);
-  for (const k of under(from)) copyFileSync(k, to + k.slice(from.length));
+  for (const k of collectUnder(from).outFiles) copyFileSync(k, to + k.slice(from.length));
   mkdirSync(to);
 }
 

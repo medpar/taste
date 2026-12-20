@@ -73,18 +73,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         w.show()
     }
 
-    /// Adds a taste folder to a project, the way `taste init` does. Answers whether it did.
-    private func create(in dir: URL) -> Bool {
-        switch Server.run(["init", "--project", dir.path], in: dir) {
-        case .success:
-            return true
-        case .failure(let failure):
-            let alert = NSAlert()
-            alert.messageText = "Taste could not add a taste folder to \(dir.lastPathComponent)"
-            alert.informativeText = failure.message
-            alert.runModal()
-            return false
+    /// Adds a taste folder to a project off the main thread, the way `taste init` does.
+    private func create(in dir: URL, done: @escaping (Bool) -> Void) {
+        Server.runAsync(["init", "--project", dir.path], in: dir) { result in
+            switch result {
+            case .success:
+                done(true)
+            case .failure(let failure):
+                let alert = NSAlert()
+                alert.messageText = "Taste could not add a taste folder to \(dir.lastPathComponent)"
+                alert.informativeText = failure.message
+                alert.runModal()
+                done(false)
+            }
         }
+    }
+
+    private func openReady(_ dir: URL, page: String?) {
+        let w = window()
+        w.show(project: dir, page: page)
+        w.show()
+        recents = [dir.path] + recents.filter { $0 != dir.path }
     }
 
     /// Shows a project in the window, in place of what was there: on `page`, or where it was.
@@ -99,12 +108,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.informativeText = "Taste keeps a project's designs in a taste folder inside it, which you commit with your code."
             alert.addButton(withTitle: "Add a Taste Folder")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn, create(in: dir) else { return }
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            create(in: dir) { [weak self] ok in
+                if ok { self?.openReady(dir, page: page) }
+            }
+            return
         }
-        let w = window()
-        w.show(project: dir, page: page)
-        w.show()
-        recents = [dir.path] + recents.filter { $0 != dir.path }
+        openReady(dir, page: page)
     }
 
     private func pickFolder(message: String, prompt: String) -> URL? {
@@ -124,7 +134,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// A design for a project: the folder gets a taste folder if it has none, then opens.
     @objc func newDesign(_ sender: Any?) {
         guard let url = pickFolder(message: "Choose the project to design for. Taste adds a taste folder to it.", prompt: "Create") else { return }
-        if !hasTaste(url.path), !create(in: url) { return }
+        if !hasTaste(url.path) {
+            create(in: url) { [weak self] ok in
+                if ok { self?.open(url) }
+            }
+            return
+        }
         open(url)
     }
 
