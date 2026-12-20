@@ -116,9 +116,13 @@ const PATHS = {
 };
 PATHS.noteItem = PATHS.note;
 
+/** An icon as SVG markup, for pages written as text (the relay's own pages). */
+export const svg = (name, size = 16) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size <= 12 ? 2.25 : 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
+
 export function icon(name, size = 16) {
   const span = document.createElement('span');
   span.style.display = 'contents';
-  span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size <= 12 ? 2.25 : 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;
+  span.innerHTML = svg(name, size);
   return span.firstChild;
 }

@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { existsSync, mountDisk, readFileSync, statSync } from './memfs.js';
-import { loadProject } from '../../src/core/project.js';
+import { isFrame, loadProject, scan } from '../../src/core/project.js';
 import { listComments } from '../../src/core/comments.js';
 import { toCss } from '../../src/core/tokens/export.js';
 import { allTokens } from '../../src/core/tokens/store.js';
@@ -167,6 +167,31 @@ export class Room extends DurableObject {
     if (!t) return text('This project is on its way: it appears once its owner’s Taste has uploaded it.', 503);
     if (rest.startsWith('/api/')) return this.api(request, role, rest, url, t, user);
     return this.serve(request, rest, url, t);
+  }
+
+  /**
+   * The project as the relay's front page shows it, like Taste's own
+   * dashboard: its size, open comments, when it changed and a cover. The
+   * cover is a path below the room's link: the first screen's thumbnail, or
+   * else the first image, since a moodboard has no screens yet.
+   */
+  summary() {
+    const t = this.project();
+    if (!t) return { ready: false };
+    const pages = scan(t.project);
+    const items = pages.flatMap((p) => p.items);
+    const shot = (id) => statSync(t.shooter.file(id), { throwIfNoEntry: false });
+    const frame = items.find((it) => isFrame(it.kind) && shot(it.id));
+    const image = !frame && items.find((it) => it.kind === 'image');
+    const edited = Math.max(0, ...items.map((it) => it.mtime || 0));
+    return {
+      ready: true,
+      pages: pages.length,
+      screens: items.filter((it) => isFrame(it.kind)).length,
+      comments: listComments(t.project, { status: 'open' }).length,
+      edited: edited ? new Date(edited).toISOString() : null,
+      cover: frame ? `shot/${encodeURI(frame.id)}.webp?v=${Math.round(shot(frame.id).mtimeMs)}` : image ? `file/${encodeURI(image.id)}?v=${image.mtime}` : null,
+    };
   }
 
   /** Rooms made before accounts do not know their own name: the link says it. */

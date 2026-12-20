@@ -78,7 +78,8 @@ Point a canvas at `http://127.0.0.1:8787` with the key `local-dev-key`.
 | `src/worker.js` | Routes links (`/s/<room><key>/`) to their room; serves the canvas UI from `../ui`. |
 | `src/room.js` | The Durable Object: the project's files, its API, its frames. |
 | `src/owner.js` | What the owner's Taste asks of its room: files in batches on its socket (or by HTTP when big), new links, a new name, removal. |
-| `src/home.js` | The relay's front page: your projects and the ones shared with you, once signed in. |
+| `src/home.js` | The relay's front page: your projects and the ones shared with you, once signed in, each with what its room says about it (`Room.summary`). |
+| `src/home-page.js` | Its markup: Taste's own dashboard, drawn with the same stylesheets from `../ui`. |
 | `src/peers.js` | Who is here: pointers, selections, views, the agent's working marks. |
 | `src/roles.js` | What a comment link and an edit link may do. |
 | `src/auth.js` | Signing in through Access, sessions, the account API, pictures. |
