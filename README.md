@@ -102,6 +102,9 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 - **Tabs across projects.** Every page you open gets a tab, from any
   project, in one window: move between a redesign and the live app, or
   between two projects, with a click.
+- **Side by side.** Drag a tab to the side of the canvas, or choose Open to
+  the side, and work on up to four pages at once, from one project or
+  several, each pane a whole canvas you can resize.
 - **Share and work together.** Send a comment link or an edit link. People
   see the canvas live with everyone's pointers, comment and edit, also while
   your computer is off, and their changes come back to your files. It runs on

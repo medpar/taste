@@ -48,6 +48,17 @@ the tab row (kept in `~/.taste/tabs.json`, served by every canvas at
 `/api/home/tabs`) asks the app to show a project, and the app finds or
 starts its canvas. In a browser the same tab goes to that canvas's address.
 
+Tabs side by side (a split) show on `/split`, which every server serves like
+`/home`: the page draws the tab row and puts each pane's canvas in a frame,
+at the address `/api/home/open` gives for its project, with `?pane=1`. A
+canvas in a pane draws no row. It tells the host page by `postMessage`
+which page it shows and when it is clicked, and hands it what its row would
+have done (go to a tab, close one, step); the host is the only page that
+writes the row while a split is on screen. The host accepts messages only
+from its own frames, and a canvas takes the pane role only under a page
+served by this machine. Frames are never moved in the page, which would
+reload them: the panes' order is CSS `order`.
+
 ## How a screen gets on the canvas
 
 ```

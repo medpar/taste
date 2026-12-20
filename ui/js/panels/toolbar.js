@@ -111,10 +111,10 @@ function render() {
       {},
       avatars(),
       shareButton(),
-      CLOUD || S.interact ? null : h('button.btn', { onclick: sync, disabled: syncing, title: 'Capture the live screens again and flag what changed' }, icon('sync'), syncing ? 'Syncing' : 'Sync'),
+      CLOUD || S.interact ? null : h('button.btn', { onclick: sync, disabled: syncing, 'aria-label': syncing ? 'Syncing' : 'Sync', title: 'Capture the live screens again and flag what changed' }, icon('sync'), h('span.btn-label', {}, syncing ? 'Syncing' : 'Sync')),
       S.interact
-        ? h('button.btn.btn-line.btn-exit', { onclick: () => leaveInteract(), title: 'Back to editing  Esc' }, icon('stop', 12), 'Exit preview')
-        : h('button.btn', { onclick: previewSomething, disabled: !canPreview(), title: canPreview() ? 'Preview the selected screen: scroll and click through it as in a browser  P' : 'No screen on this page to preview' }, icon('play', 12), 'Preview'),
+        ? h('button.btn.btn-line.btn-exit', { onclick: () => leaveInteract(), 'aria-label': 'Exit preview', title: 'Back to editing  Esc' }, icon('stop', 12), h('span.btn-label', {}, 'Exit preview'))
+        : h('button.btn', { onclick: previewSomething, disabled: !canPreview(), 'aria-label': 'Preview', title: canPreview() ? 'Preview the selected screen: scroll and click through it as in a browser  P' : 'No screen on this page to preview' }, icon('play', 12), h('span.btn-label', {}, 'Preview')),
       S.interact ? null : h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  ⇧R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
       zoomLabel,
       h('button.icon-btn', { title: 'Panel  ⇧⌘\\', 'aria-label': 'Toggle panel', 'aria-pressed': String(!app.classList.contains('no-right')), onclick: () => (toggleSide('right'), render()) }, icon('right')),

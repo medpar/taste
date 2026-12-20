@@ -30,13 +30,36 @@ goes back to your designs.
 
 The row is kept for this computer in `~/.taste/tabs.json`, so every canvas
 shows the same tabs. A tab of another project loads that project's canvas
-in the same window, starting it if it is not running.
+in the same window, starting it if it is not running. Drag a tab along the
+row to move it.
 
 In the Mac app everything happens in one window: opening a design replaces
 your designs with its canvas, and the grid brings them back. The tab row is
 the title bar (drag it to move the window). <kbd>⌘W</kbd> closes the tab,
 <kbd>⇧⌘W</kbd> the window, and <kbd>⌃Tab</kbd> <kbd>⌃⇧Tab</kbd> move between
 tabs; a browser keeps those keys for its own tabs.
+
+## Side by side
+
+Two to four tabs can share the window, from one project or several, each
+pane a whole canvas with its own toolbar and panels. To start, drag a tab
+onto the left or right half of the canvas, or right-click it and choose
+**Open to the side**. With panes open, drop a tab on a pane's left or right
+edge to add it there, or on its middle to put it in that pane's place;
+dragging a pane's tab onto another pane swaps the two.
+
+Drag the line between two panes to resize them, or focus it and use the
+arrow keys; a double-click shares their width evenly. No pane gets narrower
+than 400 pixels, so a narrow window holds fewer panes. The pane you last
+clicked has a blue line along its top: the row, <kbd>⌘W</kbd> and
+<kbd>⌃Tab</kbd> act on it, and <kbd>⌃Tab</kbd> moves from pane to pane.
+
+The tabs of a split sit together in the row, outlined as one. Click any of
+them to bring the split back; a tab outside it shows on its own, as before.
+**Remove from split view** in a tab's menu, or dragging its tab out of the
+group, takes it out of the split; when one pane is left, it shows on its
+own. Changing the page in a pane's own page list changes that pane's tab.
+Splits are kept with the row in `~/.taste/tabs.json`, sizes included.
 
 ## Menus and names
 

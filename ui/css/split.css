@@ -1,0 +1,99 @@
+/* The split view: the tab row, and the tabs of one split side by side, each pane a canvas in a frame. */
+.split {
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr);
+  height: 100%;
+}
+html.native .split {
+  grid-template-rows: 38px minmax(0, 1fr);
+}
+.panes {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  background: var(--ground);
+}
+.pane {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  min-width: 400px;
+  min-height: 0;
+  background: var(--chrome);
+}
+.pane iframe {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  visibility: hidden;
+}
+.pane.is-ready iframe {
+  visibility: visible;
+}
+.pane-wait {
+  grid-area: 1 / 1;
+  place-self: center;
+  max-width: 36ch;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.pane.is-ready .pane-wait {
+  display: none;
+}
+/* The pane the row, ⌘W and ⌃Tab act on. */
+.pane::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--select);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms var(--ease);
+}
+.pane.is-focused::after {
+  opacity: 1;
+}
+.pane-divider {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 1px;
+  background: var(--line-2);
+  cursor: col-resize;
+  transition: background-color 140ms var(--ease);
+}
+/* A wider grip than the line itself. */
+.pane-divider::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+.pane-divider:hover,
+.pane-divider.is-dragging {
+  background: var(--select);
+}
+.pane-divider:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 0;
+}
+/* While a line or a tab moves, the frames under the pointer do not take it. */
+html.is-resizing,
+html.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+html.is-resizing iframe {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane::after,
+  .pane-divider {
+    transition: none;
+  }
+}

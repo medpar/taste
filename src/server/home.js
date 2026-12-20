@@ -17,6 +17,7 @@ import { ensureSync } from './background.js';
  * The dashboard: your designs, their covers, and settings. `taste home` serves
  * it on its own, and every canvas serves it at /home too, so a canvas can go
  * back to it. Opening a design starts or finds that project's own canvas.
+ * The split view (/split) rides along for the same reason.
  */
 
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ui');
@@ -63,7 +64,7 @@ async function api(req, url) {
 }
 
 /** Whether a path belongs to the dashboard. The caller has checked the host and the origin. */
-export const isHomePath = (p) => p === '/home' || p === '/home/cover' || p === '/home/account/done' || p.startsWith('/api/home');
+export const isHomePath = (p) => p === '/home' || p === '/split' || p === '/home/cover' || p === '/home/account/done' || p.startsWith('/api/home');
 
 /** Answers a dashboard request: its page, its covers and its API. */
 export async function handleHome(req, res, url) {
@@ -78,6 +79,8 @@ export async function handleHome(req, res, url) {
   }
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
   if (p === '/home/account/done') return accountDone(req, res, url);
+  // Tabs side by side: the row, and each pane a project's own canvas in a frame.
+  if (p === '/split') return sendFile(req, res, path.join(UI, 'split.html'));
   if (p === '/home/cover') {
     const f = home.coverFile(url.searchParams.get('repo') || '', url.searchParams.get('id') || '');
     return f ? sendFile(req, res, f, { 'cache-control': 'max-age=3600' }) : notFound(res);

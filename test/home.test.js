@@ -96,3 +96,36 @@ test('keeps one row of tabs for every canvas, across projects', async (t) => {
   );
   assert.equal((await fetch(`${ctx.url}/api/home/pages?repo=${encodeURIComponent(os.tmpdir())}`)).status, 400);
 });
+
+test('keeps splits of open tabs, two to four panes each, and serves the split view', async (t) => {
+  const tabs = await import('../src/core/tabs.js');
+  const a = tempProject(t);
+  const b = tempProject(t, { 'pages/moodboard/page.json': '{"title":"Moodboard"}', 'pages/moodboard/note.md': 'Calm' });
+  home.remember(a.repo);
+  home.remember(b.repo);
+  const ctx = await startHome({ port: 0 });
+  t.after(() => ctx.close());
+  const put = (body) => fetch(`${ctx.url}/api/home/tabs`, { method: 'PUT', headers: { 'content-type': 'application/json', origin: ctx.url }, body: JSON.stringify(body) });
+  const A = { repo: a.repo, page: 'app' };
+  const B = { repo: b.repo, page: 'moodboard' };
+  const C = { repo: b.repo, page: 'app' };
+
+  // Sizes that do not add up are scaled to; a pane that is no open tab, or already in a split, is dropped.
+  await put({ tabs: [A, B, C], active: A, splits: [{ panes: [A, B, { repo: a.repo, page: 'gone' }], sizes: [3, 1, 5] }, { panes: [B, C], sizes: [1, 1] }] });
+  let row = tabs.readTabs();
+  assert.deepEqual(row.splits, [{ panes: [A, B], sizes: [0.75, 0.25] }]);
+
+  // One pane is no split, and sizes that do not fit the panes become equal.
+  await put({ tabs: [A, B, C], active: A, splits: [{ panes: [A], sizes: [1] }, { panes: [B, C], sizes: [1] }] });
+  row = await (await fetch(`${ctx.url}/api/home/tabs`)).json();
+  assert.deepEqual(row.splits, [{ panes: [B, C], sizes: [0.5, 0.5] }]);
+
+  // Closing a tab of a split ends the split when one pane is left.
+  await put({ tabs: [A, B], active: A, splits: row.splits });
+  assert.deepEqual(tabs.readTabs().splits, []);
+
+  // Every Taste server serves the split view's page.
+  const page = await fetch(`${ctx.url}/split`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /split\/host\.js/);
+});

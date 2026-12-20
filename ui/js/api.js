@@ -22,8 +22,10 @@ export async function load() {
   Object.assign(S, { project: d.project, pages: d.pages, comments: d.comments, sources: d.sources, chrome: d.chrome, tokenInfo: d.tokens, syncedAt: d.syncedAt, components: d.components || [], working: d.working || [], agent: d.agent || null });
   if (!page()) {
     // A tab of another project opens this canvas on its page with ?page=.
-    const asked = new URLSearchParams(location.search).get('page');
-    if (asked) history.replaceState(null, '', location.pathname + location.hash);
+    const query = new URLSearchParams(location.search);
+    const asked = query.get('page');
+    query.delete('page');
+    if (asked) history.replaceState(null, '', location.pathname + (query.size ? `?${query}` : '') + location.hash);
     let saved = null;
     try {
       saved = localStorage.getItem(`taste.page.${d.project.root}`);
