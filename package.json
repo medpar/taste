@@ -1,6 +1,6 @@
 {
   "name": "taste-canvas",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "A local design canvas your coding agents can read and write.",
   "type": "module",
   "private": true,
