@@ -17,7 +17,7 @@ let stale = false;
 
 /** Redraws the panel. A redraw would throw away what is being typed in it, so it waits for the field to lose focus. */
 export function render() {
-  if (isTyping() && right.contains(document.activeElement) && !document.activeElement.dataset.redraw) {
+  if (S.holding || (isTyping() && right.contains(document.activeElement) && !document.activeElement.dataset.redraw)) {
     stale = true;
     return;
   }
@@ -47,5 +47,7 @@ export function initRight() {
   right = document.getElementById('right');
   right.addEventListener('focusout', () => stale && setTimeout(() => stale && render()));
   on('state sel panel review element agent', render);
+  // A drag in the panel ends: draw what changed meanwhile.
+  addEventListener('pointerup', () => stale && !S.holding && setTimeout(() => stale && render()));
   render();
 }

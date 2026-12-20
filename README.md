@@ -148,7 +148,10 @@ To work on Taste itself, clone the repository and run
 | `V` `H` | Move, hand |
 | `F` `R` `T` | Draw a screen, a rectangle, a line of text |
 | `C` `N` | Comment, sticky note |
-| Click a selected screen, or double-click | Pick an element inside it |
+| Click inside a screen, double-click to go in | Pick an element inside it |
+| `⇧`-click, `⌘`-drag | Pick several, then align `⌥A` `⌥H` `⌥W` `⌥V` or group `⌥⌘G` |
+| Drag a picked element | Move it in its flow, or anywhere when absolute |
+| `⇧⌘L` `⇧⌘H` | Lock or hide elements, screens and pages |
 | `P` | Preview a screen: scroll and click through it (also **Preview** in the toolbar); `←` `→` the next one |
 | `⌃Tab` `⌘W` | Next tab, close the tab (Mac app) |
 | `Tab` `⇧Tab` `Enter` `⇧Enter` | Next, previous, into, out of the element |

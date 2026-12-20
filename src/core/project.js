@@ -166,7 +166,7 @@ export function scan(project) {
       .filter(Boolean)
       .sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
     const brief = readBriefCached(path.join(pdir, 'brief.md'));
-    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, brief, items });
+    pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, locked: !!meta.locked, brief, items });
   }
   return pages.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
 }

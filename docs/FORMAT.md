@@ -116,6 +116,9 @@ An item without an entry is placed after the last one. A draft's height
 follows its content. `mw` remembers the width last read from the file's meta
 comment, so a resize made on the canvas is kept. `z` is the stacking order set
 with Bring to front and Send to back; it is left out when it is 0.
+`"locked": true` keeps an item from being moved, resized, deleted or edited on
+the canvas, and `"locked": true` in a page's `page.json` does the same for
+every item on the page. Agents may still change locked items.
 
 ## Edits made on the canvas
 
@@ -140,6 +143,21 @@ it, move it before or after a sibling, and insert a rectangle
 (`<p data-layer="Text">`) or pasted markup. Each is a plain edit of the file at
 the element's tag; nothing about it is stored anywhere else. `data-layer`
 names an element in the layer list, and an agent may keep, rename or drop it.
+Grouping wraps elements in `<div data-layer="Frame">` (absolute ones in a
+frame placed around them, with their left and top made relative to it), and
+ungrouping puts the children back in its place.
+
+Two attributes are the person's settings, not markup to tidy away:
+
+- `data-locked` keeps the canvas from picking the element (and what is inside
+  it) with a click; it can still be picked in the layer list.
+- `data-shader="mesh-gradient"` draws a shader behind the element's content,
+  with `data-colors` (up to six hex colours, comma-separated), `data-speed`
+  (0 is still), `data-scale` and `data-amount` (0 to 1). The shaders are
+  `mesh-gradient`, `grain-gradient`, `aurora`, `waves`, `swirl`, `dot-grid`
+  and `dithering`. Taste draws them in its frames with WebGL; when the design
+  is ported to the codebase, the shader becomes a canvas or a CSS gradient
+  there.
 
 Deleted items and pages are moved to `.cache/trash/<time>/`, so an undo on the
 canvas can bring them back. Earlier versions of each screen are kept in

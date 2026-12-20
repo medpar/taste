@@ -1,7 +1,7 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, emit, on } from '../store.js';
-import { pickLayer } from '../canvas/edit.js';
+import { S, emit, item, on } from '../store.js';
+import { asElement, pickLayer, setElements, write } from '../canvas/edit.js';
 import * as frames from '../canvas/frames.js';
 import { keepLive, setHover } from '../canvas/stage.js';
 
@@ -72,7 +72,17 @@ export function layersOf(it) {
   }
   if (!t.nodes.length) return h('div.layers-empty', {}, 'This screen is empty.');
   const picked = S.element?.item === it.id ? S.element.i : null;
+  const all = new Set(S.element?.item === it.id ? S.elements.map((e) => e.i) : []);
   if (picked != null) reveal(it.id, t.nodes, picked);
+  // A layer inside a locked one is locked too: it shows dimmed, with its own lock only when set on it.
+  const lockedDepth = [];
+  const inLocked = new Map();
+  t.nodes.forEach((n) => {
+    while (lockedDepth.length && lockedDepth.at(-1) >= n.d) lockedDepth.pop();
+    inLocked.set(n.i, lockedDepth.length > 0);
+    if (n.l) lockedDepth.push(n.d);
+  });
+  const draft = it.kind === 'html' || it.kind === 'jsx';
   const { rows, isOpen } = visible(it.id, t.nodes);
   const hasKids = (k) => t.nodes[k + 1] && t.nodes[k + 1].d > t.nodes[k].d;
   const toggle = (k) => {
@@ -90,10 +100,11 @@ export function layersOf(it) {
         {
           role: 'treeitem',
           tabIndex: -1,
-          class: `is-${n.k}${picked === n.i ? ' is-picked' : ''}`,
+          class: `is-${n.k}${all.has(n.i) ? ' is-picked' : ''}${n.l ? ' is-locked' : ''}${inLocked.get(n.i) ? ' is-in-locked' : ''}${n.h ? ' is-hidden' : ''}`,
           style: { paddingLeft: `${22 + n.d * 14}px` },
           title: n.t || n.n,
-          onclick: () => pickLayer(it.id, n.i),
+          // Shift adds the layer to the picked ones, or takes it away.
+          onclick: (e) => (e.shiftKey && all.size ? addLayer(it.id, n.i, all.has(n.i)) : pickLayer(it.id, n.i)),
           onpointerenter: () => setHover({ item: it.id, rect: n.r }),
           onpointerleave: () => setHover(null),
         },
@@ -103,10 +114,34 @@ export function layersOf(it) {
         h('span.layer-icon', {}, icon(KIND_ICON[n.k] || (n.f === 'row' ? 'columns' : n.f === 'col' ? 'rows' : 'block'), 14)),
         h('span.layer-name', {}, n.k === 'text' && n.t ? n.t : n.n),
         n.k === 'text' && n.t ? h('span.layer-kind', {}, n.n) : null,
+        draft && n.s
+          ? h(
+              'span.layer-tools',
+              {},
+              h('button.layer-tool', { class: n.h ? 'is-on' : '', title: n.h ? 'Show  ⇧⌘H' : 'Hide  ⇧⌘H', 'aria-label': n.h ? 'Show' : 'Hide', onclick: (e) => (e.stopPropagation(), flip(it.id, n.i, 'hide', !n.h)) }, icon(n.h ? 'eye-off' : 'eye', 12)),
+              h('button.layer-tool', { class: n.l ? 'is-on' : '', title: n.l ? 'Unlock  ⇧⌘L' : 'Lock  ⇧⌘L', 'aria-label': n.l ? 'Unlock' : 'Lock', onclick: (e) => (e.stopPropagation(), flip(it.id, n.i, 'lock', !n.l)) }, icon(n.l ? 'padlock' : 'lock-open', 12)),
+            )
+          : null,
       ),
     ),
     t.truncated ? h('div.layers-empty', {}, 'Showing the first 1,500 layers.') : null,
   );
+}
+
+/** Locks or hides one layer from its row, without picking it. */
+async function flip(id, i, what, on) {
+  const it = item(id);
+  const r = await frames.pickNode(id, { i });
+  if (!it || !r?.node) return;
+  const edit = what === 'lock' ? { attrs: { 'data-locked': on ? 'true' : null }, tag: r.anchor.tag } : { style: { visibility: on ? 'hidden' : null }, tag: r.anchor.tag };
+  await write(it, r.node, edit, `${on ? '' : 'un'}${what === 'lock' ? 'lock' : 'hide'}`.replace('unhide', 'show'));
+}
+
+/** Shift-click on a layer: adds it to the picked elements of the screen, or takes it away. */
+async function addLayer(id, i, has) {
+  if (has) return setElements(id, S.elements.filter((e) => e.i !== i));
+  const r = await frames.pickNode(id, { i });
+  if (r) setElements(id, [...S.elements, asElement(id, r)]);
 }
 
 /** The icon of a layer row: what it is, and for a box which way its children flow. */

@@ -53,7 +53,7 @@ export function send(id, msg) {
 }
 
 /** Sends a question to a frame and waits for its answer, or null after `wait` ms. */
-function ask(id, msg, wait = 400) {
+function ask(id, msg, wait = 400, raw = false) {
   if (!isReady(id)) return Promise.resolve(null);
   return new Promise((resolve) => {
     const rid = ++seq;
@@ -63,7 +63,7 @@ function ask(id, msg, wait = 400) {
     }, wait);
     waiting.set(rid, (m) => {
       clearTimeout(timer);
-      resolve(m.t === 'tree' || m.anchor || m.html != null || m.colors ? m : null);
+      resolve(raw || m.t === 'tree' || m.anchor || m.html != null || m.colors ? m : null);
     });
     send(id, { ...msg, rid });
   });
@@ -71,6 +71,22 @@ function ask(id, msg, wait = 400) {
 
 /** Which element is at a point of the frame's viewport: `{i, anchor, rect, styles, node}` or null. */
 export const hit = (id, x, y, styles = false) => ask(id, { t: 'hit', x, y, styles });
+
+/**
+ * The element a click at a point picks, as design tools choose it: `mode` is 'top', 'near', 'into' or 'deep'
+ * (see frame/place.js), `from` the element picked now. Answers `{locked: true}` for a locked element, and
+ * `{anchor: null}` for none.
+ */
+export const pickAt = (id, x, y, mode, from) => ask(id, { t: 'hit', x, y, styles: true, mode, from }, 600, true);
+
+/** Where elements dragged to a point of the frame would land: `{drop: {at, tag, where, line, box}}` or `{drop: null}`. */
+export const dropAt = (id, x, y, drag) => ask(id, { t: 'drop', x, y, drag }, 300, true);
+
+/** The elements a box over the frame selects, at the depth of element `from` or the page's own level: `{many}`. */
+export const within = (id, rect, from) => ask(id, { t: 'within', rect, from }, 800, true);
+
+/** Several elements at once, by number `{i}` or place in the file `{at}`: `{many: [description | null]}`. */
+export const many = (id, list) => ask(id, { t: 'many', list }, 1200, true);
 
 /**
  * The same answer for an element named by number (`i`), by the offset of its tag in the file (`at`) or by

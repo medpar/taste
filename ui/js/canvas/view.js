@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { S, item, items, select } from '../store.js';
+import { S, isLocked, item, items, select } from '../store.js';
 import { commitBoxes, renameTo, setNoteText } from './actions.js';
 import { bounds, cam, fit, viewRect } from './camera.js';
 import { setElement } from './edit.js';
@@ -88,7 +88,7 @@ export const fitSelection = () => fit(bounds(S.sel.map(item).filter(Boolean)) ||
 
 /** Arrow keys move the selection; a burst of presses is saved, and undone, as one move. */
 export function nudge(dx, dy) {
-  const list = S.sel.map(item).filter(Boolean);
+  const list = S.sel.map(item).filter((it) => it && !isLocked(it));
   if (!list.length) return;
   if (!nudge.before || nudge.ids !== S.sel.join()) {
     nudge.before = list.map((it) => ({ x: it.x, y: it.y, w: it.w, h: it.h, z: it.z || 0 }));

@@ -8,6 +8,7 @@ import { renderKit } from './kit.js';
 import { isFolded, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
 import { sync } from './toolbar.js';
+import { lockPage } from '../canvas/arrange.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
 
@@ -92,6 +93,7 @@ function pageMenu(e, p) {
     { label: 'Rename', run: () => ((renaming = p.slug), render()) },
     { label: 'Move up', run: () => move(i - 1), disabled: i === 0 },
     { label: 'Move down', run: () => move(i + 1), disabled: i === slugs.length - 1 },
+    { label: p.locked ? 'Unlock page' : 'Lock page', run: () => lockPage(p, !p.locked) },
     '-',
     { label: 'Delete page', danger: true, run: () => removePage(p), disabled: S.pages.length < 2 },
   ]);
@@ -139,6 +141,7 @@ function pageRow(p, live = false, openCounts = null) {
     h('span.twisty'),
     h('span.row-glyph', {}, icon(p.icon || (live ? 'live' : 'page'), 14)),
     h('span.row-name', { title: p.title }, shortTitle(p, live)),
+    p.locked ? h('span.row-locked', { title: 'Locked: nothing on it moves or changes on the canvas. Right-click to unlock.' }, icon('padlock', 12)) : null,
     S.working.some((id) => id.startsWith(p.slug + '/')) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
     open ? h('span.row-count.has-open', { title: `${open} open comments` }, String(open)) : h('span.row-count', {}, String(p.items.length)),
     h('span.row-check', {}, p.slug === S.page ? icon('check', 14) : null),

@@ -87,7 +87,7 @@ async function handle(ctx, req, res) {
     const abs = path.join(UI, p.slice(4));
     return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
   }
-  if (p === '/frame-agent.js') return sendFiles(req, res, ['look.js', 'agent.js'].map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
+  if (p === '/frame-agent.js') return sendFiles(req, res, ['look.js', 'shaders.js', 'place.js', 'agent.js'].map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
   if (p === '/tokens.css') return serveTokensCss(ctx, req, res);
   if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7), url.searchParams.get('v'));
   if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'), versioned);

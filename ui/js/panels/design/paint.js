@@ -1,6 +1,7 @@
 import { h } from '../../dom.js';
 import { setStyle } from '../../canvas/edit.js';
-import { clear, colorRow, field, iconButton, section, select, tokenOf } from './fields.js';
+import { colorRow, field, iconButton, section, select, tokenOf } from './fields.js';
+import { splitTop } from './gradient.js';
 
 /**
  * Radius, blending, fill, outline, border, shadows and filters. Lists (a
@@ -9,8 +10,8 @@ import { clear, colorRow, field, iconButton, section, select, tokenOf } from './
  */
 
 /** Splits a CSS list at top-level commas: "0 1px red, inset 0 0 2px rgb(0, 0, 0)". */
-export const splitList = (v) => (v && v !== 'none' ? v.split(/,(?![^(]*\))/).map((s) => s.trim()).filter(Boolean) : []);
-const splitSpace = (v) => v.split(/\s+(?![^(]*\))/);
+export const splitList = (v) => (v && v !== 'none' ? splitTop(v) : []);
+const splitSpace = (v) => splitTop(v, ' ');
 
 let corners = false;
 
@@ -41,15 +42,6 @@ export function blendingSection(st, own) {
   const opacity = field('opacity', { value: `${op}%`, own: own.has('opacity') ? `${Math.round(parseFloat(own.get('opacity')) * 100)}%` : null, ic: 'drop', unit: '', list: null, aria: 'Opacity', apply: (v) => setStyle('opacity', v === '' ? null : String(Math.max(0, Math.min(100, parseFloat(v))) / 100)) });
   const mode = select('mix-blend-mode', BLEND.map((b) => [b, title(b)]), st['mix-blend-mode'] || 'normal', (v) => setStyle('mix-blend-mode', v === 'normal' ? null : v), { aria: 'Blend mode' });
   return section('Blending', h('div.dp-grid', {}, opacity, mode), { tools: [iconButton(hidden ? 'eye-off' : 'eye', hidden ? 'Show the layer' : 'Hide the layer', () => setStyle('visibility', hidden ? null : 'hidden'))] });
-}
-
-export function fillSection(st, own) {
-  const color = !clear(st['background-color']);
-  const image = st['background-image'] && st['background-image'] !== 'none';
-  const rows = [];
-  if (color) rows.push(colorRow('background-color', st['background-color'], own.get('background-color') || own.get('background'), { remove: () => (setStyle('background-color', null), setStyle('background', null)) }));
-  if (image) rows.push(h('div.dp-color', {}, field('background-image', { value: st['background-image'], own: own.get('background-image'), unit: '', wide: true, list: null }), iconButton('minus', 'Remove', () => setStyle('background-image', null))));
-  return section('Fill', rows.length ? h('div.dp-rows', {}, ...rows) : null, { add: color ? null : () => setStyle('background-color', '#d9d9d9') });
 }
 
 /** "1px solid rgb(…)" into its width, style and colour. */
@@ -136,26 +128,50 @@ export function shadowSections(st, own) {
   return [section('Shadow', outer.length ? h('div.dp-rows', {}, ...outer) : null, { add: add(false) }), section('Inner shadow', inner.length ? h('div.dp-rows', {}, ...inner) : null, { add: add(true) })];
 }
 
-const FILTERS = [['blur', 'Blur', 'px', 4], ['backdrop-blur', 'Background blur', 'px', 8], ['brightness', 'Brightness', '%', 100], ['contrast', 'Contrast', '%', 100], ['saturate', 'Saturation', '%', 100], ['grayscale', 'Grayscale', '%', 100], ['hue-rotate', 'Hue', 'deg', 0], ['invert', 'Invert', '%', 0]];
+/** Effects, in two groups as Paper has them: on the layer itself (filter) and on what shows through it (backdrop-filter). */
+const FILTERS = [
+  ['blur', 'Blur', 'px', 4],
+  ['brightness', 'Brightness', '%', 100],
+  ['contrast', 'Contrast', '%', 100],
+  ['saturate', 'Saturation', '%', 100],
+  ['grayscale', 'Grayscale', '%', 100],
+  ['sepia', 'Sepia', '%', 100],
+  ['hue-rotate', 'Hue', 'deg', 0],
+  ['invert', 'Invert', '%', 100],
+  ['drop-shadow', 'Drop shadow', '', '0px 4px 12px rgba(0, 0, 0, 0.25)'],
+];
+const BACKDROP = FILTERS.filter(([n]) => n !== 'drop-shadow').map(([n, label, unit, d]) => [`backdrop-${n}`, `Background ${label.toLowerCase()}`, unit, n === 'blur' ? 12 : d]);
+const ALL = [...FILTERS, ...BACKDROP];
+
+const parseFilters = (v, backdrop) =>
+  splitTop(v && v !== 'none' ? v : '', ' ')
+    .map((f) => {
+      const m = /^([a-z-]+)\(([\s\S]*)\)$/.exec(f);
+      return m ? { name: backdrop ? `backdrop-${m[1]}` : m[1], value: m[2] } : null;
+    })
+    .filter(Boolean);
 
 export function filtersSection(st) {
-  const parse = (v, backdrop) => splitList((v || '').replace(/\)\s+(?=[a-z-]+\()/g, '), ')).map((f) => {
-    const m = /^([a-z-]+)\(([^)]*)\)$/.exec(f);
-    return m ? { name: backdrop && m[1] === 'blur' ? 'backdrop-blur' : m[1], value: m[2] } : null;
-  }).filter(Boolean);
-  const list = [...parse(st.filter === 'none' ? '' : st.filter), ...parse(st['backdrop-filter'] === 'none' ? '' : st['backdrop-filter'], true)];
+  const list = [...parseFilters(st.filter), ...parseFilters(st['backdrop-filter'], true)];
   const save = (next) => {
-    const f = next.filter((x) => x.name !== 'backdrop-blur').map((x) => `${x.name}(${x.value})`).join(' ');
-    const b = next.filter((x) => x.name === 'backdrop-blur').map((x) => `blur(${x.value})`).join(' ');
-    setStyle('filter', f || null);
-    setStyle('backdrop-filter', b || null);
+    const back = (x) => x.name.startsWith('backdrop-');
+    setStyle('filter', next.filter((x) => !back(x)).map((x) => `${x.name}(${x.value})`).join(' ') || null);
+    setStyle('backdrop-filter', next.filter(back).map((x) => `${x.name.slice(9)}(${x.value})`).join(' ') || null);
   };
-  const rows = list.map((f, i) => {
-    const def = FILTERS.find((x) => x[0] === f.name) || [f.name, f.name, '', 0];
-    const unit = def[2];
-    const kind = select('filter-kind', FILTERS.map((x) => [x[0], x[1]]), f.name, (v) => save(list.map((x, j) => (j === i ? { name: v, value: `${FILTERS.find((y) => y[0] === v)[3]}${FILTERS.find((y) => y[0] === v)[2]}` } : x))), { aria: 'Filter' });
-    const amount = field(`filter-${i}`, { value: f.value, tag: '', unit, list: null, aria: `${def[1]} amount`, apply: (v) => save(list.map((x, j) => (j === i ? { ...x, value: v } : x))) });
-    return h('div.dp-border', {}, kind, amount, iconButton('minus', 'Remove', () => save(list.filter((_, j) => j !== i))));
-  });
-  return section('Filters', rows.length ? h('div.dp-rows', {}, ...rows) : null, { add: () => save([...list, { name: 'blur', value: '4px' }]) });
+  const fresh = (name) => {
+    const d = ALL.find((y) => y[0] === name);
+    return { name, value: `${d[3]}${d[2]}` };
+  };
+  const row = (f, i, group) => {
+    const def = ALL.find((x) => x[0] === f.name) || [f.name, f.name, '', 0];
+    const kind = select('filter-kind', group.map((x) => [x[0], x[1]]), f.name, (v) => save(list.map((x, j) => (j === i ? fresh(v) : x))), { aria: 'Effect' });
+    const amount = field(`filter-${i}`, { value: f.value, tag: '', unit: def[2], list: null, aria: `${def[1]} amount`, apply: (v) => save(list.map((x, j) => (j === i ? { ...x, value: v } : x))) });
+    return h(f.name === 'drop-shadow' ? 'div.dp-rows' : 'div.dp-border', {}, kind, amount, iconButton('minus', 'Remove', () => save(list.filter((_, j) => j !== i))));
+  };
+  const layer = list.map((f, i) => ({ f, i })).filter(({ f }) => !f.name.startsWith('backdrop-'));
+  const back = list.map((f, i) => ({ f, i })).filter(({ f }) => f.name.startsWith('backdrop-'));
+  return [
+    section('Layer effects', layer.length ? h('div.dp-rows', {}, ...layer.map(({ f, i }) => row(f, i, FILTERS))) : null, { add: () => save([...list, fresh('blur')]) }),
+    section('Background effects', back.length ? h('div.dp-rows', {}, ...back.map(({ f, i }) => row(f, i, BACKDROP))) : null, { add: () => save([...list, fresh('backdrop-blur')]) }),
+  ];
 }

@@ -11,7 +11,9 @@ export const S = {
   tool: 'select', // select | frame | comment | note | hand
   sel: [], // selected item ids
   comment: null, // selected comment id
-  element: null, // the picked element: {item, i, anchor, rect, styles, node}
+  element: null, // the picked element: {item, i, anchor, rect, styles, node}; with several, the last one picked
+  elements: [], // every picked element, all in one screen; S.element is one of them
+  holding: false, // a drag in the design panel (a gradient stop) is under way: the panel waits to redraw
   editing: null, // id of the screen whose text is being retyped
   interact: null, // id of the frame the pointer goes into
   panel: 'comments', // comments | inspect
@@ -99,18 +101,23 @@ export function setTool(tool) {
   emit('tool');
 }
 
-export function select(ids, { comment: c = null, element = null } = {}) {
+export function select(ids, { comment: c = null, element = null, elements = null } = {}) {
   S.sel = ids;
   S.comment = c;
-  S.element = element;
+  S.elements = elements?.length ? elements : element ? [element] : [];
+  S.element = element || S.elements[S.elements.length - 1] || null;
   emit('sel');
 }
+
+/** Whether an item is locked on the canvas, by itself or by its page. */
+export const isLocked = (it) => !!it && (!!it.locked || !!S.pages.find((p) => p.slug === it.page)?.locked);
 
 export function setPage(slug) {
   if (S.page === slug) return;
   S.page = slug;
   S.sel = [];
   S.element = null;
+  S.elements = [];
   S.interact = null;
   try {
     localStorage.setItem(`taste.page.${S.project?.root}`, slug);

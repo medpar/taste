@@ -1,7 +1,7 @@
 import { api, load } from '../api.js';
 import { attempt, toast } from '../dom.js';
 import { record } from '../history.js';
-import { S, item, items, select } from '../store.js';
+import { S, isLocked, item, items, select } from '../store.js';
 import { bounds } from './camera.js';
 import { place } from './items.js';
 import { elOf } from './stage.js';
@@ -53,6 +53,9 @@ export function recordCreated(ids, label) {
 }
 
 export async function remove(ids) {
+  const locked = ids.filter((id) => isLocked(item(id)));
+  if (locked.length) toast(locked.length === ids.length ? 'Locked items cannot be deleted. Unlock them first: ⇧⌘L' : `${locked.length} locked kept`);
+  ids = ids.filter((id) => !locked.includes(id));
   if (!ids.length) return;
   let trash = await attempt(() => api('DELETE', '/api/items', { ids }));
   if (!trash) return;
@@ -119,7 +122,7 @@ export function pasteItems(text) {
 
 /** Aligns the selection: left, hcenter, right, top, vcenter, bottom. */
 export function align(edge) {
-  const list = S.sel.map(item).filter(Boolean);
+  const list = S.sel.map(item).filter((it) => it && !isLocked(it));
   if (list.length < 2) return;
   const b = bounds(list);
   const next = list.map((it) => {
@@ -138,7 +141,7 @@ export function distribute(axis) {
   const x = axis === 'x';
   const list = S.sel
     .map(item)
-    .filter(Boolean)
+    .filter((it) => it && !isLocked(it))
     .sort((a, b) => (x ? a.x - b.x : a.y - b.y));
   if (list.length < 3) return;
   const size = (it) => (x ? it.w : it.h);

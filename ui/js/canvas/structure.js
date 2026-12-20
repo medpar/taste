@@ -35,10 +35,15 @@ function editable(p) {
   return true;
 }
 
-/** Delete: removes the picked element and picks its neighbour. */
+/** Delete: removes the picked element and picks its neighbour; with several picked, removes them all. */
 export async function removePicked() {
   const p = picked();
   if (!editable(p)) return false;
+  if (S.elements.length > 1) {
+    const from = S.elements.map((e) => ({ at: e.node?.src?.at, tag: e.anchor.tag })).filter((f) => f.at != null);
+    if (await write(p.it, p.el.node, { op: 'remove', from }, `delete of ${from.length} elements`)) select([p.it.id]);
+    return true;
+  }
   if (p.el.node.root && !p.el.node.prev && !p.el.node.next) return toast('This is the whole screen. Select the screen to delete it.'), true;
   const r = await write(p.it, p.el.node, { op: 'remove' }, 'delete element');
   if (r) {

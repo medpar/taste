@@ -1,8 +1,9 @@
 import { canEdit } from '../cloud.js';
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, commentsOf, isFrame } from '../store.js';
+import { S, commentsOf, isFrame, isLocked } from '../store.js';
 import { sizeLabel } from './sizing.js';
+import { dragMarks } from './press.js';
 
 /** The DOM of one canvas item. `el._x` fields keep the parts that change. */
 
@@ -50,6 +51,14 @@ export function place(el, it) {
 
 export function updateEl(el, it) {
   place(el, it);
+  const locked = isLocked(it);
+  if (el._locked !== locked) {
+    el._locked = locked;
+    el.classList.toggle('is-locked', locked);
+    el._lock?.remove();
+    el._lock = locked ? h('span.item-lock', { title: it.locked ? 'Locked' : 'The page is locked' }, icon('padlock', 11)) : null;
+    if (el._lock) el._label.insertBefore(el._lock, el._name);
+  }
   if (!el._label.querySelector('input') && el._name.textContent !== it.title) el._name.textContent = it.title;
   if (isFrame(it)) {
     const metaKey = `${it.w}|${it.kind}|${it.variantOf ? 1 : 0}|${it.changed ? 1 : 0}`;
@@ -111,6 +120,16 @@ function measureMarks(from, to) {
   return marks;
 }
 
+/** The box around rectangles `[x, y, w, h]`. */
+export function around(list) {
+  if (!list.length) return [0, 0, 0, 0];
+  const x0 = Math.min(...list.map((r) => r[0]));
+  const y0 = Math.min(...list.map((r) => r[1]));
+  const x1 = Math.max(...list.map((r) => r[0] + r[2]));
+  const y1 = Math.max(...list.map((r) => r[1] + r[3]));
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
 /** Where a comment's pin goes inside its item: the top-right corner of the element, a point, or the item's corner. */
 export function pinPoint(c, it, rect) {
   const r = rect || c.anchor?.rect;
@@ -134,12 +153,22 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
   if (picked) {
     const r = S.element.rect;
     const p = S.element.node?.prect;
+    const many = S.elements.length > 1;
     // The parent in dots, as Paper draws it, so the element's place in the flow can be seen.
     if (p && p[2] && p[3]) out.push(box(p, '.is-parent'));
-    out.push(h('div.outline.is-picked', { style: { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` } }, h('i.handle.is-nw'), h('i.handle.is-ne'), h('i.handle.is-sw'), h('i.handle.is-se')));
-    out.push(h('div.el-name', { style: { left: `${r[0]}px`, top: `${r[1]}px` } }, S.element.node?.name || S.element.anchor?.tag || ''));
-    out.push(h('div.el-size', { style: { left: `${r[0] + r[2] / 2}px`, top: `${r[1] + r[3]}px` } }, sizeLabel(S.element)));
+    if (many) {
+      // Each picked element, and the box around them all with its size.
+      for (const e of S.elements) if (e.rect) out.push(box(e.rect, '.is-also'));
+      const b = around(S.elements.map((e) => e.rect).filter(Boolean));
+      out.push(box(b, '.is-group'));
+      out.push(h('div.el-size', { style: { left: `${b[0] + b[2] / 2}px`, top: `${b[1] + b[3]}px` } }, `${S.elements.length} picked · ${Math.round(b[2])} × ${Math.round(b[3])}`));
+    } else {
+      out.push(h('div.outline.is-picked', { class: S.element.node?.locked ? 'is-locked' : '', style: { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` } }, ['nw', 'ne', 'sw', 'se'].map((c) => h(`i.handle.is-${c}`, { 'data-corner': c }))));
+      out.push(h('div.el-name', { style: { left: `${r[0]}px`, top: `${r[1]}px` } }, S.element.node?.locked ? icon('padlock', 10) : null, S.element.node?.name || S.element.anchor?.tag || ''));
+      out.push(h('div.el-size', { style: { left: `${r[0] + r[2] / 2}px`, top: `${r[1] + r[3]}px` } }, sizeLabel(S.element)));
+    }
   }
+  out.push(...dragMarks(it));
   for (const c of commentsOf(it.id)) {
     const selected = S.comment === c.id;
     if (c.status === 'closed' && !selected && S.filter !== 'closed') continue;

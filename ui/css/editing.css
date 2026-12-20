@@ -1,0 +1,151 @@
+/* Working on elements inside a screen: several picked, dragged, resized, locked and hidden. */
+
+/* The corners of the one picked element resize it. */
+.outline.is-picked .handle {
+  pointer-events: auto;
+}
+.outline.is-picked .handle.is-nw,
+.outline.is-picked .handle.is-se {
+  cursor: nwse-resize;
+}
+.outline.is-picked .handle.is-ne,
+.outline.is-picked .handle.is-sw {
+  cursor: nesw-resize;
+}
+.outline.is-picked.is-locked {
+  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--ink-3);
+}
+.outline.is-picked.is-locked .handle {
+  display: none;
+}
+.el-name svg {
+  vertical-align: -1px;
+  margin-right: 3px;
+}
+/* Several picked: each one outlined, and the box around them all. */
+.outline.is-also {
+  background: none;
+  box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--select);
+}
+.outline.is-group {
+  background: none;
+  box-shadow: none;
+  outline: calc(1px * var(--iz)) solid color-mix(in srgb, var(--select) 55%, transparent);
+  outline-offset: calc(3px * var(--iz));
+}
+/* Dragging elements: where each would go, and the line where they land. */
+.outline.is-ghost {
+  background: color-mix(in srgb, var(--select) 10%, transparent);
+  box-shadow: 0 0 0 calc(1px * var(--iz)) color-mix(in srgb, var(--select) 70%, transparent);
+}
+.drop-line {
+  position: absolute;
+  pointer-events: none;
+  background: var(--select);
+  border-radius: calc(1px * var(--iz));
+}
+.drop-line.is-h {
+  height: calc(2px * var(--iz)) !important;
+  transform: translateY(-50%);
+}
+.drop-line.is-v {
+  width: calc(2px * var(--iz)) !important;
+  transform: translateX(-50%);
+}
+html.is-moving-el,
+html.is-moving-el * {
+  cursor: grabbing !important;
+}
+/* A screen moves by its name. */
+.item-frame .item-label {
+  cursor: grab;
+}
+.item.is-locked .item-label {
+  cursor: default;
+}
+.item-label .item-lock {
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink-3);
+}
+
+/* Lock and hide in the layers list: shown on hover, and kept in sight while on. */
+.layer-tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: 6px;
+}
+.layer-kind + .layer-tools {
+  margin-left: 0;
+}
+.layer-tool,
+.row-lock {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--ink-3);
+  background: none;
+  opacity: 0;
+  transition: opacity 140ms, background-color 140ms, color 140ms;
+}
+.layer:hover .layer-tool,
+.row:hover .row-lock,
+.layer-tool.is-on,
+.row-lock.is-on,
+.layer-tool:focus-visible,
+.row-lock:focus-visible {
+  opacity: 1;
+}
+.layer-tool:hover,
+.row-lock:hover {
+  color: var(--ink);
+  background: var(--chrome-3);
+}
+.layer-tool:focus-visible,
+.row-lock:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: -2px;
+}
+.layer.is-hidden .layer-name,
+.layer.is-hidden .layer-icon {
+  opacity: 0.45;
+}
+.layer.is-in-locked .layer-name {
+  color: var(--ink-3);
+}
+.row-locked {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--ink-3);
+}
+.i-locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-2);
+  background: var(--chrome-2);
+}
+.i-locked svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.i-locked span {
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer-tool,
+  .row-lock {
+    transition: none;
+  }
+}

@@ -22,6 +22,11 @@ export function renamePage(project, page, title) {
   patchMeta(project, page, { title: title.trim() });
 }
 
+/** Locks a page on the canvas: nothing on it can be moved, resized, deleted or edited there. */
+export function lockPage(project, page, locked) {
+  patchMeta(project, page, { locked: locked ? true : undefined });
+}
+
 /** Page icons, as the page list draws them. */
 export const ICONS = ['arrow', 'padlock', 'check', 'cross', 'info', 'question', 'design', 'vector', 'images', 'table', 'presentation', 'blueprint', 'swatches', 'bar-chart', 'line-chart', 'pie-chart', 'paper'];
 

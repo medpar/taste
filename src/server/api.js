@@ -10,9 +10,9 @@ import { forkLive } from '../core/fork.js';
 import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
 import { addDraft, addImage, addLive, addNote, addPage, copyItem, duplicateItem, removeItems, renameItem, restoreItems, writeNote } from '../core/items.js';
-import { orderPages, removePage, renamePage, restorePage } from '../core/pages.js';
-import { duplicateElement, insertElement, removeElement, swapElements } from '../core/elements.js';
-import { editElement, restoreFile } from '../core/source.js';
+import { lockPage, orderPages, removePage, renamePage, restorePage } from '../core/pages.js';
+import { duplicateElement, insertElement, moveElements, removeElement, removeElements, swapElements, unwrapElement, wrapElements } from '../core/elements.js';
+import { editElement, editElements, restoreFile } from '../core/source.js';
 import { patchLayout, tidy } from '../core/layout.js';
 import { itemPath, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
@@ -109,8 +109,9 @@ export const routes = {
 
   'POST /api/pages': async (ctx, req) => ({ page: addPage(ctx.project, (await readJson(req)).title) }),
   'PATCH /api/pages': async (ctx, req) => {
-    const { page, title } = await readJson(req);
-    renamePage(ctx.project, page, title);
+    const { page, title, locked } = await readJson(req);
+    if (locked != null) lockPage(ctx.project, page, locked);
+    if (title != null) renamePage(ctx.project, page, title);
     return { ok: true };
   },
   'PUT /api/pages': async (ctx, req) => {
@@ -139,10 +140,11 @@ export const routes = {
     const b = await readJson(req);
     return b.page ? { page: restorePage(ctx.project, b) } : { ids: restoreItems(ctx.project, b) };
   },
-  // An edit made on the canvas: text, inline styles or classes of one element of a draft.
+  // An edit made on the canvas: text, inline styles or classes of one element of a draft, or of several at once (batch),
+  // or a change to the tree: remove, duplicate, insert, swap, move, wrap (group) and unwrap (ungroup).
   'POST /api/edit': async (ctx, req) => {
     const b = await readJson(req);
-    const op = { remove: removeElement, duplicate: duplicateElement, insert: insertElement, swap: swapElements }[b.op] || editElement;
+    const op = { remove: (p, id, b) => (b.from ? removeElements(p, id, b) : removeElement(p, id, b)), duplicate: duplicateElement, insert: insertElement, swap: swapElements, move: moveElements, wrap: wrapElements, unwrap: unwrapElement, batch: editElements }[b.op] || editElement;
     return op(ctx.project, b.id, b);
   },
   'PUT /api/file': async (ctx, req) => {

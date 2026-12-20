@@ -1,5 +1,6 @@
 import { TasteError, writeFile } from './util.js';
-import { innerRange, openDraft, tagAt, tagEnd, versionOf } from './source.js';
+import { applyEdit, innerRange, openDraft, tagAt, tagEnd, versionOf } from './source.js';
+import { toJsx } from './code.js';
 
 /**
  * Structural edits made on the canvas: delete, duplicate, insert and reorder
@@ -42,6 +43,20 @@ export function removeElement(project, id, { at, tag: name, version }) {
   return write(abs, src, src.slice(0, start) + src.slice(end), null, null);
 }
 
+/** Removes several elements at once, from the last in the file to the first. */
+export function removeElements(project, id, { from = [], version }) {
+  const { abs, src } = openDraft(project, id, version);
+  const spans = from.map((f) => span(src, f.at, tagAt(src, f.at, f.tag))).sort((a, b) => b.start - a.start);
+  let next = src;
+  let floor = Infinity;
+  for (const s of spans) {
+    if (s.end > floor) continue; // inside one already removed
+    next = next.slice(0, s.start) + next.slice(s.end);
+    floor = s.start;
+  }
+  return write(abs, src, next, null, null);
+}
+
 /** Puts a copy right after the element. Returns where the copy starts. */
 export function duplicateElement(project, id, { at, tag: name, version }) {
   const { abs, src } = openDraft(project, id, version);
@@ -80,6 +95,9 @@ function insertMarkup(src, at, tag, raw, where = 'inside', from = '') {
   return { next: src.slice(0, pos) + text + src.slice(pos), pos: pos + offset };
 }
 
+/** Markup written on the canvas is HTML; a JSX screen gets it as JSX, with style objects and className. */
+const forScreen = (markup, jsx) => (jsx && /\sstyle\s*=\s*["']|\sclass\s*=/.test(markup) ? toJsx(markup) : markup);
+
 /** Moves the lines after the first from one indentation to another, so pasted or moved markup lines up. */
 function reindent(markup, from, to) {
   const lines = markup.split('\n');
@@ -103,8 +121,8 @@ function span(src, at, tag) {
  * Returns where the new markup starts, so the canvas can select it.
  */
 export function insertElement(project, id, { at, tag: name, version, html, where = 'inside' }) {
-  const { abs, src } = openDraft(project, id, version);
-  const markup = String(html || '').trim();
+  const { abs, src, jsx } = openDraft(project, id, version);
+  const markup = forScreen(String(html || '').trim(), jsx);
   if (!/^<[a-zA-Z]/.test(markup)) throw new TasteError('Only an element can be inserted.');
   const newTag = /^<([a-zA-Z][\w:.-]*)/.exec(markup)[1];
   const r = insertMarkup(src, at, tagAt(src, at, name), markup, where, '');
@@ -130,7 +148,13 @@ export function appendToScreen(project, id, { html, version }) {
 export function moveElements(project, id, { from, to, where = 'after', version }) {
   const { abs, src } = openDraft(project, id, version);
   const destTag = tagAt(src, to.at, to.tag);
-  const spans = from.map((f) => ({ ...span(src, f.at, tagAt(src, f.at, f.tag)), at: f.at })).sort((a, b) => a.start - b.start);
+  // An element may come with styles for its new place (absolute ones keep their spot inside a positioned frame).
+  const spans = from
+    .map((f) => {
+      const sp = { ...span(src, f.at, tagAt(src, f.at, f.tag)), at: f.at };
+      return f.style ? { ...sp, moved: applyEdit(sp.markup, jsx, { at: 0, tag: f.tag, style: f.style }) } : sp;
+    })
+    .sort((a, b) => a.start - b.start);
   for (const s of spans) if (to.at >= s.at && to.at < s.end) throw new TasteError('An element cannot move inside itself.');
   let rest = src;
   let dest = to.at;
@@ -170,4 +194,48 @@ export function swapElements(project, id, { at, tag: name, with: other, version 
   // The moved element now starts where `second` started, shifted by the size difference.
   const moved = a === first ? first.at + (second.end - second.at) + between.length : first.at;
   return write(abs, src, next, moved, a.tag);
+}
+
+/**
+ * Wraps sibling elements in a new frame where the first of them stood: the
+ * canvas's Group (⌥⌘G). `html` is the frame's opening tag. Returns where the
+ * frame starts.
+ */
+export function wrapElements(project, id, { from, html = '<div data-layer="Frame">', version }) {
+  const { abs, src, jsx } = openDraft(project, id, version);
+  if (!from?.length) throw new TasteError('Pick the elements to group.');
+  // An element may come with styles for its new place (absolute ones keep their spot inside a positioned frame).
+  const spans = from
+    .map((f) => {
+      const sp = { ...span(src, f.at, tagAt(src, f.at, f.tag)), at: f.at };
+      return f.style ? { ...sp, moved: applyEdit(sp.markup, jsx, { at: 0, tag: f.tag, style: f.style }) } : sp;
+    })
+    .sort((a, b) => a.start - b.start);
+  for (let k = 1; k < spans.length; k++) if (spans[k].start < spans[k - 1].end) throw new TasteError('Only elements side by side can be grouped, not one inside another.');
+  const open = forScreen(String(html).trim(), jsx).replace(/\s*\/?>$/, '>');
+  const tag = /^<([a-zA-Z][\w:.-]*)/.exec(open)?.[1];
+  if (!tag) throw new TasteError('The frame needs an opening tag.');
+  const first = spans[0];
+  const indent = indentAt(src, first.at);
+  const inner = spans.map((s) => reindent(s.moved ?? s.markup, indentAt(src, s.at), indent + '  ')).join(`\n${indent}  `);
+  const frame = `${open}\n${indent}  ${inner}\n${indent}</${tag}>`;
+  let next = src;
+  for (const s of spans.slice(1).reverse()) next = next.slice(0, s.start) + next.slice(s.end);
+  // The later elements went after the first one, so the first still starts and ends where it did.
+  next = next.slice(0, first.at) + frame + next.slice(first.at + first.markup.length);
+  return write(abs, src, next, first.at, tag);
+}
+
+/** Puts an element's children where it was and removes it: Ungroup (⇧⌘G). Returns where the first child starts. */
+export function unwrapElement(project, id, { at, tag: name, version }) {
+  const { abs, src } = openDraft(project, id, version);
+  const tag = tagAt(src, at, name);
+  const end = tagEnd(src, at);
+  const range = innerRange(src, at, tag, end);
+  if (!range || !/<[a-zA-Z]/.test(src.slice(range[0], range[1]))) throw new TasteError('This element has no elements inside it to keep.');
+  const outer = elementEnd(src, at, tag);
+  const inner = src.slice(range[0], range[1]).replace(/^\s*\n/, '').replace(/\s*$/, '');
+  const childIndent = /^[ \t]*/.exec(inner)[0];
+  const markup = reindent(inner.trimStart(), childIndent, indentAt(src, at));
+  return write(abs, src, src.slice(0, at) + markup + src.slice(outer), at, /^<([a-zA-Z][\w:.-]*)/.exec(markup)?.[1] || null);
 }

@@ -45,6 +45,18 @@ export function typographySection(st, own) {
   );
 }
 
+/** A stroke around the letters (-webkit-text-stroke), as Paper's Text stroke panel. */
+export function textStrokeSection(st, own) {
+  const width = parseFloat(st['-webkit-text-stroke-width']) || 0;
+  if (!width) return section('Text stroke', null, { add: () => setStyle('-webkit-text-stroke', '1px #000000') });
+  const color = st['-webkit-text-stroke-color'] || '#000000';
+  const set = (w, c) => setStyle('-webkit-text-stroke', `${w} ${c}`);
+  return section(
+    'Text stroke',
+    h('div.dp-rows', {}, field('-webkit-text-stroke-width', { value: `${width}px`, ic: 'weight', min: 0, aria: 'Stroke width', apply: (v) => set(v || '0px', hex(color)) }), colorRow('-webkit-text-stroke-color', color, null, { apply: (v) => set(`${width}px`, v), remove: () => setStyle('-webkit-text-stroke', null) })),
+  );
+}
+
 /**
  * The colours used inside the element, with the token that holds each one.
  * The name copies the token (or the value); the count outlines where the

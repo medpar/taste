@@ -25,6 +25,7 @@
   }
   function motion(on) {
     moving = on;
+    dispatchEvent(new Event('taste-motion'));
     if (on) held.forEach((a) => a.play());
     if (on) held.clear();
     else still();
@@ -77,5 +78,5 @@
   const retheme = () => scopeNow && applyTheme();
   let soon = 0;
   addEventListener('animationstart', () => moving || soon || (soon = setTimeout(() => ((soon = 0), still()), 30)), true);
-  window.__tasteLook = { still, motion, theme, retheme };
+  window.__tasteLook = { still, motion, theme, retheme, moving: () => moving };
 })();

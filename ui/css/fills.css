@@ -1,0 +1,107 @@
+/* Fills in the design panel: a row per fill, the gradient bar and its stops, and shader settings. */
+.fl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fl + .fl {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.fl-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fl-head > .dp-select {
+  flex: 1;
+}
+.fl-chip {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.fl-chip.is-shader {
+  background: conic-gradient(from 200deg, #1d4ed8, #60a5fa, #c7d2fe, #1d4ed8);
+}
+.fl-raw {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 11px var(--mono);
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fl-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fl-slider {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The bar of stops: the gradient left to right over a checkerboard, a stop as a ringed dot below it. */
+.gr {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gr-bar {
+  position: relative;
+  height: 24px;
+  margin: 0 7px 8px;
+  border-radius: 5px;
+  background: repeating-conic-gradient(var(--chrome-3) 0 25%, var(--chrome-2) 0 50%) 0 0 / 8px 8px;
+  cursor: copy;
+}
+.gr-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.gr-stop {
+  position: absolute;
+  top: 100%;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+  cursor: ew-resize;
+  transition: box-shadow 140ms;
+}
+.gr-stop.is-on {
+  box-shadow: 0 0 0 2px var(--select), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.gr-stop:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 60%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.gr-stop:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.gr-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gr-tools > .dp-field,
+.gr-tools > .dp-select {
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gr-stop {
+    transition: none;
+  }
+}

@@ -3,7 +3,7 @@ import { redo, undo } from './history.js';
 import { S, isFrame, item, items, select, setPanel, setTool } from './store.js';
 import { align, arrange, copyItems, distribute, duplicate, remove } from './canvas/actions.js';
 import { zoomBy, zoomTo } from './canvas/camera.js';
-import { copyHtml, editPickedText, pickLayer, pickParent, setStyle } from './canvas/edit.js';
+import { copyHtml, editPickedText, pickLayer, pickParent, setStyle, setAttrs } from './canvas/edit.js';
 import { duplicatePicked, movePicked, navigate, removePicked } from './canvas/structure.js';
 import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
@@ -19,6 +19,10 @@ import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
 import { setSide } from './panels/sidebar.js';
 import { showShortcuts } from './panels/shortcuts.js';
 import { stepTab } from './panels/tabs.js';
+import { shaderAttrs } from './panels/design/shader.js';
+import { alignElements, copyStyles, distributeElements, group, nudgeElements, order, pasteStyles, removeFlex, selectSiblings, setOpacity, toggleHidden, toggleLock, ungroup, unlockAll } from './canvas/arrange.js';
+import { fit } from './canvas/camera.js';
+import { around } from './canvas/items.js';
 
 /** Every shortcut in one place. Single letters pick tools; the rest follow the usual canvas conventions. */
 
@@ -55,6 +59,15 @@ function down(e) {
   if (mod && S.interact && (k === 'x' || k === 'd' || k === 'Backspace')) return e.preventDefault();
   if (mod) {
     const frame = S.sel.length === 1 && isFrame(item(S.sel[0])) ? S.sel[0] : null;
+    // Lock, hide, group and styles go by key position, as Option changes the letter a key types.
+    if (e.code === 'KeyL' && e.shiftKey) return e.preventDefault(), e.altKey ? unlockAll() : toggleLock();
+    if (e.code === 'KeyH' && e.shiftKey && S.element) return e.preventDefault(), toggleHidden();
+    if (e.code === 'KeyG' && e.altKey && !e.shiftKey && S.element) return e.preventDefault(), group();
+    if (e.code === 'KeyG' && e.shiftKey && S.element) return e.preventDefault(), ungroup();
+    if (e.code === 'KeyC' && e.altKey && S.element) return e.preventDefault(), copyStyles();
+    if (e.code === 'KeyV' && e.altKey && S.element) return e.preventDefault(), pasteStyles();
+    if ((k === ']' || k === '[') && S.element) return e.preventDefault(), order(k === ']' ? 'forward' : 'backward');
+    if (k === 'a' && S.element && !e.shiftKey) return e.preventDefault(), selectSiblings();
     if (k === 'z' && !e.shiftKey) undo();
     else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
     else if (k === '=' || k === '+') zoomBy(1.25);
@@ -73,8 +86,10 @@ function down(e) {
     else return;
     return e.preventDefault();
   }
-  if (e.altKey && e.ctrlKey && (e.code === 'KeyH' || e.code === 'KeyV')) return e.preventDefault(), distribute(e.code === 'KeyH' ? 'x' : 'y');
+  if (e.altKey && e.ctrlKey && (e.code === 'KeyH' || e.code === 'KeyV')) return e.preventDefault(), S.element ? distributeElements(e.code === 'KeyH' ? 'x' : 'y') : distribute(e.code === 'KeyH' ? 'x' : 'y');
+  if (e.altKey && ALIGN[e.code] && !e.shiftKey && S.element) return e.preventDefault(), alignElements(ALIGN[e.code]);
   if (e.altKey && ALIGN[e.code] && S.sel.length > 1) return e.preventDefault(), align(ALIGN[e.code]);
+  if (e.altKey && e.shiftKey && e.code === 'KeyA' && S.element) return e.preventDefault(), removeFlex();
   if (e.altKey && S.element && (k === 'ArrowUp' || k === 'ArrowDown')) return e.preventDefault(), movePicked(k === 'ArrowUp' ? -1 : 1);
   const SIDE = { Digit1: 'design', Digit2: 'components', Digit3: 'tokens' };
   if (e.altKey && SIDE[e.code]) return e.preventDefault(), setSide(SIDE[e.code]);
@@ -90,10 +105,20 @@ function down(e) {
 
   if (k === 'Escape') {
     closeMenu();
+    // ⇧Esc lets go of everything at once.
+    if (e.shiftKey) return select([]);
     return escape();
   }
+  if (k === 'a' && e.shiftKey && S.element) return e.preventDefault(), group({ flex: true });
+  // 1 to 9 and 0 set the picked elements' opacity.
+  if (S.element && !e.shiftKey && /^Digit\d$/.test(e.code) && !S.interact) return e.preventDefault(), setOpacity(+e.code.slice(5));
   if (e.shiftKey && (e.code === 'Digit1' || e.code === 'Digit2')) {
     if (S.interact) return framePreview(isFull() ? 'width' : 'fit');
+    if (e.code === 'Digit2' && S.element) {
+      const it = item(S.element.item);
+      const b = around(S.elements.map((x) => x.rect).filter(Boolean));
+      return it && fit({ x: it.x + b[0], y: it.y + b[1], w: b[2], h: b[3] }, { max: 4, pad: 96 });
+    }
     return e.code === 'Digit1' ? fitAll() : fitSelection();
   }
   if (reviewKey(e)) return e.preventDefault();
@@ -106,11 +131,14 @@ function down(e) {
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
+  // S, as in Paper: a shader fill on the picked element.
+  if (k === 's' && S.element && !e.shiftKey) return setAttrs(shaderAttrs()), setPanel('inspect');
   if (k === 'h' && e.shiftKey && S.sel.length === 1) return openCompare(S.sel[0]);
   if (k === 'v' && e.shiftKey && S.sel.length === 1) return variationsDialog(S.sel[0]);
   if (k === 'i') return setPanel('inspect');
   if (k === 't' && e.shiftKey) return setSide('tokens');
   if (k === 'Tab' && S.element) return e.preventDefault(), navigate(e.shiftKey ? 'prev' : 'next');
+  if ((k === ']' || k === '[') && S.element) return order(k === ']' ? 'front' : 'back');
   if (k === ']' || k === '[') return arrange(k === ']' ? 'front' : 'back');
   if (k === 'ContextMenu' && S.sel.length) return itemMenu(document.querySelector(`.item[data-id="${CSS.escape(S.sel[0])}"]`)?.getBoundingClientRect() || { x: 200, y: 200 });
   if (k === 'Enter' && S.element && e.shiftKey) return e.preventDefault(), navigate('parent');
@@ -128,8 +156,12 @@ function down(e) {
     e.preventDefault();
     return remove(S.sel);
   }
-  // With an element picked, arrows move it among its siblings, as in a flex layout.
-  if (ARROW[k] && S.element) return e.preventDefault(), movePicked(ARROW[k][0] + ARROW[k][1] < 0 ? -1 : 1);
+  // With an element picked, arrows move an absolute one by a pixel, and one in a flow along it among its siblings.
+  if (ARROW[k] && S.element) {
+    e.preventDefault();
+    const step = e.shiftKey ? 10 : 1;
+    return nudgeElements(ARROW[k][0] * step, ARROW[k][1] * step);
+  }
   if (ARROW[k] && S.sel.length) {
     e.preventDefault();
     const step = e.shiftKey ? 10 : 1;

@@ -5,7 +5,7 @@ import { keepVariant, showVariants, variantsOf, variationsDialog } from '../canv
 import { add, attempt, copy, h, menu } from '../dom.js';
 import { icon } from '../icons.js';
 import { record } from '../history.js';
-import { S, describe, isFrame, item, select, setPanel } from '../store.js';
+import { S, describe, isFrame, isLocked, item, select, setPanel } from '../store.js';
 import { align, distribute, duplicate, remove, renameTo, setBoxes } from '../canvas/actions.js';
 import { checkLive, forkLive } from '../canvas/commands.js';
 import { copyCss, copyHtml, editPickedText } from '../canvas/edit.js';
@@ -14,6 +14,8 @@ import { NOTE_COLORS } from '../canvas/items.js';
 import { contentHeight } from '../canvas/stage.js';
 import { interact } from '../canvas/view.js';
 import { styleBlock } from './style.js';
+import { alignElements, distributeElements, group, lockItems, toggleHidden, toggleLock } from '../canvas/arrange.js';
+import { removePicked } from '../canvas/structure.js';
 
 /** What is selected: its file, its size, what can be done with it, and the element picked inside it. */
 
@@ -47,6 +49,7 @@ function itemBlock(it) {
     name,
     h('button.i-path.mono', { title: 'Copy path', onclick: () => copy(path, 'Path copied') }, path),
     line('Kind', KIND[it.kind]),
+    isLocked(it) ? lockedLine(it) : null,
     variantLine(it),
     it.kind === 'live' ? line('Shows', it.url || `${it.source ? it.source + ' ' : ''}${it.route || '/'}`) : null,
     isFrame(it)
@@ -79,14 +82,70 @@ function itemBlock(it) {
       it.kind === 'live' ? h('button.btn.btn-line', { onclick: () => checkLive(it) }, 'Check for changes') : null,
       it.kind === 'live' && tall && Math.abs(tall - it.h) > 8 ? h('button.btn.btn-line', { onclick: () => layout(it, { h: tall }) }, 'Fit height') : null,
       h('button.btn.btn-line', { onclick: () => duplicate([it.id]) }, 'Duplicate'),
+      canEdit() ? h('button.btn.btn-line', { onclick: () => lockItems([it], !it.locked), title: 'Keep it from moving or changing on the canvas  ⇧⌘L' }, it.locked ? 'Unlock' : 'Lock') : null,
       it.kind === 'html' || it.kind === 'jsx' ? h('button.btn.btn-line', { onclick: () => openCompare(it.id), title: 'Compare with earlier versions  ⇧H' }, 'History') : null,
       it.kind === 'html' || it.kind === 'jsx' ? h('button.btn.btn-line', { onclick: () => variationsDialog(it.id), title: 'Try other directions side by side  ⇧V' }, 'Variations') : null,
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => copyPng(it.id), title: 'Copy as PNG  ⇧⌘C' }, 'Copy PNG') : null,
       isFrame(it) ? h('button.btn.btn-line', { onclick: () => exportItems([it.id]), title: 'Save a PNG in ~/Downloads/Taste  ⇧⌘E' }, 'Export') : null,
       h('button.btn.btn-line', { onclick: () => attempt(() => api('POST', '/api/reveal', { id: it.id })) }, 'Show in Finder'),
-      h('button.btn.btn-danger', { onclick: () => remove([it.id]) }, 'Delete'),
+      h('button.btn.btn-danger', { onclick: () => remove([it.id]), disabled: isLocked(it) }, 'Delete'),
     ),
   );
+}
+
+/** A locked item says so, with a way to unlock it, or says its page is locked. */
+function lockedLine(it) {
+  return h(
+    'div.i-locked',
+    {},
+    icon('padlock', 14),
+    h('span', {}, it.locked ? 'Locked: it stays where it is and cannot be changed on the canvas.' : 'Its page is locked. Right-click the page to unlock it.'),
+    it.locked && canEdit() ? h('button.btn.btn-line', { onclick: () => lockItems([it], false) }, 'Unlock') : null,
+  );
+}
+
+const ALIGN_TOOLS = [
+  ['align-left', 'Align left  ⌥A', 'left'],
+  ['align-hcenter', 'Align centres  ⌥H', 'hcenter'],
+  ['align-right', 'Align right  ⌥D', 'right'],
+  ['align-top', 'Align top  ⌥W', 'top'],
+  ['align-vcenter', 'Align middles  ⌥V', 'vcenter'],
+  ['align-bottom', 'Align bottom  ⌥S', 'bottom'],
+];
+
+/** Several elements of one screen picked: align and distribute them, group, lock, hide or delete them, and style them together. */
+function elementsBlock(it) {
+  const list = S.elements;
+  const tool = (ic, title, run) => h('button.icon-btn', { title, 'aria-label': title.split('  ')[0], onclick: run }, icon(ic));
+  const draft = (it.kind === 'html' || it.kind === 'jsx') && canEdit() && !isLocked(it);
+  return [
+    h(
+      'div.i-block',
+      {},
+      h('div.i-title', {}, h('b', {}, `${list.length} elements`), h('span', {}, list.map((e) => e.node?.name || e.anchor?.tag).slice(0, 3).join(', ') + (list.length > 3 ? '…' : ''))),
+      draft
+        ? h(
+            'div.i-align',
+            { role: 'toolbar', 'aria-label': 'Align and distribute' },
+            ALIGN_TOOLS.map(([ic, title, dir]) => tool(ic, title, () => alignElements(dir))),
+            list.length > 2 ? [tool('distribute-x', 'Distribute horizontally  ⌃⌥H', () => distributeElements('x')), tool('distribute-y', 'Distribute vertically  ⌃⌥V', () => distributeElements('y'))] : null,
+          )
+        : null,
+      draft
+        ? h(
+            'div.i-actions',
+            {},
+            h('button.btn.btn-line', { onclick: () => group(), title: 'Wrap them in a frame  ⌥⌘G' }, 'Group'),
+            h('button.btn.btn-line', { onclick: () => group({ flex: true }), title: 'Wrap them in a flex frame  ⇧A' }, 'Wrap in flex'),
+            h('button.btn.btn-line', { onclick: toggleLock, title: '⇧⌘L' }, list.every((e) => e.node?.lockedSelf) ? 'Unlock' : 'Lock'),
+            h('button.btn.btn-line', { onclick: toggleHidden, title: '⇧⌘H' }, list.every((e) => e.node?.hidden) ? 'Show' : 'Hide'),
+            h('button.btn.btn-danger', { onclick: removePicked }, 'Delete all'),
+          )
+        : null,
+      h('p.i-keys', {}, 'Shift-click adds or removes an element. Changes below apply to all of them.'),
+    ),
+    styleBlock(it, S.element),
+  ];
 }
 
 /** While an element is picked, the screen shrinks to one line: its name, its kind, and a way back to it. */
@@ -152,6 +211,8 @@ function elementBlock(it, el) {
       'div.i-block',
       {},
       h('div.i-title', {}, h('b', {}, el.node?.name || describe(a)), h('span', {}, `${el.rect[2]} × ${el.rect[3]}`)),
+      el.node?.locked ? h('div.i-locked', {}, icon('padlock', 14), h('span', {}, el.node.lockedSelf ? 'Locked: clicks on the canvas pass over it. You can still change it here.' : 'Inside a locked element.'), el.node.lockedSelf && canEdit() ? h('button.btn.btn-line', { onclick: toggleLock }, 'Unlock') : null) : null,
+      isLocked(it) ? lockedLine(it) : null,
       h('button.i-path.mono', { title: 'Copy location', onclick: () => copy(where, 'Location copied') }, where),
       a.component ? line('Component', a.component) : null,
       text,
@@ -159,7 +220,7 @@ function elementBlock(it, el) {
         'div.i-actions',
         {},
         h('button.btn.btn-solid', { onclick: send }, 'Add comment'),
-        editableText ? h('button.btn.btn-line', { onclick: editPickedText, title: 'Retype it on the canvas  ↵' }, 'Edit text') : null,
+        editableText && !isLocked(it) ? h('button.btn.btn-line', { onclick: editPickedText, title: 'Retype it on the canvas  ↵' }, 'Edit text') : null,
         h(
           'button.btn.btn-line',
           {
@@ -175,7 +236,7 @@ function elementBlock(it, el) {
           icon('down', 12),
         ),
       ),
-      h('p.i-keys', {}, 'Tab steps through siblings, ↵ goes in, Esc goes out.'),
+      h('p.i-keys', {}, 'Tab steps through siblings, ↵ goes in, Esc goes out. Shift-click picks more.'),
     ),
     styleBlock(it, el),
   ];
@@ -186,7 +247,7 @@ export function renderInspect(el) {
   const scroll = h('div.side-scroll');
   add(el, scroll);
   if (!list.length) {
-    return add(scroll, h('div.empty', {}, h('b', {}, 'Nothing selected'), 'Click a screen to see its file and size. Click it again to pick an element inside it.'));
+    return add(scroll, h('div.empty', {}, h('b', {}, 'Nothing selected'), 'Click inside a screen to pick an element; drag its name to move the screen.'));
   }
   if (list.length > 1) {
     const ids = list.map((i) => i.id);
@@ -215,6 +276,7 @@ export function renderInspect(el) {
           'div.i-actions',
           {},
           h('button.btn.btn-line', { onclick: () => duplicate(ids) }, 'Duplicate'),
+          h('button.btn.btn-line', { onclick: () => lockItems(list, !list.every((x) => x.locked)), title: '⇧⌘L' }, list.every((x) => x.locked) ? 'Unlock all' : 'Lock all'),
           frames.length ? h('button.btn.btn-line', { onclick: () => exportItems(frames) }, 'Export PNGs') : null,
           frames.length > 1 ? h('button.btn.btn-line', { onclick: () => exportItems(frames, { format: 'pdf' }) }, 'Export PDF') : null,
           h('button.btn.btn-danger', { onclick: () => remove(ids) }, 'Delete all'),
@@ -223,7 +285,8 @@ export function renderInspect(el) {
     );
   }
   const it = list[0];
+  if (S.element?.item === it.id && S.elements.length > 1) return add(scroll, screenLine(it), elementsBlock(it));
   if (S.element?.item === it.id) return add(scroll, screenLine(it), elementBlock(it, S.element));
   add(scroll, itemBlock(it));
-  if (isFrame(it)) add(scroll, h('div.empty', {}, 'Click the screen again to pick an element and see its styles.'));
+  if (isFrame(it)) add(scroll, h('div.empty', {}, 'Click inside the screen to pick an element and see its styles. Drag inside it to move the screen while it is selected.'));
 }

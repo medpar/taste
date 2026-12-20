@@ -91,7 +91,7 @@ export function initStage(stageEl, worldEl) {
     if (rects.has(id) && rectsSig.get(id) === sig) return;
     rectsSig.set(id, sig);
     rects.set(id, r);
-    if (S.element?.item === id && r.$el) S.element.rect = r.$el;
+    if (S.element?.item === id) S.elements.forEach((e, k) => r[`$el${k}`] && (e.rect = r[`$el${k}`]));
     markOne(id);
   });
   on('frame-escape', () => leaveInteract());
@@ -208,7 +208,7 @@ function askRects(id) {
   const list = commentsOf(id)
     .filter((c) => c.anchor?.tag)
     .map((c) => ({ id: c.id, anchor: c.anchor }));
-  if (S.element?.item === id) list.push({ id: '$el', anchor: S.element.anchor });
+  if (S.element?.item === id) S.elements.forEach((e, k) => list.push({ id: `$el${k}`, anchor: e.anchor }));
   if (list.length) frames.send(id, { t: 'rects', list });
 }
 
@@ -220,7 +220,7 @@ const onPin = (c) => {
   select([c.item], { comment: c.id });
 };
 
-function markOne(id) {
+export function markOne(id) {
   const el = els.get(id);
   const it = item(id);
   if (el && it) renderMarks(el, it, { rects: rects.get(id), hover: hover?.item === id ? hover : null, onPin });

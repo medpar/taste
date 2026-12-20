@@ -7,6 +7,7 @@ import { itemMenu } from '../canvas/menus.js';
 import { renameTo } from '../canvas/actions.js';
 import { fitAll, reveal } from '../canvas/view.js';
 import { hasLayers, layersOf, layersShown, toggleLayers } from './layers.js';
+import { lockItems } from '../canvas/arrange.js';
 
 /**
  * The parts of the left panel that fold, as Paper's do: a section head with
@@ -109,6 +110,7 @@ function screenRow(it, redraw) {
         it.changed ? h('span.row-dot', { title: 'Changed since the last sync' }) : null,
         n ? h('span.row-count.has-open', { title: `${n} open comment${n > 1 ? 's' : ''}` }, String(n)) : null,
       ),
+      canEdit() ? h('button.row-lock', { class: it.locked ? 'is-on' : '', title: it.locked ? 'Unlock  ⇧⌘L' : 'Lock: keep it from moving or changing on the canvas  ⇧⌘L', 'aria-label': it.locked ? `Unlock ${it.title}` : `Lock ${it.title}`, 'aria-pressed': String(!!it.locked), onclick: () => lockItems([it], !it.locked) }, icon(it.locked ? 'padlock' : 'lock-open', 12)) : null,
     ),
     open ? layersOf(it) : null,
   ];

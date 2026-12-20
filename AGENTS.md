@@ -41,10 +41,11 @@ decide most questions:
 | `ui/` | The canvas. Plain ES modules and CSS, served as they are. |
 | `ui/js/collab/` | Sharing: the Share dialog and avatars (`share.js`), who can open the links (`access.js`), and pointers, selections and following (`presence.js`). `ui/js/cloud.js` says whether the canvas is a cloud copy and what its link may do; `ui/js/account.js` is your account, for the dashboard and the canvas. |
 | `ui/js/split/` | Tabs side by side: the row as data (`model.js`), dragging a tab (`drag.js`), the `/split` page that holds the panes (`host.js`, `resize.js`, `ui/split.html`), and a canvas's side when it is a pane (`pane.js`). |
-| `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), modes and commands (`view.js`), preview (`preview.js`), the comment and note tools. |
+| `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), presses inside a screen (`press.js`), boxes (`marquee.js`), element corners (`handles.js`), align, lock, group and the other commands on picked elements (`arrange.js`), modes and commands (`view.js`), preview (`preview.js`), the comment and note tools. |
+| `ui/js/panels/design/` | The design panel's sections; `fill.js`, `gradient.js` and `shader.js` are fills, gradients and shader fills. |
 | `ui/js/panels/` | Toolbar, sidebar, and the right panel's tabs: comments, review, tokens, inspect. |
 | `ui/home.html`, `ui/js/home/` | Your designs: the dashboard the Mac app opens on and `taste home` serves. Its list is `~/.taste/projects.json` (`src/core/home.js`), its server `src/server/home.js`. |
-| `ui/js/frame/agent.js` | The script injected into every artboard iframe (hit-testing, anchors, size). |
+| `ui/js/frame/` | The scripts injected into every artboard iframe as `/frame-agent.js`: `look.js` (motion and themes), `shaders.js` (the WebGL runtime that draws `data-shader` fills), `place.js` (which element a click picks, where a drag lands) and `agent.js` (hit-testing, anchors, size). |
 | `mac/` | The macOS shell: a small Swift app around the same canvas. |
 | `cloud/` | The relay for sharing: a Cloudflare Worker with one Durable Object per shared project, which runs Taste's own `core` and `server` code over a file system kept in the object's SQLite (`memfs.js`, swapped in for `node:fs` by wrangler's `alias`). Accounts sign in through Cloudflare Access (`auth.js`, `access.js`) and live in one more Durable Object (`accounts.js`); `members.js` is who may open a room. Its own `package.json` (wrangler); nothing in Taste depends on it. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |

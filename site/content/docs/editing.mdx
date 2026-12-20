@@ -5,12 +5,18 @@ description: Pick any element, change it in the design panel, and draw into the 
 
 <Shot name="edit" alt="An element picked inside a screen, with its outline, name and size on the canvas, the layer tree on the left and the design panel on the right" />
 
-Click a screen to select it, then click again to pick the element under the
-pointer; a double-click does both at once, and <kbd>Enter</kbd> on a
-selected screen picks its first element. Before you click, the element under the pointer is outlined, so a
-click picks what it promises. The picked element shows its name, its corner
-handles and its size with the way it sizes ("Fill 640 × 21"); its parent is
-drawn in dashes. The layer tree on the left follows it.
+Click inside a screen to pick the element under the pointer, as Paper
+does: the first click picks its outermost box (page wrappers that fill the
+screen are skipped), and later clicks stay at the depth you are working at.
+A double-click goes one level in, and on text it retypes the text;
+<kbd>⌘</kbd>-click picks the innermost element; <kbd>Enter</kbd> on a
+selected screen picks its first element. A screen moves by its name, or by
+dragging inside it once the screen itself is selected (click its name, or
+press <kbd>⇧Esc</kbd> to let go of the element). Before you click, the
+element under the pointer is outlined, so a click picks what it promises.
+The picked element shows its name, its corner handles and its size with the
+way it sizes ("Fill 640 × 21"); its parent is drawn in dashes. The layer
+tree on the left follows it.
 
 Hold <kbd>⌥</kbd> to measure: the picked element shows its distances to the
 element under the pointer, or to the edges of its parent when the pointer is
@@ -27,6 +33,63 @@ and nothing else in the file moves. <kbd>⌘Z</kbd> puts the file back.
 | First child, or edit the text of a text element | <kbd>Enter</kbd> |
 | Parent | <kbd>⇧Enter</kbd> or <kbd>Esc</kbd> |
 | Retype text in place | Double-click it, or <kbd>Enter</kbd> |
+
+## Several elements
+
+<kbd>⇧</kbd>-click adds an element of the same screen, or takes a picked one
+away; so does <kbd>⇧</kbd>-click in the layer tree. <kbd>⌘</kbd>-drag
+inside a screen draws a box and picks the elements it touches (a box drawn
+on the canvas around whole screens selects the screens instead), and
+<kbd>⌘A</kbd> picks the siblings of the picked element. The picked elements
+are outlined together with their size, and the Inspect tab shows what you
+can do with them all: align, distribute, group, lock, hide, delete, and any
+change in the design panel, which applies to each of them.
+
+| Do | Key |
+| --- | --- |
+| Align left, centre, right | <kbd>⌥A</kbd> <kbd>⌥H</kbd> <kbd>⌥D</kbd> |
+| Align top, middle, bottom | <kbd>⌥W</kbd> <kbd>⌥V</kbd> <kbd>⌥S</kbd> |
+| Distribute across, down (three or more) | <kbd>⌃⌥H</kbd> <kbd>⌃⌥V</kbd> |
+| Group in a frame, ungroup | <kbd>⌥⌘G</kbd> <kbd>⇧⌘G</kbd> |
+| Wrap in a flex frame, remove flex | <kbd>⇧A</kbd> <kbd>⌥⇧A</kbd> |
+| Copy styles, paste them on others | <kbd>⌥⌘C</kbd> <kbd>⌥⌘V</kbd> |
+| Opacity 10% to 100% | <kbd>1</kbd> … <kbd>9</kbd>, <kbd>0</kbd> |
+
+Absolute elements are aligned and distributed by their position. One
+element in a flex row or column aligns across the flow (`align-self`), and
+a block centres with auto margins; elements whose place the layout decides
+are left where they are, and the canvas says so. A group of absolute
+elements becomes a frame placed around them, and each keeps its spot inside.
+
+## Moving and resizing
+
+Drag a picked element to move it. In a flow (a flex row or column, a grid,
+or a stack of blocks) a line shows where it will land among its siblings,
+or inside another flex, grid or empty container, and the markup moves
+there. An absolute element moves freely and gets a new left and top.
+<kbd>⇧</kbd> keeps a drag straight. Drag a corner handle to resize
+(<kbd>⇧</kbd> keeps its proportions). With an element picked, the arrows
+move an absolute one by a pixel (<kbd>⇧</kbd> for 10) and one in a flow
+among its siblings.
+
+## Locking and hiding
+
+Lock what you do not want to change by accident. <kbd>⇧⌘L</kbd> locks the
+picked elements, or the selected screens; the padlock on a row of the
+layer tree or of the screens list does the same, and a page locks from its
+menu in the page list. <kbd>⇧⌥⌘L</kbd> unlocks everything on the page.
+
+- A locked element (`data-locked` in the file) is passed over by clicks
+  and boxes on the canvas: the click picks what holds it. You can still
+  pick it in the layer tree and change it there.
+- A locked screen stays where it is: it cannot be moved, resized, deleted
+  or edited on the canvas, and Tidy leaves it alone. Its styles are still
+  there to read and copy.
+- A locked page locks every screen on it.
+
+<kbd>⇧⌘H</kbd> (or the eye on a layer's row) hides an element and shows it
+again. Locks keep you from slips on the canvas; your agent can still change
+locked things when you ask it to.
 
 ## Changing the tree
 
@@ -58,12 +121,23 @@ and a panel laid out the way Paper lays it out:
 - **Absolute position** (<kbd>⌥P</kbd>) and **Clip content** (<kbd>⌥C</kbd>).
 - **Radius** with a slider, or per corner.
 - **Blending**: show or hide the layer, opacity and blend mode.
-- **Fill**, **Outline** and **Border** (weight, sides, style and colour).
-- **Shadow**, **Inner shadow** and **Filters** (blur, background blur,
-  brightness, contrast, saturation, grayscale, hue, invert): one row each,
-  added with + and removed with −.
+- **Fill**: a list of fills, top first. Each is Solid, Linear, Radial or
+  Conic gradient, Image (fill, fit or tile) or Noise, and changes type in
+  place, keeping its colours. A gradient is edited on a bar of stops: drag
+  a stop, click the bar to add one, pick one to set its colour and
+  position, and set the angle, rotate it by 90°, reverse it or repeat it.
+  Text can be clipped to its fill, for gradient text. The ✦ button (or
+  <kbd>S</kbd>) adds a **shader fill**: mesh gradient, grain gradient,
+  aurora, waves, swirl, dot grid or dithering, with its colours, speed,
+  scale and amount. Shaders hold still on the canvas and move when you
+  preview the screen (<kbd>P</kbd>).
+- **Outline** and **Border** (weight, sides, style and colour).
+- **Shadow**, **Inner shadow**, **Layer effects** (blur, brightness,
+  contrast, saturation, grayscale, sepia, hue, invert, drop shadow) and
+  **Background effects** (the same on what shows through the element):
+  one row each, added with + and removed with −.
 - **Typography**: family, weight, size, line height, tracking, alignment,
-  italic, underline, uppercase and colour.
+  italic, underline, uppercase and colour, and **Text stroke**.
 - **Selection colours**: every colour used inside the element, with the
   token that holds it and how often it appears. Click the name to copy it;
   click the count to outline where it is used.

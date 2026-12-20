@@ -108,6 +108,27 @@ export function tagAt(src, at, name) {
  */
 export function editElement(project, id, edit) {
   const { abs, src, jsx } = openDraft(project, id, edit.version);
+  const next = applyEdit(src, jsx, edit);
+  if (next !== src) writeFile(abs, next);
+  return { previous: src, version: versionOf(next) };
+}
+
+/**
+ * Several edits to one screen, written as one change: styles set on every
+ * element of a selection, or the left and top of elements being aligned.
+ * They apply from the last tag in the file to the first, so each edit leaves
+ * the offsets of the ones still to come where they were.
+ */
+export function editElements(project, id, { edits = [], version }) {
+  const { abs, src, jsx } = openDraft(project, id, version);
+  let next = src;
+  for (const e of [...edits].sort((a, b) => (b.at | 0) - (a.at | 0))) next = applyEdit(next, jsx, e);
+  if (next !== src) writeFile(abs, next);
+  return { previous: src, version: versionOf(next) };
+}
+
+/** One edit (text, attributes, styles, classes) to the tag at `edit.at` of a source text: the new text. */
+export function applyEdit(src, jsx, edit) {
   const at = edit.at | 0;
   const tag = tagAt(src, at, edit.tag);
   const end = tagEnd(src, at);
@@ -149,8 +170,7 @@ export function editElement(project, id, edit) {
     const shift = head.length - (end - at);
     next = next.slice(0, body.range[0] + shift) + body.text + next.slice(body.range[1] + shift);
   }
-  if (next !== src) writeFile(abs, next);
-  return { previous: src, version: versionOf(next) };
+  return next;
 }
 
 export const versionOf = (src) => sha1(src).slice(0, 12);

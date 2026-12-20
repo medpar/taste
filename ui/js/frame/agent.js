@@ -84,7 +84,7 @@
     return bySelector;
   }
 
-  const STYLE = ['display', 'position', 'top', 'left', 'rotate', 'transform', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'flex', 'width', 'height', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin', 'overflow', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'text-transform', 'color', 'background-color', 'background-image', 'border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left', 'outline', 'box-shadow', 'filter', 'backdrop-filter', 'opacity', 'mix-blend-mode', 'visibility'];
+  const STYLE = ['display', 'position', 'top', 'left', 'rotate', 'transform', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content', 'gap', 'flex', 'width', 'height', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin', 'overflow', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'text-transform', 'color', 'background-color', 'background-image', 'border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left', 'outline', 'box-shadow', 'filter', 'backdrop-filter', 'opacity', 'mix-blend-mode', 'visibility', 'background-size', 'background-repeat', 'background-clip', '-webkit-text-stroke-width', '-webkit-text-stroke-color', '-webkit-text-fill-color', 'text-shadow'];
   const QUIET = /^(none|normal|auto|rgba\(0, 0, 0, 0\)|0px none .*|start)$/;
   function styles(el) {
     const cs = getComputedStyle(el);
@@ -130,10 +130,20 @@
         inline: el.getAttribute('style') || '',
         classes: typeof el.className === 'string' ? el.className : '',
         root: el.parentElement === document.body,
+        locked: !!el.closest('[data-locked]'),
+        lockedSelf: el.hasAttribute('data-locked'),
+        hidden: getComputedStyle(el).visibility === 'hidden',
+        abs: /absolute|fixed/.test(getComputedStyle(el).position),
+        // A shader fill, drawn behind the element's content by shaders.js.
+        shader: el.hasAttribute('data-shader') ? { name: el.getAttribute('data-shader'), colors: (el.getAttribute('data-colors') || '').split(',').map((c) => c.trim()).filter(Boolean), speed: el.getAttribute('data-speed'), scale: el.getAttribute('data-scale'), amount: el.getAttribute('data-amount') } : null,
         name: el.getAttribute('data-layer') || el.getAttribute('layer-name') || (components(el) || '').split(' < ')[0] || el.tagName.toLowerCase(),
         leaf: ownText(el) || VOID.test(el.tagName),
         prev: sib(el.previousElementSibling),
         next: sib(el.nextElementSibling),
+        // The parent and the first and last of the siblings, for sending to the back or bringing to the front.
+        parent: el.parentElement && el.parentElement !== document.body ? sib(el.parentElement) : null,
+        first: sib(firstOf(el.parentElement)),
+        last: sib(lastOf(el.parentElement)),
         kids: [...el.children].filter((c) => !SKIP_TAGS.test(c.tagName)).length,
         pflex: (() => {
           const ps = el.parentElement && getComputedStyle(el.parentElement);
@@ -146,6 +156,8 @@
     };
   }
 
+  const firstOf = (p) => (p ? [...p.children].find((c) => !SKIP_TAGS.test(c.tagName) && srcOf(c)) : null);
+  const lastOf = (p) => (p ? [...p.children].reverse().find((c) => !SKIP_TAGS.test(c.tagName) && srcOf(c)) : null);
   const VOID = /^(AREA|BASE|BR|COL|EMBED|HR|IMG|INPUT|LINK|META|SOURCE|TRACK|WBR)$/;
   /** A sibling the canvas can swap with: where its tag is in the file. */
   function sib(el) {
@@ -156,7 +168,7 @@
 
   /** Moves from an element to its neighbour in the layer tree, as Tab, Shift+Tab, Enter and Shift+Enter do. */
   function step(el, rel) {
-    const usable = (n) => n && !SKIP_TAGS.test(n.tagName) && !/^taste-(frame-agent|marks)$/.test(n.id);
+    const usable = (n) => n && !SKIP_TAGS.test(n.tagName) && !/^taste-(frame-agent|marks)$/.test(n.id) && !n.hasAttribute('data-taste-paint');
     if (rel === 'parent') return el.parentElement;
     if (rel === 'child') return [...el.children].find(usable) || null;
     const list = [...el.parentElement.children].filter(usable);
@@ -198,7 +210,7 @@
       if (out.length >= max) return;
       for (const c of el.children) {
         if (out.length >= max) return;
-        if (SKIP_TAGS.test(c.tagName) || /^taste-(frame-agent|marks)$/.test(c.id)) continue;
+        if (SKIP_TAGS.test(c.tagName) || /^taste-(frame-agent|marks)$/.test(c.id) || c.hasAttribute('data-taste-paint')) continue;
         const r = c.getBoundingClientRect();
         if (!r.width && !r.height && getComputedStyle(c).display === 'none') continue;
         const tag = c.tagName.toLowerCase();
@@ -208,7 +220,10 @@
         const kind = /^(img|picture|video|canvas|svg)$/.test(tag) ? 'image' : ownText(c) ? 'text' : comp ? 'component' : 'box';
         const cs = kind === 'box' ? getComputedStyle(c) : null;
         const f = cs && /flex/.test(cs.display) ? (/column/.test(cs.flexDirection) ? 'col' : 'row') : cs && /grid/.test(cs.display) ? 'row' : '';
-        out.push({ i: idOf(c), d, n: layer || (comp ? comp.split(' < ')[0] : tag + (cls ? '.' + cls : '')), k: kind, f, t: kind === 'text' ? clean(c.textContent).slice(0, 48) : '', r: rectOf(c), s: !!srcOf(c) });
+        const node = { i: idOf(c), d, n: layer || (comp ? comp.split(' < ')[0] : tag + (cls ? '.' + cls : '')), k: kind, f, t: kind === 'text' ? clean(c.textContent).slice(0, 48) : '', r: rectOf(c), s: !!srcOf(c) };
+        if (c.hasAttribute('data-locked')) node.l = 1;
+        if (getComputedStyle(c).visibility === 'hidden') node.h = 1;
+        out.push(node);
         if (tag !== 'svg') walk(c, d + 1);
       }
     };
@@ -251,6 +266,7 @@
   const height = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
 
   const { still, motion, theme, retheme } = window.__tasteLook;
+  const place = window.__tastePlace;
 
   let last = 0;
   let queued = false;
@@ -289,7 +305,26 @@
     if (m.t === 'hit') {
       let el = document.elementFromPoint(m.x, m.y);
       if (el && (el === document.documentElement || el === document.body)) el = null;
+      // A click with a mode picks as design tools do; a locked element answers that it is locked.
+      if (el && m.mode) {
+        // A locked element is passed over, as in Paper: the click goes to what holds it.
+        const lock = !m.locks && place.locked(el);
+        if (lock) el = lock.parentElement && lock.parentElement !== document.body && !place.locked(lock.parentElement) ? lock.parentElement : null;
+        if (!el) return post({ t: 'hit', rid: m.rid, anchor: null, locked: true });
+        el = place.pick(el, m.mode, m.from != null ? nodes[m.from] : null);
+        if (lock && el && lock.contains(el)) el = lock.parentElement;
+      }
       post(el ? { t: 'hit', rid: m.rid, ...describe(el, m.styles) } : { t: 'hit', rid: m.rid, anchor: null });
+    } else if (m.t === 'drop') {
+      const d = place.drop(m.x, m.y, (m.drag || []).map((i) => nodes[i]).filter(Boolean));
+      const src = d && srcOf(d.ref);
+      post({ t: 'hit', rid: m.rid, drop: d && src && src.at != null ? { at: src.at, tag: d.ref.tagName.toLowerCase(), where: d.where, line: d.line.map(Math.round), box: d.box.map(Math.round) } : null });
+    } else if (m.t === 'within') {
+      post({ t: 'hit', rid: m.rid, many: place.within(m.rect, m.from != null ? nodes[m.from] : null).slice(0, 200).map((el) => describe(el, true)) });
+    } else if (m.t === 'many') {
+      // Several elements at once, for a selection of them: by number, or by place in the file after an edit.
+      const list = (m.list || []).map((q) => (q.i != null ? nodes[q.i] : document.querySelector(`[data-tl$=":${q.at | 0}"]`)));
+      post({ t: 'hit', rid: m.rid, many: list.map((el) => (el ? describe(el, true) : null)) });
     } else if (m.t === 'pick') {
       // By number (a layer), by place in the file (after an edit), or by anchor (a comment); then maybe a step to a neighbour.
       let el = m.i != null ? nodes[m.i] : m.at != null ? document.querySelector(`[data-tl$=":${m.at | 0}"]`) : find(m.anchor);
@@ -330,6 +365,9 @@
     } else if (m.t === 'style') {
       const el = nodes[m.i];
       if (el) for (const [k, v] of Object.entries(m.style)) v ? el.style.setProperty(k, v) : el.style.removeProperty(k);
+    } else if (m.t === 'attrs') {
+      const el = nodes[m.i];
+      if (el) for (const [k, v] of Object.entries(m.attrs)) if (/^data-[\w-]+$/.test(k)) v == null ? el.removeAttribute(k) : el.setAttribute(k, v);
     } else if (m.t === 'edit') {
       const el = nodes[m.i];
       if (el && ownText(el)) editText(el);

@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { attempt, copy, toast } from '../dom.js';
 import { record } from '../history.js';
-import { S, emit, item, on, select, setPanel } from '../store.js';
+import { S, emit, isLocked, item, on, select, setPanel } from '../store.js';
 import { toWorld } from './camera.js';
 import * as frames from './frames.js';
 
@@ -16,18 +16,24 @@ const isDraft = (it) => it && (it.kind === 'html' || it.kind === 'jsx');
 /** Recent edits made here, so the canvas does not flash them as an agent's change. */
 export const localEdits = new Map(); // item id -> time
 
+/** What the canvas keeps of an element the frame described. */
+export const asElement = (id, r) => ({ item: id, i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node });
+
 export function setElement(id, r) {
   if (!r) return select([id]);
-  select([id], { element: { item: id, i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node } });
+  select([id], { element: asElement(id, r) });
 }
 
-/** A second click on a selected artboard picks the element under the pointer. */
-export async function pickElement(it, e) {
-  const p = toWorld(e.clientX, e.clientY);
-  const r = await frames.hit(it.id, p.x - it.x, p.y - it.y, true);
-  setElement(it.id, r);
-  if (r) setPanel('inspect');
+/** Picks several elements of one screen; the last is the one the panel shows. */
+export function setElements(id, list) {
+  if (!list.length) return select([id]);
+  select([id], { elements: list });
 }
+
+/** The tag name of a picked element, by its node. */
+const tagOf = (node) => (S.elements.find((e) => e.node === node) || S.element)?.anchor?.tag;
+
+export const LOCKED = 'This screen is locked. Unlock it to change it: ⇧⌘L, or the lock on its row.';
 
 /** Picks an element by its number in the frame, as the layers list does. */
 export async function pickLayer(id, i) {
@@ -80,18 +86,19 @@ export async function refreshElement(id) {
   }
   const el = S.element;
   if (!el || el.item !== id) return;
-  const r = await pickSoon(id, { anchor: el.anchor }, () => S.element === el);
-  if (r && S.element === el) {
-    Object.assign(S.element, { i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node });
-    emit('element');
-  }
+  const list = S.elements;
+  const found = await Promise.all(list.map((e) => pickSoon(id, { anchor: e.anchor }, () => S.element === el)));
+  if (S.element !== el) return;
+  found.forEach((r, k) => r && Object.assign(list[k], { i: r.i, anchor: r.anchor, rect: r.rect, styles: r.styles, node: r.node }));
+  emit('element');
 }
 
 /** Writes one edit to the element's tag and records how to undo it. */
 export async function write(it, node, edit, label) {
+  if (isLocked(it)) return toast(LOCKED, { error: true }), null;
   if (!node?.src || node.src.at == null) return toast('This element is not written in the screen file, so it cannot be edited here.', { error: true }), null;
   localEdits.set(it.id, Date.now());
-  const r = await attempt(() => api('POST', '/api/edit', { id: it.id, at: node.src.at, tag: S.element?.anchor?.tag || edit.tag, version: node.version, ...edit }));
+  const r = await attempt(() => api('POST', '/api/edit', { id: it.id, at: node.src.at, version: node.version, ...edit, tag: edit.tag || tagOf(node) }));
   if (!r) return emit('frames', [it.id]), null;
   let back = { content: r.previous, expect: r.version };
   record({
@@ -112,6 +119,30 @@ export async function write(it, node, edit, label) {
     const n = S.element?.item === it.id ? S.element.node : null;
     if (n?.src?.at === node.src.at && r.version) n.version = r.version;
   });
+  return r;
+}
+
+/**
+ * One change to several elements of a screen, written at once and undone at
+ * once: `[{node, edit}]`, where each edit holds styles or attributes.
+ */
+export async function writeMany(it, list, label) {
+  if (isLocked(it)) return toast(LOCKED, { error: true }), null;
+  const ok = list.filter((x) => x.node?.src?.at != null);
+  if (!ok.length) return toast('These elements are not written in the screen file, so they cannot be edited here.', { error: true }), null;
+  if (ok.length === 1) return write(it, ok[0].node, ok[0].edit, label);
+  localEdits.set(it.id, Date.now());
+  const edits = ok.map(({ node, edit }) => ({ at: node.src.at, tag: S.elements.find((e) => e.node === node)?.anchor?.tag || edit.tag, ...edit }));
+  const r = await attempt(() => api('POST', '/api/edit', { op: 'batch', id: it.id, version: ok[0].node.version, edits }));
+  if (!r) return emit('frames', [it.id]), null;
+  let back = { content: r.previous, expect: r.version };
+  const swap = async () => {
+    localEdits.set(it.id, Date.now());
+    const u = await api('PUT', '/api/file', { id: it.id, ...back });
+    back = { content: u.previous, expect: u.version };
+  };
+  record({ label, undo: swap, redo: swap });
+  refreshElement(it.id);
   return r;
 }
 
@@ -159,21 +190,42 @@ on('frame-edited', async (m) => {
 });
 
 let styleTimer = 0;
-let pendingStyle = {};
+let pending = { style: {}, attrs: {} };
 
 /** Shows a style on the element at once and writes it to the file a moment later, as one change. */
 export function setStyle(prop, value) {
+  change({ style: { [prop]: value } });
+}
+
+/** Sets data attributes on the picked elements (a shader's settings), shown at once and written as setStyle writes. */
+export function setAttrs(attrs) {
+  change({ attrs });
+}
+
+/** Shows a change in the screen at once, and writes the changes of a quarter second together. */
+function change({ style, attrs }) {
   const el = S.element;
   const it = el && item(el.item);
   if (!isDraft(it)) return;
-  frames.send(it.id, { t: 'style', i: el.i, style: { [prop]: value } });
-  pendingStyle[prop] = value || null;
+  if (isLocked(it)) return toast(LOCKED, { error: true });
+  // With several elements picked, a change goes to all of them.
+  const all = S.elements.length > 1 ? S.elements : [el];
+  for (const e of all) {
+    if (style) frames.send(it.id, { t: 'style', i: e.i, style });
+    if (attrs) frames.send(it.id, { t: 'attrs', i: e.i, attrs });
+  }
+  for (const [k, v] of Object.entries(style || {})) pending.style[k] = v || null;
+  Object.assign(pending.attrs, attrs || {});
   clearTimeout(styleTimer);
-  const node = el.node;
+  const nodes = all.map((e) => e.node);
   styleTimer = setTimeout(() => {
-    const style = pendingStyle;
-    pendingStyle = {};
-    write(it, node, { style }, 'style change');
+    const edit = {};
+    if (Object.keys(pending.style).length) edit.style = pending.style;
+    if (Object.keys(pending.attrs).length) edit.attrs = pending.attrs;
+    pending = { style: {}, attrs: {} };
+    const label = edit.attrs ? 'shader change' : 'style change';
+    if (nodes.length > 1) writeMany(it, nodes.map((node) => ({ node, edit })), label);
+    else write(it, nodes[0], edit, label);
   }, 250);
 }
 

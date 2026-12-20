@@ -1,9 +1,13 @@
-import { h, isTyping } from '../dom.js';
+import { isTyping, toast } from '../dom.js';
 import { canEdit } from '../cloud.js';
-import { S, isFrame, item, items, select } from '../store.js';
+import { S, isFrame, isLocked, item, items, select, setPanel } from '../store.js';
 import { commitBoxes, copyAt } from './actions.js';
 import { bounds, cam, fit, panBy, refreshStageRect, stageBox, toWorld, wheelDelta, wheelZoomFactor, zoomAt } from './camera.js';
-import { editText, pickElement } from './edit.js';
+import { LOCKED, editText, setElement, setElements } from './edit.js';
+import { pickUnder, pressScreen } from './press.js';
+import { resizeElement } from './handles.js';
+import { marquee } from './marquee.js';
+import * as frames from './frames.js';
 import { place, updateEl } from './items.js';
 import { itemAction, openMenu } from './menus.js';
 import { clear as clearGuides, snap } from './snap.js';
@@ -116,9 +120,18 @@ function down(e) {
   if (S.interact) leaveInteract({ stay: true });
   if (S.tool !== 'select') return toolDown[S.tool]?.(e, it);
   if (!it) return marquee(e);
+  const label = !!e.target.closest('.item-label');
+  if (e.target.closest('.outline.is-picked .handle')) return resizeElement(e, it, e.target.dataset.corner, track);
+  if (isFrame(it) && !label) {
+    // ⌘-drag draws a box around elements inside the screen; ⌘-click picks the innermost element.
+    if (e.metaKey || e.ctrlKey) return marquee(e, it);
+    // The screen itself selected: a drag moves it, a click goes into it.
+    const whole = S.sel.length === 1 && S.sel[0] === it.id && !S.element && !e.shiftKey;
+    if (!whole && frames.isReady(it.id)) return void pressScreen(e, it, track);
+  }
   if (!canEdit()) return select(e.shiftKey ? [...new Set([...S.sel, it.id])] : [it.id]);
-  if (e.target.dataset.handle) return resize(e, it, e.target.dataset.handle);
-  drag(e, it);
+  if (e.target.dataset.handle) return isLocked(it) ? (select([it.id]), toast(LOCKED)) : resize(e, it, e.target.dataset.handle);
+  drag(e, it, label);
 }
 
 function pan(e) {
@@ -160,11 +173,12 @@ function wheel(e) {
 
 const boxOf = (it) => ({ x: it.x, y: it.y, w: it.w, h: it.h, z: it.z || 0 });
 
-function drag(e, it) {
+function drag(e, it, label = false) {
   if (e.shiftKey) return select(S.sel.includes(it.id) ? S.sel.filter((i) => i !== it.id) : [...S.sel, it.id]);
-  const wasAlone = S.sel.length === 1 && S.sel[0] === it.id;
-  if (!S.sel.includes(it.id)) select([it.id]);
-  const moving = S.sel.map(item).filter(Boolean);
+  const wasAlone = S.sel.length === 1 && S.sel[0] === it.id && !S.element;
+  if (!S.sel.includes(it.id) || S.element) select([it.id]);
+  // Locked items stay where they are, even as part of a selection.
+  const moving = S.sel.map(item).filter((m) => m && !isLocked(m));
   const from = moving.map(boxOf);
   const selSet = new Set(S.sel);
   const others = items().filter((o) => !selSet.has(o.id));
@@ -178,7 +192,7 @@ function drag(e, it) {
   const paintDrag = () => {
     dragRaf = 0;
     const ev = latest;
-    if (!ev) return;
+    if (!ev || !moving.length) return;
     const p = toWorld(ev.clientX, ev.clientY);
     if (!moved && Math.hypot(p.x - start.x, p.y - start.y) * cam.z < 4) return;
     moved = true;
@@ -213,7 +227,8 @@ function drag(e, it) {
       clearGuides();
       if (!moved) {
         S.busy = false;
-        if (wasAlone && isFrame(it)) return pickElement(it, ev);
+        if (isLocked(it) && label) return;
+        if (wasAlone && isFrame(it) && !label) return pickUnder(it, ev).then((g) => g?.r && (setElement(it.id, g.r), setPanel('inspect')));
         if (S.sel.length > 1 || S.comment || S.element) select([it.id]);
         return;
       }
@@ -272,59 +287,6 @@ function resize(e, it, handle) {
   });
 }
 
-function marquee(e) {
-  const r0 = stageBox();
-  const a = { x: e.clientX, y: e.clientY };
-  const start = toWorld(a.x, a.y);
-  const keep = e.shiftKey ? S.sel : [];
-  let box = null;
-  let latest = null;
-  let marqueeRaf = 0;
-  let lastSelKey = S.sel.join();
-
-  const paintMarquee = () => {
-    marqueeRaf = 0;
-    const ev = latest;
-    if (!ev) return;
-    if (!box && Math.hypot(ev.clientX - a.x, ev.clientY - a.y) < 4) return;
-    if (!box) stage.append((box = h('div.marquee')));
-    const left = Math.min(a.x, ev.clientX) - r0.left;
-    const top = Math.min(a.y, ev.clientY) - r0.top;
-    box.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-    box.style.width = `${Math.abs(ev.clientX - a.x)}px`;
-    box.style.height = `${Math.abs(ev.clientY - a.y)}px`;
-    const p = toWorld(ev.clientX, ev.clientY);
-    const x0 = Math.min(start.x, p.x);
-    const x1 = Math.max(start.x, p.x);
-    const y0 = Math.min(start.y, p.y);
-    const y1 = Math.max(start.y, p.y);
-    const hit = [];
-    for (const it of items()) if (it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0) hit.push(it.id);
-    const next = [...new Set([...keep, ...hit])];
-    const nextKey = next.join();
-    if (nextKey !== lastSelKey) {
-      lastSelKey = nextKey;
-      select(next);
-    }
-  };
-
-  track(e, {
-    move(ev) {
-      latest = ev;
-      if (!marqueeRaf) marqueeRaf = requestAnimationFrame(paintMarquee);
-    },
-    up(ev) {
-      if (marqueeRaf) {
-        cancelAnimationFrame(marqueeRaf);
-        latest = ev;
-        paintMarquee();
-      }
-      if (box) box.remove();
-      else if (S.sel.length || S.comment || S.element) select(keep);
-    },
-  });
-}
-
 function dbl(e) {
   if (e.target.closest('.item-act')) return;
   if (S.tool !== 'select') return;
@@ -337,9 +299,18 @@ function dbl(e) {
   if (it.kind === 'note') return editNote(it);
   if (it.kind === 'image') return fit(it, { max: 2 });
   if (!isFrame(it) || S.interact === it.id) return;
-  // As in other design tools, a double-click goes into the screen: it picks the element under the pointer,
-  // and on a draft it retypes text in place. Preview (P) is how you scroll and click through a screen.
-  if (S.sel.length !== 1 || S.sel[0] !== it.id) select([it.id]);
-  if (it.kind === 'html' || it.kind === 'jsx') return editText(it, e).then((ok) => ok || pickElement(it, e));
-  pickElement(it, e);
+  // As in other design tools, a double-click goes one level into what is picked; on text in a draft it
+  // retypes the text in place. Preview (P) is how you scroll and click through a screen.
+  intoScreen(it, e);
+}
+
+async function intoScreen(it, e) {
+  const here = S.element?.item === it.id ? S.element : null;
+  if (here?.node?.text != null && !e.shiftKey && (await editText(it, e))) return;
+  const g = await pickUnder(it, e, here ? 'into' : 'top');
+  if (!g?.r) return;
+  const el = { item: it.id, i: g.r.i, anchor: g.r.anchor, rect: g.r.rect, styles: g.r.styles, node: g.r.node };
+  if (e.shiftKey && here) setElements(it.id, [...S.elements.filter((x) => x.i !== el.i), el]);
+  else setElement(it.id, g.r);
+  setPanel('inspect');
 }

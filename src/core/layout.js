@@ -25,7 +25,7 @@ function sameBox(a, b) {
   return true;
 }
 
-/** Merges a patch `{file: {x?, y?, w?, h?, z?, color?} | null}` into a page's layout. Returns the new layout. */
+/** Merges a patch `{file: {x?, y?, w?, h?, z?, color?, locked?} | null}` into a page's layout. Returns the new layout. */
 export function patchLayout(project, page, patch) {
   const layout = readLayout(project, page);
   let changed = false;
@@ -41,6 +41,9 @@ export function patchLayout(project, page, patch) {
     const next = { ...prev };
     for (const k of ['x', 'y', 'w', 'h', 'z', 'mw']) if (Number.isFinite(box[k])) next[k] = Math.round(box[k]);
     if (box.color) next.color = box.color;
+    // Locked on the canvas: it cannot be moved, resized or deleted there. Agents may still change it.
+    if (box.locked === true) next.locked = true;
+    else if (box.locked === false) delete next.locked;
     if (!sameBox(prev, next)) {
       layout[name] = next;
       changed = true;
@@ -94,7 +97,7 @@ export function withLayout(project, page) {
       b.mw = it.width;
       dirty = true;
     }
-    Object.assign(it, { x: b.x, y: b.y, w: b.w, h: b.h, z: b.z || 0, color: b.color });
+    Object.assign(it, { x: b.x, y: b.y, w: b.w, h: b.h, z: b.z || 0, color: b.color, locked: b.locked || undefined });
   }
   const fileNames = new Set(page.items.map((i) => i.file));
   for (const name of Object.keys(layout)) {
@@ -109,12 +112,14 @@ export function withLayout(project, page) {
 
 /**
  * Lays the screens of a page out again in rows, in file order, each row as tall
- * as its tallest screen. Notes and reference images stay where they are.
+ * as its tallest screen. Notes, reference images and locked screens stay where they are.
  * @returns {number} how many screens moved
  */
 export function tidy(project, page) {
+  if (page.locked) return 0;
   const layout = readLayout(project, page.slug);
-  const frames = page.items.filter((it) => isFrame(it.kind) && layout[it.file]);
+  // Locked screens keep their place.
+  const frames = page.items.filter((it) => isFrame(it.kind) && layout[it.file] && !layout[it.file].locked);
   if (!frames.length) return 0;
   const boxes = frames.map((it) => layout[it.file]);
   const x0 = Math.min(...boxes.map((b) => b.x));

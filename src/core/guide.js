@@ -93,7 +93,10 @@ ${design}
   edits are written into the screen file as plain markup (an inline \`style\`,
   a \`class\`, a \`data-layer\` or \`layer-name\`), so read the file again
   before you change it, and turn inline values into tokens or classes when
-  you touch that element.
+  you touch that element. Keep \`data-locked\` (the person locked that
+  element) and \`data-shader\` with its \`data-colors\`, \`data-speed\`,
+  \`data-scale\` and \`data-amount\` (a shader fill Taste draws), and
+  leave screens and pages marked \`locked\` alone unless the person asks.
 - A change to a kit component changes every screen that uses it. Change one
   instance with its props (\`taste_update_props\`), the component itself with
   \`taste_component_write\`. When a kit component mirrors one in the
