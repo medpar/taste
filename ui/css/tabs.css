@@ -39,6 +39,10 @@
   align-items: end;
   gap: 2px;
   min-width: 0;
+  /* The row scrolls, so it clips whatever sticks out of it: reaching over the
+     line below takes a row that itself covers that line, for the page on screen to join the toolbar. */
+  margin-bottom: -1px;
+  padding-bottom: 1px;
   overflow-x: auto;
   scrollbar-width: none;
 }

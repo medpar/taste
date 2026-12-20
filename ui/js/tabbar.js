@@ -85,12 +85,17 @@ function openNew(tab) {
   return goTo(tab);
 }
 
+// The tabs closed in this window, latest last, for Reopen closed tab.
+const closed = [];
+const forget = (tabs) => closed.push(...tabs.map((t) => ({ ...t })));
+
 /** Closes a tab. Closing the one on screen shows its neighbour, or Your designs after the last. */
 export async function closeTab(tab = hooks.here()) {
   if (PANE) return toHost('close', { tab: ref(tab) });
   const i = T.tabs.findIndex((t) => same(t, tab));
   if (i < 0) return;
   const was = shown(tab);
+  forget([T.tabs[i]]);
   T.tabs.splice(i, 1);
   tidy();
   if (!was) return saveTabs(), renderTabs();
@@ -101,6 +106,32 @@ export async function closeTab(tab = hooks.here()) {
   T.leaving = true;
   await saveTabs();
   goHome();
+}
+
+/** Closes every tab `drop` picks. When the one on screen goes, `keep` (a tab that stays) is shown, else the last. */
+async function closeMany(drop, keep) {
+  const gone = T.tabs.filter(drop);
+  if (!gone.length) return;
+  const was = gone.some(shown);
+  forget(gone);
+  T.tabs = T.tabs.filter((t) => !gone.includes(t));
+  tidy();
+  if (!was) return saveTabs(), renderTabs();
+  if (hooks.changed?.()) return;
+  const next = (keep && T.tabs.find((t) => same(t, keep))) || T.tabs.at(-1);
+  if (next) return goTo(next);
+  T.active = null;
+  T.leaving = true;
+  await saveTabs();
+  goHome();
+}
+
+/** Brings back the tab closed last, beside the one on screen. */
+function reopen() {
+  const tab = closed.pop();
+  if (!tab) return;
+  if (T.tabs.some((t) => same(t, tab))) return reopen();
+  openNew(tab);
 }
 
 export function stepTab(by) {
@@ -134,11 +165,17 @@ function tabMenu(e, t) {
   e.preventDefault();
   const here = hooks.here();
   const split = splitOf(t);
+  const i = T.tabs.indexOf(t);
   menu({ x: e.clientX, y: e.clientY + 4 }, [
     here && !shown(t) ? { label: 'Open to the side', disabled: hooks.room?.() === false, run: () => toSide(t) } : null,
     split ? { label: 'Remove from split view', run: () => (leave(t), changed()) } : null,
     '-',
     { label: 'Close tab', kbd: native() && same(t, here) ? '⌘W' : '', run: () => closeTab(t) },
+    { label: 'Close other tabs', disabled: T.tabs.length < 2, run: () => closeMany((x) => x !== t, t) },
+    { label: 'Close tabs to the right', disabled: i >= T.tabs.length - 1, run: () => closeMany((x) => T.tabs.indexOf(x) > i, t) },
+    { label: 'Close all tabs', run: () => closeMany(() => true) },
+    closed.length ? '-' : null,
+    closed.length ? { label: 'Reopen closed tab', run: reopen } : null,
   ]);
 }
 
