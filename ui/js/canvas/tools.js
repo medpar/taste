@@ -158,7 +158,8 @@ function openComposer(e, it, target) {
     if (composer === mine) closeComposer();
     if (autoSend()) sendComments([c.id]);
     await load().catch(() => {});
-    select([it.id], { comment: c.id });
+    // Enter adds the comment and closes the composer; it does not open the comment's thread.
+    select([it.id]);
     S.filter = 'open';
     setPanel('comments');
   };
