@@ -93,7 +93,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   Every command accepts --project <dir>. Items are named <page>/<file>;
   a unique part of the name is enough.`;
 
-const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out', 'quiet', 'on', 'off']);
+const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out', 'quiet', 'on', 'off', 'run']);
 
 /** Splits argv into positionals and --flags. A token name such as --p-chrome is a positional when it follows `set` or `rm`. */
 function parse(argv) {

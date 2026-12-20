@@ -8,7 +8,7 @@ import { removeRoom } from '../core/relay.js';
 import { readShare, readSharesAll, writeShare } from '../core/share.js';
 import { mkdirp, writeJSON } from '../core/util.js';
 import { lockFile, stateFile } from './background.js';
-import { openRoots } from './daemon.js';
+import { syncingRoots } from './daemon.js';
 import { Host } from './share.js';
 
 /**
@@ -146,7 +146,7 @@ export async function runSync({ quiet = false } = {}) {
     if (ending) return;
     if (!copiesOn()) return end();
     const known = knownRepos();
-    const open = new Set(openRoots().map(real));
+    const open = new Set(syncingRoots().map(real));
     const want = new Set(known.filter((repo) => !open.has(real(path.join(repo, DIR))) && fs.existsSync(path.join(repo, DIR, CONFIG))));
     for (const [repo, f] of follows) {
       if (want.has(repo)) continue;

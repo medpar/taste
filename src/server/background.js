@@ -10,8 +10,8 @@ import { readJSON } from '../core/util.js';
  * Starting the background sync (sync.js): one process for the whole computer,
  * which keeps the cloud copy of every project no canvas has open. Whatever
  * starts Taste (the app, a canvas, an agent's MCP server, `taste account`)
- * makes sure it runs (`taste copies` with no flag, where none runs); it stops
- * by itself when you sign out or turn cloud copies off.
+ * makes sure it runs (`taste copies --run`); it stops by itself when you sign
+ * out or turn cloud copies off.
  */
 
 const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../bin/taste.js');
@@ -54,7 +54,7 @@ export function ensureSync() {
   // An account from before Taste asked the relay whether you own it: the sync finds out, and ends if not.
   if (process.env.TASTE_NO_SYNC || !a || !(copiesOn(a) || a.owner === undefined) || running()) return false;
   try {
-    spawn(process.execPath, [BIN, 'copies', '--quiet'], { detached: true, stdio: 'ignore', cwd: HOME }).unref();
+    spawn(process.execPath, [BIN, 'copies', '--run', '--quiet'], { detached: true, stdio: 'ignore', cwd: HOME }).unref();
     return true;
   } catch {
     return false;

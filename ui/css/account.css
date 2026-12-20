@@ -110,8 +110,8 @@
   border-radius: 8px;
   background: var(--chrome-2);
 }
-.share-signin > span,
-.share-as > span {
+.share-signin > span:not(.face),
+.share-as > span:not(.face) {
   flex: 1;
   min-width: 0;
 }

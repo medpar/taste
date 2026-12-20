@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { copiesOn, finishLogin, loginUrl, publicAccount, readAccount, setCopies, signOut } from '../core/account.js';
+import { copiesOn, finishLogin, loginUrl, publicAccount, readAccount, refreshAccount, setCopies, signOut } from '../core/account.js';
 import { ensureSync, stopSync, syncState } from '../server/background.js';
 import { readCloud } from '../core/share.js';
 import { TasteError } from '../core/util.js';
@@ -52,10 +52,11 @@ export async function account(flags) {
 
 /**
  * `taste copies`: the private cloud copy Taste keeps of every project. With no
- * flag it says how each one is doing, or, when no background sync runs, runs
- * one here in the foreground (Ctrl-C stops it).
+ * flag it says how each one is doing, and starts the background sync if it
+ * is not running. `--run` is that background sync itself, in the foreground.
  */
 export async function copies(flags) {
+  if (flags.run) return (await import('../server/sync.js')).runSync({ quiet: !!flags.quiet });
   if (flags.on || flags.off) {
     setCopies(!!flags.on);
     if (flags.on) return ensureSync() || syncState() ? 'Cloud copies on: every project syncs to your relay.' : 'Cloud copies on.';
@@ -65,11 +66,13 @@ export async function copies(flags) {
     return 'Cloud copies off: the private copies were deleted from your relay. Shared projects stay shared.';
   }
   if (flags.stop) return stopSync() ? 'Stopped. It starts again with Taste.' : 'The background sync is not running.';
-  const a = readAccount();
+  let a = readAccount();
   if (!a) return 'Not signed in. Run taste account --sign-in, then taste copies --on.';
+  // Signed in before Taste asked the relay whether it is yours.
+  if (a.owner === undefined) a = (await refreshAccount().catch(() => null), readAccount());
   if (!copiesOn(a)) return `Cloud copies are off. Run taste copies --on to keep every project on ${a.relay}.`;
   const state = syncState();
-  if (!state) return (await import('../server/sync.js')).runSync({ quiet: !!flags.quiet });
+  if (!state) return ensureSync() ? `Started: every project syncs to ${a.relay}. Run taste copies again to see how each is doing.` : 'Could not start the background sync.';
   const rows = Object.entries(state.projects).map(([repo, p]) => `${(p.status || 'off').padEnd(8)} ${p.name || repo}${p.error ? `  (${p.error})` : ''}`);
   return [`Background sync running (pid ${state.pid}), to ${a.relay}.`, ...(rows.length ? rows : ['No project is waiting on it: open canvases keep their own.'])].join('\n');
 }
