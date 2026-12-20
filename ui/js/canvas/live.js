@@ -2,7 +2,6 @@ import { h } from '../dom.js';
 import { S, isFrame, items } from '../store.js';
 import { cam, viewRect } from './camera.js';
 import * as frames from './frames.js';
-import { leaveInteract } from './view.js';
 
 /**
  * Which artboards are live iframes and which show a thumbnail. Only those on
@@ -67,7 +66,6 @@ export function unmount(id) {
   el._next = null;
   el.classList.remove('is-ready');
   rects.delete(id);
-  if (S.interact === id) leaveInteract({ stay: true });
 }
 
 /**
@@ -103,7 +101,7 @@ export function lod() {
   const candidates = [];
   for (const it of list) {
     if (!it.src) continue;
-    if (S.interact === it.id || forced.has(it.id)) {
+    if (forced.has(it.id)) {
       candidates.push(it);
       continue;
     }

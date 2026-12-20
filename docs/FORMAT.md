@@ -147,6 +147,28 @@ Grouping wraps elements in `<div data-layer="Frame">` (absolute ones in a
 frame placed around them, with their left and top made relative to it), and
 ungrouping puts the children back in its place.
 
+## Links and interactions in the preview
+
+The preview (`/play`) makes screens behave like the site they show. Write
+them the way the real site would work, and they can be clicked through:
+
+- Link screens with plain links to their files: `<a href="02-detail.html">`,
+  or `../site/01-pricing.html` for a screen on another page.
+- A link or button with no destination of its own (`href="#"`, a `<button>`)
+  opens the screen whose title or file name it carries, so a nav item
+  "Settings" opens the *Settings* screen. `data-goto="02-detail.html"` (or a
+  screen's title) names the screen outright, and `data-back` goes back.
+- Rows of tabs, nav items or segments mark the chosen one with a class
+  (`active`, `is-selected`, `current`…) or `aria-selected`, `aria-current`
+  or `aria-pressed`; a click moves the mark, and `aria-controls` shows the
+  matching panel. `role="switch"` with `aria-checked`, `aria-pressed` and
+  `aria-expanded` flip.
+- `data-open="#id"`, `data-toggle="#id"` and `data-close` show and hide
+  another element (a `<dialog>` opens as a modal). `<details>`, `<dialog>`,
+  `popovertarget` and forms need nothing more.
+- A screen with its own code keeps it: Taste only acts on a click the page's
+  own code did nothing with.
+
 Two attributes are the person's settings, not markup to tidy away:
 
 - `data-locked` keeps the canvas from picking the element (and what is inside

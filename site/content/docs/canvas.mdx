@@ -100,7 +100,7 @@ left out.
 | Zoom | Pinch, <kbd>⌘</kbd> and scroll, <kbd>⌘+</kbd> <kbd>⌘−</kbd> |
 | Actual size | <kbd>⌘0</kbd> |
 | Fit everything, fit the selection | <kbd>⇧1</kbd>, <kbd>⇧2</kbd> |
-| Preview a screen: scroll, hover, click through states | **Preview** in the toolbar or on the screen's name, or <kbd>P</kbd>; <kbd>←</kbd> <kbd>→</kbd> for the next screen; <kbd>Esc</kbd> stops |
+| Preview a screen as in a browser: links and buttons go between screens | **Preview** in the toolbar or on the screen's name, or <kbd>P</kbd>; <kbd>Esc</kbd> closes it |
 | Change a screen's width | Drag its right edge |
 | Hide the panels | <kbd>⌘\\</kbd> left, <kbd>⇧⌘\\</kbd> right, <kbd>⌘.</kbd> both |
 
@@ -109,39 +109,75 @@ The zoom percentage in the toolbar opens a menu with the same choices.
 ## Preview
 
 A screen on the canvas does not take your clicks: they select it and pick
-its elements. To use it as in a browser (scroll it, open a menu, hover a
-button, follow a link) preview it:
+its elements. To use it as in a browser, preview it: **Preview** in the
+toolbar (the selected screen, or the one in the middle of the view), on the
+screen's name, in the Inspect tab or its right-click menu, or <kbd>P</kbd>.
 
-- **Preview** in the toolbar previews the selected screen, or the one in the
-  middle of the view.
-- Hover a screen, or select it, and its name shows **Preview** at the right,
-  with **History** (the clock) and **Variations** beside it.
-- <kbd>P</kbd> does the same from the keyboard, and **Preview** is also in the
-  Inspect tab and the screen's right-click menu.
+The preview opens over the canvas, at the screen's real size: what you see is
+the page itself, drawn at 100% whenever it fits, so text is as sharp as in
+your browser. The canvas underneath stops drawing while it is open.
 
-While you preview, the side panels fold away, the screen fills the view
-inside a blue ring and the rest of the canvas dims. Nothing on the canvas
-moves or changes: your clicks go into the screen. In place of the tools, the
-toolbar shows:
+**Links and buttons work.** Your screens become a small site you can click
+through:
 
-- the screen's name, with arrows to the previous and next screen of the page
-  (<kbd>←</kbd> <kbd>→</kbd> do the same);
-- **Fit** (<kbd>⇧1</kbd>) to show all of the screen, and **100%** (<kbd>⌘0</kbd>)
-  for its actual size from the top;
-- **Full page**, for a page longer than its screen: the screen grows to the
-  page's whole height, and scrolling moves through it.
+- A link to another screen file (`href="02-detail.html"`, or
+  `../site/01-pricing.html` for another page) opens that screen.
+- A link, button, tab or menu item with no destination of its own opens the
+  screen it is named after: "Berths" opens *Berth settings*, "Go to
+  Pricing" opens *Pricing*. From a phone screen, the phone version of a
+  screen wins.
+- Tabs, nav items and segmented controls take the selection when clicked,
+  with the panels they control; switches and pressed buttons flip;
+  `<details>`, `<dialog>`, popovers, fields and menus work as they do in a
+  browser. Forms submit without leaving the screen.
+- A link to another site opens in a new browser tab.
+- Screens with their own code (JSX, or a script in the page) run it as they
+  are; Taste only steps in when the page's own code did nothing with a click.
 
-Pinch, or <kbd>⌘</kbd> and scroll, zooms in and out of the screen, and
-<kbd>⌘+</kbd> <kbd>⌘−</kbd> work even with the pointer inside it. When the
-screen is bigger than the view, a scroll that the page has no room for
-brings the rest of the screen into view.
+**What leads nowhere shows.** A click that does nothing briefly outlines
+everything on the screen that can be clicked, as Figma does: blue for what
+opens a screen or a site, grey for controls, amber and dashed for buttons and
+links that lead nowhere yet. A note at the bottom says which button did
+nothing, or which nav item has no screen. <kbd>H</kbd> keeps the outlines on,
+and its button in the bar counts what leads nowhere.
 
-**Exit preview** at the right of the toolbar, <kbd>Esc</kbd> (also from inside
-the screen), or a click on the dimmed canvas goes back to editing, with the
-panels and the view as they were.
+**Errors show.** Script errors, console errors and images or files that did
+not load are counted in red in the bar; the list opens with a click, and
+**Copy for your agent** puts it on the clipboard.
 
-Animations in a screen hold still on the canvas and play while you preview the screen. A running
-animation would make Safari and the Mac app draw the canvas at low resolution when zoomed in.
+The bar works like a browser's:
+
+| Do | How |
+| --- | --- |
+| Back, forward | The arrows, <kbd>⌘[</kbd> <kbd>⌘]</kbd>, or <kbd>⌥←</kbd> <kbd>⌥→</kbd> |
+| Reload the screen | <kbd>⌘R</kbd> |
+| Start again from the first screen | <kbd>R</kbd> |
+| Previous or next screen of the page | <kbd>←</kbd> <kbd>→</kbd>, or the chevrons beside the name |
+| Go to any screen of the project | Click its name, type to narrow the list, or <kbd>L</kbd> |
+| Window size: the screen's own, desktop, laptop, tablet, phone | The size menu, or <kbd>1</kbd> to <kbd>5</kbd> |
+| Any size | Drag the window's right or bottom edge |
+| Fit the window, or 100% | <kbd>Z</kbd>; <kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd> |
+| Outline what can be clicked | <kbd>H</kbd> |
+| Full screen | <kbd>F</kbd> |
+| Open the same view in a browser tab | The arrow at the right |
+| Close | <kbd>Esc</kbd> |
+
+The window is a real viewport: at the phone size the page is 390 pixels wide,
+so its media queries and wrapping behave as on a phone. A width that does not
+fit shows scaled down as one picture, never scaled up.
+
+When your agent edits the screen you are on, it reloads in place, scrolled
+where it was, with no flash, and the window glows while the agent works.
+Closing the preview selects the screen you ended on.
+
+The preview is a page of its own, `/play?s=<page>/<screen>`, so the address
+in a browser tab keeps the screen, the size and the outlines, and a reload
+opens the same view. On a shared project the link's preview works the same
+way.
+
+Animations and shader fills hold still on the canvas and play in the preview.
+A running animation would make Safari and the Mac app draw the canvas at low
+resolution when zoomed in.
 
 ## Arranging items
 

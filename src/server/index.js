@@ -18,6 +18,7 @@ import { Shooter } from './shots.js';
 import { Host } from './share.js';
 import { Sources } from './sources.js';
 import { watch } from './watch.js';
+import { FRAME_SCRIPTS } from '../../ui/js/frame/scripts.js';
 
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ui');
 const HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -87,7 +88,8 @@ async function handle(ctx, req, res) {
     const abs = path.join(UI, p.slice(4));
     return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
   }
-  if (p === '/frame-agent.js') return sendFiles(req, res, ['look.js', 'shaders.js', 'place.js', 'agent.js'].map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
+  if (p === '/frame-agent.js') return sendFiles(req, res, FRAME_SCRIPTS.map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
+  if (p === '/play') return sendFile(req, res, path.join(UI, 'play.html'));
   if (p === '/tokens.css') return serveTokensCss(ctx, req, res);
   if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7), url.searchParams.get('v'));
   if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'), versioned);

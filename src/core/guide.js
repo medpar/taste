@@ -97,6 +97,14 @@ ${design}
   element) and \`data-shader\` with its \`data-colors\`, \`data-speed\`,
   \`data-scale\` and \`data-amount\` (a shader fill Taste draws), and
   leave screens and pages marked \`locked\` alone unless the person asks.
+- The person clicks through screens in the preview as in a browser, so make
+  them work like the site: link screens with real links to their files
+  (\`<a href="02-detail.html">\`), name buttons and nav items after the
+  screen they open (or add \`data-goto="02-detail.html"\`), mark the chosen
+  tab or nav item with \`aria-selected\`, \`aria-current\` or an \`active\`
+  class, and use \`<details>\`, \`<dialog>\` with \`data-open="#id"\`, and
+  forms for the rest. The preview outlines buttons that lead nowhere and
+  counts script errors and broken images: leave neither.
 - A change to a kit component changes every screen that uses it. Change one
   instance with its props (\`taste_update_props\`), the component itself with
   \`taste_component_write\`. When a kit component mirrors one in the

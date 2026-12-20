@@ -12,7 +12,7 @@ import { place, updateEl } from './items.js';
 import { itemAction, openMenu } from './menus.js';
 import { clear as clearGuides, snap } from './snap.js';
 import { elOf } from './stage.js';
-import { editNote, leaveInteract, rename } from './view.js';
+import { editNote, rename } from './view.js';
 
 /** What the pointer does on the canvas: pan, zoom, move, resize, marquee, pick an element. */
 
@@ -114,10 +114,6 @@ function down(e) {
   if (e.button !== 0) return;
   const itemEl = e.target.closest('.item');
   const it = itemEl ? item(itemEl.dataset.id) : null;
-  // In preview, a click on the dimmed canvas goes back to editing; one on another item selects it.
-  if (S.interact && !it) return leaveInteract();
-  if (S.interact && it.id === S.interact) return;
-  if (S.interact) leaveInteract({ stay: true });
   if (S.tool !== 'select') return toolDown[S.tool]?.(e, it);
   if (!it) return marquee(e);
   const label = !!e.target.closest('.item-label');
@@ -298,7 +294,7 @@ function dbl(e) {
   if (target.closest('.item-label')) return rename(it);
   if (it.kind === 'note') return editNote(it);
   if (it.kind === 'image') return fit(it, { max: 2 });
-  if (!isFrame(it) || S.interact === it.id) return;
+  if (!isFrame(it)) return;
   // As in other design tools, a double-click goes one level into what is picked; on text in a draft it
   // retypes the text in place. Preview (P) is how you scroll and click through a screen.
   intoScreen(it, e);

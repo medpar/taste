@@ -1,0 +1,285 @@
+/* The player's window: the screen at real size, its edges and size, the agent's halo, the lists. */
+/* The stage: the window, centred, with room around it. */
+.pl-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+  padding: 18px 24px;
+}
+.pl-stage.is-wide {
+  justify-content: flex-start;
+}
+.pl-device {
+  position: relative;
+  flex: none;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 12px 40px rgba(0, 0, 0, 0.12);
+}
+.pl-device.is-device {
+  border-radius: 28px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.1),
+    0 0 0 8px var(--chrome-3),
+    0 18px 50px rgba(0, 0, 0, 0.18);
+}
+.pl-device.is-device .pl-view {
+  border-radius: calc(28px / var(--z, 1));
+}
+.pl-view {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  transform-origin: 0 0;
+}
+.pl-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+  color-scheme: normal;
+  transition: opacity 140ms var(--ease);
+}
+.pl-frame.is-next {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* While an edge is dragged, a sheet over the screen keeps the pointer. */
+.pl-shield {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.pl-stage.is-sizing .pl-shield {
+  display: block;
+  cursor: inherit;
+}
+.pl-stage.is-sizing {
+  cursor: ew-resize;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pl-edge {
+  position: absolute;
+  z-index: 2;
+}
+.pl-edge.is-x {
+  top: 0;
+  right: -12px;
+  width: 12px;
+  height: 100%;
+  cursor: ew-resize;
+}
+.pl-edge.is-y {
+  left: 0;
+  bottom: -12px;
+  width: 100%;
+  height: 12px;
+  cursor: ns-resize;
+}
+.pl-edge.is-xy {
+  right: -14px;
+  bottom: -14px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+}
+.pl-edge::after {
+  content: "";
+  position: absolute;
+  border-radius: 2px;
+  background: var(--ink-3);
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+.pl-edge.is-x::after {
+  left: 4px;
+  top: calc(50% - 16px);
+  width: 4px;
+  height: 32px;
+}
+.pl-edge.is-y::after {
+  top: 4px;
+  left: calc(50% - 16px);
+  width: 32px;
+  height: 4px;
+}
+.pl-device:hover .pl-edge::after,
+.pl-stage.is-sizing .pl-edge::after {
+  opacity: 0.6;
+}
+.pl-readout {
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font: 500 11px/16px var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  color: var(--ink-3);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+.pl-device:hover .pl-readout,
+.pl-stage.is-sizing .pl-readout {
+  opacity: 1;
+}
+
+/* An agent is editing the screen on show: the same soft halo as on the canvas. */
+.pl-device::before,
+.pl-device::after {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  z-index: -1;
+  border-radius: 28px;
+  pointer-events: none;
+  filter: blur(18px);
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+.pl-device.is-working::before {
+  background:
+    radial-gradient(42% 30% at 12% 0%, color-mix(in srgb, var(--select) 85%, transparent), transparent 72%),
+    radial-gradient(30% 46% at 100% 34%, color-mix(in srgb, #5b8cff 70%, transparent), transparent 72%),
+    radial-gradient(46% 26% at 68% 100%, color-mix(in srgb, #38bdf8 60%, transparent), transparent 72%),
+    radial-gradient(28% 40% at 0% 78%, color-mix(in srgb, var(--select) 55%, transparent), transparent 72%);
+  animation: pl-halo 3.6s ease-in-out infinite alternate;
+}
+.pl-device.is-working::after {
+  background:
+    radial-gradient(34% 26% at 82% 0%, color-mix(in srgb, #38bdf8 65%, transparent), transparent 72%),
+    radial-gradient(28% 44% at 0% 30%, color-mix(in srgb, #5b8cff 60%, transparent), transparent 72%),
+    radial-gradient(40% 28% at 24% 100%, color-mix(in srgb, var(--select) 75%, transparent), transparent 72%);
+  animation: pl-halo 5.2s ease-in-out -2.1s infinite alternate-reverse;
+}
+@keyframes pl-halo {
+  from {
+    opacity: 0.3;
+    transform: scale(0.99);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1.015);
+  }
+}
+
+/* The list of screens, and the errors. */
+.pl-pop {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: min(70vh, 560px);
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  animation: menu-in 120ms var(--ease);
+}
+.pl-find {
+  flex: none;
+  height: 30px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+.pl-find:focus {
+  border-color: var(--select);
+}
+.pl-list {
+  overflow: auto;
+}
+.pl-group {
+  padding: 8px 8px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.pl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+}
+.pl-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-item small {
+  flex: none;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.pl-item:hover,
+.pl-item:focus-visible {
+  background: var(--select);
+  color: #fff;
+}
+.pl-item:hover small,
+.pl-item:focus-visible small {
+  color: rgba(255, 255, 255, 0.75);
+}
+.pl-item[aria-selected="true"] span {
+  font-weight: 600;
+}
+.pl-empty {
+  padding: 14px 8px;
+  color: var(--ink-3);
+}
+.pl-errors {
+  width: 420px;
+}
+.pl-errors pre {
+  overflow: auto;
+  margin: 0 0 6px;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--chrome-2);
+  font: 11.5px/1.45 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pl-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-frame,
+  .pl-btn,
+  .pl-where,
+  .pl-edge::after,
+  .pl-readout {
+    transition: none;
+  }
+  .pl-device.is-working::before,
+  .pl-device.is-working::after {
+    animation: none;
+    opacity: 0.6;
+  }
+}

@@ -33,7 +33,6 @@ addEventListener('message', (e) => {
     waiting.delete(m.rid);
   } else if (m.t === 'rects') emit('frame-rects', { id: m.frame, rects: m.rects });
   else if (m.t === 'escape') emit('frame-escape', m.frame);
-  else if (m.t === 'wheel' || m.t === 'key' || m.t === 'gesture') emit('frame-input', { ...m, id: m.frame });
   else if (m.t === 'edited') emit('frame-edited', { id: m.frame, ...m });
 });
 

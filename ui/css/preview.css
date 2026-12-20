@@ -1,5 +1,4 @@
-/* Preview: one screen to use as in a browser, the rest of the canvas set back.
-   Also the buttons on a screen's label, and the shortcuts button. */
+/* The buttons on a screen's label, the shortcuts button, and the player over the canvas. */
 
 .stage {
   container: stage / inline-size;
@@ -28,7 +27,6 @@
   display: flex;
   animation: fade 140ms var(--ease);
 }
-.stage.is-previewing .item-acts,
 .stage.is-panning .item-acts {
   display: none;
 }
@@ -83,45 +81,7 @@
   }
 }
 
-/* In preview: the canvas darkens, every other item steps back, the screen is ringed. */
-.stage.is-previewing {
-  background: color-mix(in srgb, var(--ground) 62%, #000);
-}
-.item {
-  transition: opacity 200ms var(--ease);
-}
-.stage.is-previewing .item:not(.is-interactive) {
-  opacity: 0.14;
-}
-.stage.is-previewing .item.is-interactive {
-  z-index: 2147483000 !important;
-}
-.item-frame.is-interactive .item-body {
-  box-shadow:
-    0 0 0 calc(2px * var(--iz)) var(--select),
-    0 0 0 calc(6px * var(--iz)) color-mix(in srgb, var(--select) 32%, transparent),
-    0 calc(18px * var(--iz)) calc(64px * var(--iz)) rgba(0, 0, 0, 0.5);
-}
-.item-frame.is-interactive .item-label b {
-  color: var(--ink);
-}
-.item-frame.is-interactive .item-label span {
-  color: var(--ink-2);
-}
-.item-frame.is-interactive .item-marks {
-  display: none;
-}
 
-/* The page at its whole height, past its screen's, for as long as the preview lasts. */
-.item-frame.is-full {
-  height: var(--full) !important;
-}
-
-/* The canvas's own controls stay off the screen being previewed. */
-.stage.is-previewing .stage-help,
-.stage.is-previewing .hint {
-  display: none;
-}
 
 /* In preview the toolbar's tools give way to the screen's name, its neighbours and how much of it shows. */
 .preview-seg {
@@ -189,4 +149,32 @@
 .stage-help:focus-visible {
   outline: 2px solid var(--select);
   outline-offset: 1px;
+}
+
+/* The player (ui/play.html) over the whole canvas. The canvas underneath stops
+   painting while it is open, so the screen in the player has the machine to itself. */
+.play-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--ground);
+  animation: fade 160ms var(--ease);
+}
+.play-overlay.is-leaving {
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+.play-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+html.is-playing .stage {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-overlay {
+    animation: none;
+  }
 }

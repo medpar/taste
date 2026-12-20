@@ -18,7 +18,7 @@ function acts(it) {
     {},
     draft ? act('history', 'clock', 'History: compare with earlier versions  ⇧H') : null,
     draft && canEdit() ? act('variations', 'variants', 'Variations: try other directions side by side  ⇧V') : null,
-    act('preview', 'play', 'Preview: scroll and click through it  P', 'Preview'),
+    act('preview', 'play', 'Preview as in a browser: links and buttons work  P', 'Preview'),
   );
 }
 

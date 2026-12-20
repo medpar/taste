@@ -9,7 +9,7 @@ import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
 import { setSpace } from './canvas/pointer.js';
 import { editNote, fitAll, fitSelection, leaveInteract, nudge } from './canvas/view.js';
-import { frame as framePreview, isFull, previewSomething, stepPreview } from './canvas/preview.js';
+import { previewSomething } from './canvas/preview.js';
 import { closeComposer } from './canvas/tools.js';
 import { setMeasure } from './canvas/stage.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
@@ -56,7 +56,6 @@ function down(e) {
 
   // ⌃Tab and ⌃⇧Tab move between the tabs at the top (a browser keeps them for its own tabs).
   if (e.ctrlKey && !e.metaKey && k === 'Tab') return e.preventDefault(), stepTab(e.shiftKey ? -1 : 1);
-  if (mod && S.interact && (k === 'x' || k === 'd' || k === 'Backspace')) return e.preventDefault();
   if (mod) {
     const frame = S.sel.length === 1 && isFrame(item(S.sel[0])) ? S.sel[0] : null;
     // Lock, hide, group and styles go by key position, as Option changes the letter a key types.
@@ -72,7 +71,7 @@ function down(e) {
     else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
     else if (k === '=' || k === '+') zoomBy(1.25);
     else if (k === '-') zoomBy(0.8);
-    else if (k === '0') S.interact ? framePreview('actual') : zoomTo(1);
+    else if (k === '0') zoomTo(1);
     else if (k === '\\') toggleSide(e.shiftKey ? 'right' : 'left');
     else if (k === '.') toggleUi();
     else if (k === 'a') select(items().map((i) => i.id));
@@ -111,9 +110,8 @@ function down(e) {
   }
   if (k === 'a' && e.shiftKey && S.element) return e.preventDefault(), group({ flex: true });
   // 1 to 9 and 0 set the picked elements' opacity.
-  if (S.element && !e.shiftKey && /^Digit\d$/.test(e.code) && !S.interact) return e.preventDefault(), setOpacity(+e.code.slice(5));
+  if (S.element && !e.shiftKey && /^Digit\d$/.test(e.code)) return e.preventDefault(), setOpacity(+e.code.slice(5));
   if (e.shiftKey && (e.code === 'Digit1' || e.code === 'Digit2')) {
-    if (S.interact) return framePreview(isFull() ? 'width' : 'fit');
     if (e.code === 'Digit2' && S.element) {
       const it = item(S.element.item);
       const b = around(S.elements.map((x) => x.rect).filter(Boolean));
@@ -125,9 +123,6 @@ function down(e) {
 
   if (e.key === '?') return showShortcuts();
   if (k === 'p' && !e.shiftKey) return S.interact ? leaveInteract() : previewSomething();
-  // In preview the arrows go from screen to screen, and nothing moves or goes away.
-  if (S.interact && (k === 'ArrowLeft' || k === 'ArrowRight')) return e.preventDefault(), stepPreview(k === 'ArrowLeft' ? -1 : 1);
-  if (S.interact && (ARROW[k] || k === 'Backspace' || k === 'Delete' || k === 'Enter')) return e.preventDefault();
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();

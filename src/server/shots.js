@@ -8,7 +8,8 @@ import { tokensVersion } from '../core/tokens/store.js';
 import { TasteError, mtime, readJSON, sha1, writeFile, writeJSON } from '../core/util.js';
 import { pagesOf, syncFile } from './state.js';
 
-const THUMB_WIDTH = 720;
+// Sharp enough to stand in for a live screen until it loads, at the zooms where screens go live.
+const THUMB_WIDTH = 1200;
 const IDLE_MS = 25000;
 
 /**

@@ -3,6 +3,7 @@ import { Accounts } from './accounts.js';
 import { account, mayShare, page, picture, signIn, userOf } from './auth.js';
 import { home } from './home.js';
 import { accessReady } from './access.js';
+import { FRAME_SCRIPTS } from '../../ui/js/frame/scripts.js';
 
 export { Room, Accounts };
 
@@ -119,13 +120,15 @@ async function route(request, env, url) {
   if (p.startsWith('/a/')) return picture(env, p.slice(3));
   // The script every screen loads to answer the canvas: the same for every room.
   if (p === '/frame-agent.js' || p.endsWith('/frame-agent.js')) {
-    const parts = await Promise.all(['/js/frame/look.js', '/js/frame/agent.js'].map((f) => env.ASSETS.fetch(new URL(f, request.url)).then((r) => r.text())));
+    const parts = await Promise.all(FRAME_SCRIPTS.map((f) => env.ASSETS.fetch(new URL(`/js/frame/${f}`, request.url)).then((r) => r.text())));
     return new Response(parts.join('\n'), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' } });
   }
   const link = linkOf(request, url);
   if (!link) return text('Not found', 404);
   // Relative paths in the canvas need the trailing slash.
   if (link.direct && !LINK.exec(p)[3]) return Response.redirect(`${url.origin}${p}/${url.search}`, 302);
+  // The player is a page of Taste's own; what it shows comes from the room's API, which checks the link.
+  if (link.direct && link.rest === '/play') return asset(env, request, '/play.html');
   const headers = new Headers(request.headers);
   // Who is asking, as only the Worker can tell: never as the request says.
   headers.delete('x-taste-user');

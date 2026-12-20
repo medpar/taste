@@ -10,7 +10,7 @@ import { initPointer } from './pointer.js';
 import { bindLive, keepLive, lod, reloadFrame, releaseLive, swapFrame, thumb, unmount } from './live.js';
 import { themeFrame } from './theme.js';
 import { placeThread } from './thread.js';
-import { leaveInteract, reveal, revealNode } from './view.js';
+import { reveal, revealNode } from './view.js';
 
 export { keepLive, lod };
 
@@ -62,7 +62,6 @@ export function initStage(stageEl, worldEl) {
       releaseLive();
       setHover(null);
     }
-    if (S.tool !== 'select') leaveInteract();
   });
   on('camera', () => {
     clearTimeout(lodTimer);
@@ -94,7 +93,6 @@ export function initStage(stageEl, worldEl) {
     if (S.element?.item === id) S.elements.forEach((e, k) => r[`$el${k}`] && (e.rect = r[`$el${k}`]));
     markOne(id);
   });
-  on('frame-escape', () => leaveInteract());
   on('frames', (which) => {
     for (const id of frames.mounted()) {
       const it = item(id);
@@ -160,7 +158,6 @@ function reconcile() {
     }
     updateEl(el, it);
   }
-  if (S.interact && !keep.has(S.interact)) S.interact = null;
   emptyEl?.remove();
   emptyEl = null;
   if (S.project && !list.length) {
@@ -185,7 +182,6 @@ export function paint() {
     const on = selSet.has(id);
     el.classList.toggle('is-selected', on);
     el.classList.toggle('is-single', on && single);
-    el.classList.toggle('is-interactive', S.interact === id);
     el.classList.toggle('is-editing', S.editing === id);
     el.classList.toggle('is-working', workSet.has(id));
   }

@@ -78,7 +78,7 @@ export function initDraw() {
     setHover(null);
   });
   stage.addEventListener('pointermove', (e) => {
-    if (S.tool !== 'select' || e.buttons || S.interact || S.editing) return;
+    if (S.tool !== 'select' || e.buttons || S.editing) return;
     const el = e.target.closest?.('.item');
     const it = el ? item(el.dataset.id) : null;
     if (!it || !isFrame(it) || !S.sel.includes(it.id) || S.sel.length !== 1) {

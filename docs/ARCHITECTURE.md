@@ -79,9 +79,17 @@ taste/pages/app/03.live.json ──► proxy on its own port ──► the runni
   `taste/pages/app/01-home.html:19 <button.primary> "Schedule"`. The line is
   resolved again on every read, so it follows edits.
 - **Level of detail.** At most ten artboards are live iframes at once, and
-  only those wide enough on screen to read. The rest are 720px WebP
+  only those wide enough on screen to read. The rest are 1200px WebP
   thumbnails made by a headless Chrome that Taste starts on demand and closes
   when idle. A page with fifty screens costs fifty images until you zoom in.
+- **Preview.** `/play` is a page of its own that shows one screen at real
+  size, outside the canvas's scaled world, so it is never a stretched
+  picture. The frame script's preview half (`rules.js`, `play.js`) wakes
+  when the player asks: it turns clicks into trips between screens, moves
+  the selection of tabs and nav items, and reports dead clicks and errors.
+  The player loads the next screen behind the one on show and swaps them
+  when it is ready, preloads the screens one click away, and reloads in
+  place when the server says the file changed.
 - **Tokens.** Every draft loads `/tokens.css` last. Editing a token in the
   panel writes the token file and sends the new value to the live frames, so
   the canvas repaints without a reload.

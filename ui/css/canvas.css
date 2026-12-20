@@ -81,9 +81,6 @@
 .item-frame.is-ready iframe {
   opacity: 1;
 }
-.item-frame.is-interactive iframe {
-  pointer-events: auto;
-}
 .item-wait {
   position: absolute;
   inset: 0;
@@ -177,9 +174,6 @@
 .item-frame .handle-e:hover::after,
 .item.is-resizing .handle-e::after {
   opacity: 1;
-}
-.item-frame.is-interactive .handle-e {
-  display: none;
 }
 .handle-se {
   right: calc(-5px * var(--iz));
@@ -467,79 +461,62 @@
   box-shadow: 0 0 0 calc(2px * var(--iz)) var(--select);
 }
 
-/* A screen an agent is editing now: two lights run round its edge, a sheen
-   crosses it and its label shimmers, until the agent says it is done. */
-@property --run {
-  syntax: "<angle>";
+/* A screen an agent is editing now: a soft halo breathes round its edge until
+   the agent says it is done. Four blurred shadows of blue light lean different
+   ways, so the glow is brighter on some sides than others, and two of them
+   swell and fade on their own slow rhythms, so it is never the same twice.
+   Only the shadows' strength moves, through two registered properties: that
+   repaints the halo and nothing else, and gives the canvas no layer of its
+   own, which would make Safari and the Mac app draw the screens blurred. */
+@property --breath-a {
+  syntax: "<number>";
   inherits: false;
-  initial-value: 0deg;
+  initial-value: 0.5;
+}
+@property --breath-b {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.5;
 }
 .item.is-working::before {
   content: "";
   position: absolute;
-  inset: calc(-3px * var(--iz));
-  padding: calc(2.5px * var(--iz));
-  border-radius: calc(4px * var(--iz));
-  background: conic-gradient(
-    from var(--run),
-    transparent 0turn,
-    color-mix(in srgb, var(--select) 30%, transparent) 0.12turn,
-    var(--select) 0.22turn,
-    #fff 0.245turn,
-    transparent 0.25turn,
-    transparent 0.5turn,
-    color-mix(in srgb, var(--select) 30%, transparent) 0.62turn,
-    var(--select) 0.72turn,
-    #fff 0.745turn,
-    transparent 0.75turn
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  inset: 0;
+  z-index: -1;
+  border-radius: calc(6px * var(--iz));
   pointer-events: none;
-  animation: run 2.6s linear infinite;
+  box-shadow:
+    calc(-10px * var(--iz)) calc(-8px * var(--iz)) calc(34px * var(--iz)) calc(2px * var(--iz)) rgb(36 104 242 / calc(var(--breath-a) * 0.55)),
+    calc(12px * var(--iz)) calc(2px * var(--iz)) calc(38px * var(--iz)) 0 rgb(56 189 248 / calc(var(--breath-b) * 0.5)),
+    calc(2px * var(--iz)) calc(14px * var(--iz)) calc(42px * var(--iz)) calc(-2px * var(--iz)) rgb(99 102 241 / calc((1 - var(--breath-a)) * 0.45 + 0.1)),
+    0 0 calc(16px * var(--iz)) calc(1px * var(--iz)) rgb(36 104 242 / calc(var(--breath-b) * 0.35 + 0.15));
+  animation:
+    breath-a 3.6s ease-in-out infinite alternate,
+    breath-b 5.2s ease-in-out -2.1s infinite alternate;
 }
 .item.is-working .item-body {
-  box-shadow:
-    0 0 0 calc(1px * var(--iz)) color-mix(in srgb, var(--select) 45%, transparent),
-    0 0 calc(28px * var(--iz)) color-mix(in srgb, var(--select) 22%, transparent);
-}
-.item.is-working .item-body::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--select) 8%, transparent) 50%, transparent 65%) 0 0 / 300% 100%;
-  pointer-events: none;
-  animation: sheen 2.6s var(--ease) infinite;
+  box-shadow: 0 0 0 calc(1px * var(--iz)) color-mix(in srgb, var(--select) 40%, transparent);
 }
 .item.is-working .item-label b::after {
   content: " · agent working";
   font-weight: 500;
-  color: transparent;
-  background: linear-gradient(90deg, var(--select) 40%, color-mix(in srgb, var(--select) 25%, var(--ground)) 50%, var(--select) 60%) 0 0 / 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: shimmer 1.8s linear infinite;
+  color: color-mix(in srgb, var(--select) calc(45% + var(--breath-a) * 55%), transparent);
+  animation: breath-a 1.8s ease-in-out infinite alternate;
 }
-@keyframes run {
-  to {
-    --run: 1turn;
-  }
-}
-@keyframes sheen {
+@keyframes breath-a {
   from {
-    background-position: 100% 0;
+    --breath-a: 0.25;
   }
   to {
-    background-position: 0 0;
+    --breath-a: 1;
   }
 }
-@keyframes shimmer {
+@keyframes breath-b {
   from {
-    background-position: 100% 0;
+    --breath-b: 1;
   }
   to {
-    background-position: 0 0;
+    --breath-b: 0.2;
   }
 }
 
@@ -577,19 +554,15 @@
     box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
   }
 }
-/* Under reduced motion the sweeps across a screen go, but the running light
-   and the dots stay, slower: like a spinner, they say work is under way. */
+/* Under reduced motion the sweeps and the breathing stop; the halo stays, still,
+   and the dots keep pulsing slowly, like a spinner, to say work is under way. */
 @media (prefers-reduced-motion: reduce) {
-  .item.is-working .item-body::after,
   .item.is-updated .item-body::after {
     display: none;
   }
+  .item.is-working::before,
   .item.is-working .item-label b::after {
-    color: var(--select);
-    background: none;
-  }
-  .item.is-working::before {
-    animation: run 4s linear infinite !important;
+    animation: none;
   }
   .is-busy {
     animation: busy 1.6s ease-in-out infinite alternate !important;
