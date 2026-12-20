@@ -45,6 +45,9 @@ export function readShare(repo) {
   return s && s.room && s.keys?.owner ? { base: {}, assets: {}, ...s } : null;
 }
 
+/** Every project's cloud copy, by project folder. */
+export const readSharesAll = () => readJSON(sharesFile(), {}) || {};
+
 export function writeShare(repo, share) {
   const all = readJSON(sharesFile(), {}) || {};
   if (share) all[repo] = share;

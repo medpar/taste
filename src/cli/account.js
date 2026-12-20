@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { finishLogin, loginUrl, publicAccount, readAccount, signOut } from '../core/account.js';
+import { copiesOn, finishLogin, loginUrl, publicAccount, readAccount, setCopies, signOut } from '../core/account.js';
+import { ensureSync, stopSync, syncState } from '../server/background.js';
 import { readCloud } from '../core/share.js';
 import { TasteError } from '../core/util.js';
 import { openUrl } from './serve.js';
@@ -41,9 +42,34 @@ export async function account(flags) {
   const timer = setTimeout(() => done.reject(new TasteError('Nobody signed in within 15 minutes. Run it again.')), 15 * 60e3);
   try {
     const me = await result;
+    ensureSync();
     return `Signed in as ${me.name} <${me.email}>.`;
   } finally {
     clearTimeout(timer);
     server.close();
   }
+}
+
+/**
+ * `taste copies`: the private cloud copy Taste keeps of every project. With no
+ * flag it says how each one is doing, or, when no background sync runs, runs
+ * one here in the foreground (Ctrl-C stops it).
+ */
+export async function copies(flags) {
+  if (flags.on || flags.off) {
+    setCopies(!!flags.on);
+    if (flags.on) return ensureSync() || syncState() ? 'Cloud copies on: every project syncs to your relay.' : 'Cloud copies on.';
+    stopSync();
+    const { dropCopies } = await import('../server/sync.js');
+    await dropCopies();
+    return 'Cloud copies off: the private copies were deleted from your relay. Shared projects stay shared.';
+  }
+  if (flags.stop) return stopSync() ? 'Stopped. It starts again with Taste.' : 'The background sync is not running.';
+  const a = readAccount();
+  if (!a) return 'Not signed in. Run taste account --sign-in, then taste copies --on.';
+  if (!copiesOn(a)) return `Cloud copies are off. Run taste copies --on to keep every project on ${a.relay}.`;
+  const state = syncState();
+  if (!state) return (await import('../server/sync.js')).runSync({ quiet: !!flags.quiet });
+  const rows = Object.entries(state.projects).map(([repo, p]) => `${(p.status || 'off').padEnd(8)} ${p.name || repo}${p.error ? `  (${p.error})` : ''}`);
+  return [`Background sync running (pid ${state.pid}), to ${a.relay}.`, ...(rows.length ? rows : ['No project is waiting on it: open canvases keep their own.'])].join('\n');
 }

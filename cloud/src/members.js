@@ -63,5 +63,5 @@ export async function index(room) {
   const link = (role) => `/s/${about.room}${keys[role]}/`;
   const rows = Object.entries(accessOf(room).members).map(([email, role]) => ({ email, role, link: link(role) }));
   if (about.ownerEmail) rows.push({ email: about.ownerEmail, role: 'owner', link: link('edit') });
-  await room.env.ACCOUNTS.get(room.env.ACCOUNTS.idFromName('accounts')).index(about.room, { name: about.name, owner: about.owner, rows });
+  await room.env.ACCOUNTS.get(room.env.ACCOUNTS.idFromName('accounts')).index(about.room, { name: about.name, owner: about.owner, rows, open: accessOf(room).mode === 'link' });
 }

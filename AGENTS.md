@@ -35,7 +35,7 @@ decide most questions:
 | `src/ops/` | What a command does, written once: review, canvas, tokens. The CLI and the MCP both call these. `remote.js` talks to a running canvas. |
 | `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens, sharing (`share.js`: what syncs and how two copies merge; `relay.js`: the relay's client; `account.js`: your account on the relay, in `~/.taste/account.json`). No HTTP server in here. |
 | `src/core/tokens/` | Token store, CSS and JSON import, exports (CSS, Tailwind v4, DTCG, DESIGN.md), checks. |
-| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. `share.js` keeps a shared project's cloud copy in step and `share-routes.js` answers the Share dialog; `uploads.js` sends what the cloud cannot make; `account.js` signs you in. |
+| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. `share.js` keeps a shared project's cloud copy in step and `share-routes.js` answers the Share dialog; `uploads.js` sends what the cloud cannot make; `account.js` signs you in. `channel.js` is the socket files travel on; `sync.js` the background process that keeps the cloud copy of every project no canvas has open, started by `background.js`. |
 | `src/mcp/` | The stdio MCP server. Tools call the same `core` functions as the CLI. |
 | `src/agents/` | Registers the MCP with Claude Code, Codex, Gemini, Antigravity and Cursor. |
 | `ui/` | The canvas. Plain ES modules and CSS, served as they are. |

@@ -104,7 +104,38 @@ it last; both update while your Taste is open.
 
 **Stop sharing** in the Share dialog turns both links off and deletes the
 cloud copy. Your files stay as they are, with every change people made.
-Sharing again later makes a new copy with new links.
+Sharing again later makes a new copy with new links. With
+[cloud copies](#cloud-copies) on, the copy stays instead, private again: the
+links change, the people you invited lose access, and only you can open it.
+
+## Cloud copies
+
+Signed in to your own relay, Taste keeps a private cloud copy of every
+project in your designs, shared or not, so you can open any of them in a
+browser on another computer, a tablet or a phone. Only you can open them:
+they ask you to sign in with your email, like a project you
+[invite people to](#who-can-open-the-links).
+
+Open your relay's address in a browser and sign in: **Your projects** lists
+every copy, and the projects shared with you below it. A copy follows your
+files as they change, whoever changes them: you on the canvas, your agent
+through the MCP or with its own file tools, or any editor. A change usually
+shows in the browser within a tenth of a second.
+
+- It runs in the background, one small process for the whole computer, also
+  when no canvas is open. Taste starts it when the app, a canvas or an
+  agent's MCP server starts, and it stops when you sign out.
+- Changes travel over one connection per project, in batches, instead of one
+  request per file. If the connection drops (your laptop slept, the network
+  changed), Taste reconnects within seconds and sends what changed meanwhile.
+- Edits made in the browser come back to your files the same way, and the
+  [rules above](#while-your-computer-is-off) decide when both sides changed.
+- Sharing a project opens up its copy: the people you invite get links to it.
+
+Cloud copies are on when the relay is yours (your email is among its
+[owners](#lock-your-relay-down)). Turn them off in **Settings › Account ›
+Cloud copies**, or with `taste copies --off`: that deletes the private copies
+from the relay. Your files stay as they are, and shared projects stay shared.
 
 ## Accounts
 
@@ -123,6 +154,8 @@ Signed in, you can:
   and on your comments in every project you open.
 - Open **Shared with you** in the sidebar: every project you shared or were
   invited to, with what you can do in it, on any computer you sign in on.
+- Keep a private [cloud copy](#cloud-copies) of every project, to open it in
+  any browser.
 - Sign out. Your shared projects stay shared.
 
 The account lives in `~/.taste/account.json`, which only your account can
@@ -139,6 +172,9 @@ taste share                          # status and both links
 taste share --start [--name "Ana"]   # share as you, or with the relay key saved in Share
 taste share --new comment            # a new comment link (or edit, or both)
 taste share --stop                   # turn both links off
+taste copies                         # how each project's cloud copy is doing
+taste copies --on                    # keep a private cloud copy of every project
+taste copies --off                   # stop, and delete the private copies
 ```
 
 Starting, renewing and stopping go through the open canvas, which keeps the
@@ -229,10 +265,11 @@ and lets only Taste's own token read or change an account.
 
 ### What the relay keeps
 
-For each shared project the relay keeps the `taste/` folder (without
-`.cache`), the stylesheets, fonts and images that screens load from your
+For each shared project, and each [cloud copy](#cloud-copies), the relay
+keeps the `taste/` folder (without `.cache`), the stylesheets, fonts and images that screens load from your
 repository, the latest screenshots, the names people typed, and the emails
 you invited. For each account it keeps the email, name, colour and picture,
 and the sign-ins, as one-way hashes. Its pages are marked not to be indexed by
-search engines. Stopping sharing deletes the project; accounts stay until
-you delete the relay's data.
+search engines. Stopping sharing deletes the project (or, with cloud copies
+on, makes it private again); turning cloud copies off deletes the private
+ones. Accounts stay until you delete the relay's data.

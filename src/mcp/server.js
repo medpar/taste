@@ -24,6 +24,8 @@ const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small f
 
 export async function serve(projectDir) {
   const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
+  // What the agent writes reaches the cloud copy even with no canvas open.
+  import('../server/background.js').then((b) => b.ensureSync()).catch(() => {});
   let roots = [];
   let wantsRoots = false;
 

@@ -60,7 +60,12 @@ test('signing in keeps a session only for a sign-in started here, in a file only
 
   await assert.rejects(account.finishLogin('someone-elses-state', 'a'.repeat(40)), /not started here/);
   const me = await account.finishLogin(state, 'a'.repeat(40));
-  assert.deepEqual(me, { relay, email: 'ana@example.com', name: 'Ana', color: '#0090ff', pic: `${relay}/a/u1?v=1` });
+  assert.deepEqual(me, { relay, email: 'ana@example.com', name: 'Ana', color: '#0090ff', pic: `${relay}/a/u1?v=1`, owner: false, copies: false });
+  // Cloud copies: off on a relay that does not say you own it, until you turn them on.
+  assert.equal(account.copiesOn(), false);
+  assert.equal(account.setCopies(true).copies, true);
+  assert.equal(account.copiesOn(), true);
+  account.setCopies(false);
   assert.equal(fs.statSync(path.join(scratch, 'account.json')).mode & 0o777, 0o600);
   // A state works once.
   await assert.rejects(account.finishLogin(state, 'a'.repeat(40)), /not started here/);

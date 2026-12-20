@@ -1,4 +1,5 @@
-import { finishLogin, loginUrl, publicAccount, readAccount, refreshAccount, setPicture, sharedRooms, signOut, updateAccount } from '../core/account.js';
+import { finishLogin, loginUrl, publicAccount, readAccount, refreshAccount, setCopies, setPicture, sharedRooms, signOut, updateAccount } from '../core/account.js';
+import { ensureSync, stopSync, syncState } from './background.js';
 import { readCloud } from '../core/share.js';
 import { TasteError } from '../core/util.js';
 import { send } from './respond.js';
@@ -13,13 +14,30 @@ import { send } from './respond.js';
 
 const TYPES = { 'image/png': 1, 'image/jpeg': 1, 'image/webp': 1 };
 
+/** How the background sync is doing, for Settings: `{running, projects, live, offline}`. */
+function syncSummary() {
+  const s = syncState();
+  const list = Object.values(s?.projects || {});
+  return { running: !!s, projects: list.length, live: list.filter((p) => p.status === 'live').length, offline: list.filter((p) => p.status === 'offline').length, error: list.find((p) => p.error)?.error || null };
+}
+
 /** Answers /api/home/account… and /api/home/shared; undefined for anything else. */
 export async function accountApi(req, url, body) {
   const route = `${req.method} ${url.pathname}`;
   if (route === 'GET /api/home/account') {
     const a = readAccount();
     if (a && url.searchParams.get('fresh')) await refreshAccount().catch(() => {});
-    return { account: publicAccount(), relay: a?.relay || readCloud().relay || '' };
+    return { account: publicAccount(), relay: a?.relay || readCloud().relay || '', sync: syncSummary() };
+  }
+  // Cloud copies: on starts the background sync; off stops it and deletes the private copies.
+  if (route === 'PUT /api/home/account/copies') {
+    setCopies(!!body.on);
+    if (body.on) ensureSync();
+    else {
+      stopSync();
+      await (await import('./sync.js')).dropCopies();
+    }
+    return { account: publicAccount(), sync: syncSummary() };
   }
   if (route === 'POST /api/home/account/login') return { url: loginUrl(body.relay, `http://${req.headers.host}/home/account/done`) };
   if (route === 'PATCH /api/home/account') return { account: await updateAccount(body) };
@@ -43,6 +61,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export async function accountDone(req, res, url) {
   try {
     const me = await finishLogin(url.searchParams.get('state'), url.searchParams.get('token'));
+    ensureSync();
     send(res, 200, PAGE('You are signed in to Taste', `As ${esc(me.email)}. You can close this tab.`), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
   } catch (e) {
     send(res, 400, PAGE('Taste could not sign you in', esc(e.message)), { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });

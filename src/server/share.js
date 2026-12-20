@@ -1,23 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { listComments } from '../core/comments.js';
-import { createRoom, deleteFile, getFile, links, manifest, newKeys, putFile, removeRoom, socketUrl, uploaded } from '../core/relay.js';
-import { publicAccount, readAccount } from '../core/account.js';
-import { fileSha, isComment, isScreen, isSynced, mergeComment, plan, readCloud, readShare, syncedFiles, writeCloud, writeShare } from '../core/share.js';
-import { keepVersion } from '../core/versions.js';
-import { sha1, writeFile } from '../core/util.js';
-import { jsxScreens, pushAssets, putAsset } from './uploads.js';
+import { createRoom, getAccess, getFile, links, newKeys, removeRoom, setAccess, socketUrl } from '../core/relay.js';
+import { copiesOn, publicAccount, readAccount } from '../core/account.js';
+import { fileSha, isSynced, plan, readCloud, readShare, syncedFiles, writeCloud, writeShare } from '../core/share.js';
+import { sha1 } from '../core/util.js';
+import { Channel } from './channel.js';
+import { drop, resolve, take, upload } from './share-files.js';
+import { changedAssets, jsxScreens } from './uploads.js';
 
 const posix = (p) => p.split(path.sep).join('/');
 const FORWARD = new Set(['working', 'agent', 'focus']);
+// Writes that land together (an agent's burst, a save that renames) go up together.
+const GATHER = 12;
 
 /**
- * The owner's side of a shared project. While the canvas runs it keeps the
- * cloud copy and the files here in step: what changes here goes up as it is
- * written, what people change there comes down when the room says so, and
- * on every (re)connection both sides are compared file by file. It also
- * uploads what the cloud cannot make (JSX bundles, thumbnails, stylesheets)
- * and tells the room what the agent is doing.
+ * The owner's side of a project's cloud copy: a project shared with people,
+ * or the private copy Taste keeps of every project when you ask it to. It
+ * keeps the cloud copy and the files here in step: what changes here goes up
+ * as it is written, over the room's socket, and what people change there
+ * comes down the same way; on every (re)connection both sides are compared
+ * file by file. It also uploads what the cloud cannot make (JSX bundles,
+ * thumbnails, stylesheets) and tells the room what the agent is doing.
+ *
+ * A canvas runs one for its project; the background sync (sync.js) runs one
+ * for every project no canvas has open.
  */
 export class Host {
   constructor(ctx) {
@@ -25,7 +31,7 @@ export class Host {
     this.share = readShare(ctx.project.repo);
     this.status = 'off';
     this.error = null;
-    this.ws = null;
+    this.ch = null;
     this.retry = 0;
     this.queue = new Set();
     this.snaps = new Set();
@@ -48,178 +54,133 @@ export class Host {
     this.chain = this.chain.then(fn).catch((e) => this.fail(e));
     return this.chain;
   }
+  /** Where this computer serves the project's frames, to take JSX snapshots from. */
+  frameBase() {
+    return this.ctx.url || this.ctx.frameBase?.() || null;
+  }
 
   info() {
     const cloud = readCloud();
     const account = publicAccount();
     const s = this.share;
+    const shared = !!s && !s.private;
     return {
       relay: s?.relay || account?.relay || cloud.relay,
       hasKey: !!cloud.key,
       account,
       name: account?.name || cloud.name,
-      shared: !!s,
+      shared,
+      copy: !!s?.private,
       status: this.status,
       error: this.error,
-      links: s ? links(s) : null,
-      presence: s ? socketUrl(s) : null,
+      links: shared ? links(s) : null,
+      copyUrl: s?.private ? links(s).edit : null,
+      presence: shared ? socketUrl(s) : null,
       syncedAt: this.syncedAt || null,
     };
   }
   tell() {
     this.ctx.emit({ type: 'share', share: this.info() });
+    this.ctx.onStatus?.(this);
   }
 
+  /** Starts keeping the cloud copy; a project without one gets its private copy when Taste keeps them. */
   start() {
-    if (!this.share) return;
     this.closed = false;
+    if (!this.share && copiesOn()) return this.run(() => this.makeCopy());
+    if (this.share) this.connect();
+  }
+
+  async makeCopy() {
+    if (this.share || this.closed) return;
+    const account = readAccount();
+    this.share = await createRoom(readCloud(), this.ctx.project.name, account, { private: true });
+    this.save();
     this.connect();
   }
 
   connect() {
     if (this.closed || !this.share) return;
+    // Cloud copies were turned off: the private copy is gone, or about to be.
+    if (this.share.private && !copiesOn()) {
+      this.share = null;
+      this.status = 'off';
+      return this.tell();
+    }
     this.status = 'syncing';
     this.tell();
-    this.run(async () => {
-      await this.syncAll();
-      this.open();
-    });
+    this.ch?.close();
+    const ch = (this.ch = new Channel(socketUrl(this.share, true), {
+      open: () => {
+        this.run(async () => {
+          if (this.ch !== ch) return;
+          await this.syncAll();
+          this.retry = 0;
+          this.status = 'live';
+          this.error = null;
+          this.tell();
+          this.send({ type: 'working', ids: [...(this.ctx.working?.keys() || [])] });
+          if (this.queue.size || this.snaps.size || this.extra.size) this.soon();
+        });
+      },
+      files: (m) => this.run(() => this.pull(m.files || [], m.data || {})),
+      closed: (reason) => {
+        if (this.ch !== ch) return;
+        this.ch = null;
+        if (this.closed) return;
+        this.status = 'offline';
+        this.error = /closed/i.test(reason) ? null : reason;
+        this.tell();
+        this.later();
+      },
+    }));
   }
 
   fail(e) {
-    this.status = this.closed ? 'off' : 'offline';
+    if (this.closed) return;
+    this.status = 'offline';
     this.error = e.message;
     this.tell();
+    this.ch?.close();
+    this.ch = null;
     this.later();
   }
   later() {
     if (this.closed) return;
     clearTimeout(this.again);
-    this.again = setTimeout(() => this.connect(), Math.min(60000, 2000 * 2 ** Math.min(this.retry++, 5)));
-  }
-
-  open() {
-    const ws = new WebSocket(socketUrl(this.share, true));
-    this.ws = ws;
-    ws.onopen = () => {
-      this.retry = 0;
-      this.status = 'live';
-      this.error = null;
-      this.tell();
-      this.send({ type: 'working', ids: [...(this.ctx.working?.keys() || [])] });
-    };
-    ws.onmessage = (e) => {
-      let m;
-      try {
-        m = JSON.parse(e.data);
-      } catch {
-        return;
-      }
-      if (m.t === 'files') this.run(() => this.pull(m.files || []));
-    };
-    ws.onclose = () => {
-      if (this.ws !== ws) return;
-      this.ws = null;
-      if (this.closed) return;
-      this.status = 'offline';
-      this.tell();
-      this.later();
-    };
-    ws.onerror = () => {};
+    // Soon after a drop, then less and less often while the relay stays away.
+    this.again = setTimeout(() => (this.share ? this.connect() : this.start()), Math.min(15000, 500 * 2 ** Math.min(this.retry++, 5)));
+    this.again.unref?.();
   }
 
   send(evt) {
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t: 'event', evt }));
+    this.ch?.send({ t: 'event', evt });
   }
 
   /* ---------- both ways ---------- */
 
   async syncAll() {
     const share = this.share;
-    const cloud = (await manifest(share)).files;
+    const { files: cloud, about } = await this.ch.manifest();
     const local = {};
     for (const [rel, abs] of syncedFiles(this.ctx.project)) local[rel] = fileSha(abs);
     const there = Object.fromEntries(Object.entries(cloud).filter(([rel]) => isSynced(rel)));
     const p = plan(local, there, share.base);
-    let n = 0;
-    for (const rel of p.push) n += await this.put(rel);
-    for (const rel of p.removeThere) n += await this.put(rel);
-    for (const rel of p.pull) await this.take(rel);
-    for (const rel of p.removeHere) this.drop(rel);
-    for (const rel of p.conflicts) n += await this.resolve(rel, await getFile(share, rel));
+    for (const rel of p.pull) await take(this, rel);
+    for (const rel of p.removeHere) drop(this, rel);
+    for (const rel of p.conflicts) await resolve(this, rel, await getFile(share, rel));
     for (const rel of Object.keys(share.base)) if (!(rel in local) && !(rel in there)) delete share.base[rel];
     share.assets = Object.fromEntries(Object.entries(cloud).filter(([rel]) => !isSynced(rel)));
-    n += await pushAssets(this, null);
-    if (n) await uploaded(share);
+    await upload(this, [...p.push, ...p.removeThere], await changedAssets(this, null));
+    const name = this.ctx.project.name;
+    if (name && about?.name !== name) this.ch.send({ t: 'name', name });
     this.syncedAt = Date.now();
     this.save();
   }
 
-  /** Sends a file as it is here, or its removal. Returns 1 when something went up. */
-  async put(rel) {
-    let buf = null;
-    try {
-      buf = fs.readFileSync(this.abs(rel));
-    } catch {}
-    const sha = buf ? sha1(buf) : null;
-    if ((this.share.base[rel] ?? null) === sha && buf) return 0;
-    if (buf) await putFile(this.share, rel, buf);
-    else await deleteFile(this.share, rel);
-    if (sha) this.share.base[rel] = sha;
-    else delete this.share.base[rel];
-    return 1;
-  }
-
-  /** Brings a file down from the cloud copy, unless it also changed here: then both are kept. */
-  async take(rel, theirs) {
-    theirs ??= await getFile(this.share, rel);
-    const abs = this.abs(rel);
-    const mine = fs.existsSync(abs) ? fileSha(abs) : null;
-    if (mine !== (this.share.base[rel] ?? null)) return this.resolve(rel, theirs);
-    if (!theirs) return void this.drop(rel);
-    if (mine !== sha1(theirs)) writeFile(abs, theirs);
-    this.share.base[rel] = sha1(theirs);
-  }
-
-  drop(rel) {
-    fs.rmSync(this.abs(rel), { force: true });
-    delete this.share.base[rel];
-  }
-
-  /**
-   * A file changed here and there. A comment is merged; two comments that took
-   * one number keep both, the cloud's under the next free number. Anything
-   * else keeps the copy here, and a screen keeps the cloud's in its history.
-   */
-  async resolve(rel, theirs) {
-    const abs = this.abs(rel);
-    const here = fs.existsSync(abs) ? fs.readFileSync(abs) : null;
-    if (!here && !theirs) return void delete this.share.base[rel];
-    if (!here) return void (writeFile(abs, theirs), (this.share.base[rel] = sha1(theirs)));
-    if (theirs && isComment(rel)) {
-      const a = JSON.parse(here.toString('utf8'));
-      const b = JSON.parse(theirs.toString('utf8'));
-      const merged = mergeComment(a, b);
-      if (merged) {
-        writeFile(abs, JSON.stringify(merged, null, 2) + '\n');
-        return this.put(rel);
-      }
-      const n = listComments(this.ctx.project).reduce((m, c) => Math.max(m, c.n), 0) + 1;
-      const moved = `taste/comments/c${n}.json`;
-      writeFile(this.abs(moved), JSON.stringify({ ...b, id: `c${n}`, n }, null, 2) + '\n');
-      delete this.share.base[rel];
-      return (await this.put(rel)) + (await this.put(moved));
-    }
-    if (theirs && isScreen(rel)) {
-      const [, , page, file] = rel.split('/');
-      keepVersion(this.ctx.project, `${page}/${file}`, theirs.toString('utf8'));
-    }
-    delete this.share.base[rel];
-    return this.put(rel);
-  }
-
-  async pull(files) {
-    for (const rel of files) if (isSynced(rel)) await this.take(rel);
+  /** Files people changed there; the small ones come with their bytes (base64, null when removed). */
+  async pull(files, data) {
+    for (const rel of files) if (isSynced(rel)) await take(this, rel, rel in data ? (data[rel] == null ? null : Buffer.from(data[rel], 'base64')) : undefined);
     this.save();
   }
 
@@ -247,50 +208,58 @@ export class Host {
     if (evt.type === 'shot' || evt.type === 'change') this.soon();
   }
 
+  /** Sends what changed after a moment. While the socket is down it waits: the comparison on reconnecting covers it. */
   soon() {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.status === 'live' && this.run(() => this.flush()), 250);
+    if (this.timer || this.status !== 'live') return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (this.status === 'live') this.run(() => this.flush());
+    }, GATHER);
   }
 
   async flush() {
+    if (!this.ch?.live) return;
     const list = [...this.queue];
     this.queue.clear();
-    let n = 0;
-    for (const rel of list) {
-      if (isComment(rel)) {
-        // Someone may have replied in the cloud meanwhile: merge rather than overwrite.
-        const theirs = await getFile(this.share, rel);
-        if (theirs && sha1(theirs) !== (this.share.base[rel] ?? null)) {
-          n += (await this.resolve(rel, theirs)) || 0;
-          continue;
-        }
-      }
-      n += await this.put(rel);
-    }
     const snaps = [...this.snaps];
     this.snaps.clear();
     const extra = [...this.extra];
     this.extra.clear();
-    for (const abs of extra) if (fs.existsSync(abs)) n += await putAsset(this, posix(path.relative(this.repo, abs)), fs.readFileSync(abs));
-    n += await pushAssets(this, this.assetsDirty ? null : snaps, !this.assetsDirty);
+    const dirty = this.assetsDirty;
     this.assetsDirty = false;
-    if (n) await uploaded(this.share);
+    const assets = [];
+    for (const abs of extra) if (fs.existsSync(abs)) assets.push({ path: posix(path.relative(this.repo, abs)), data: fs.readFileSync(abs) });
+    if (dirty || snaps.length) assets.push(...(await changedAssets(this, dirty ? null : snaps, !dirty)));
+    await upload(this, list, assets.filter((a) => this.share.assets[a.path] !== sha1(a.data)));
     this.save();
   }
 
   /* ---------- start and stop ---------- */
 
-  /** Shares the project: as the signed-in account, or through the relay's key. */
+  /** Shares the project: its private copy opens up, or a new room, as the signed-in account or through the relay's key. */
   async begin(name) {
     const cloud = readCloud();
     if (name != null) writeCloud({ name });
+    if (this.share?.private) {
+      delete this.share.private;
+      this.save();
+      return this.tell();
+    }
     this.share = await createRoom({ ...cloud, name: name ?? cloud.name }, this.ctx.project.name, readAccount());
     this.save();
     this.start();
   }
 
+  /** Stops sharing: with private copies on, the copy stays and only you can open it again; otherwise it goes. */
   async end() {
     const share = this.share;
+    if (share && copiesOn() && share.relay === readAccount()?.relay) {
+      const { members = [] } = await getAccess(share).catch(() => ({}));
+      await setAccess(share, { mode: 'invited', remove: members.map((m) => m.email) });
+      this.share = { ...(await newKeys(share, ['edit', 'comment'])), private: true };
+      this.save();
+      return this.tell();
+    }
     this.stop();
     this.share = null;
     writeShare(this.repo, null);
@@ -308,12 +277,12 @@ export class Host {
 
   stop() {
     this.closed = true;
+    this.status = 'off';
     clearTimeout(this.again);
     clearTimeout(this.timer);
-    const ws = this.ws;
-    this.ws = null;
-    try {
-      ws?.close();
-    } catch {}
+    this.timer = null;
+    const ch = this.ch;
+    this.ch = null;
+    ch?.close();
   }
 }

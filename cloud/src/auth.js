@@ -16,6 +16,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export const accounts = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts'));
 
+/** Only the emails in the relay's OWNERS secret may share projects on it, when it has one. */
+export const mayShare = (env, user) => !env.OWNERS || env.OWNERS.toLowerCase().split(/[\s,]+/).filter(Boolean).includes(user.email);
+
 /** A short page of the relay's own, for what is not the canvas. */
 export function page(title, body, status = 200, headers = {}) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
@@ -95,7 +98,7 @@ export async function account(request, env, url) {
   if (!user) return json({ error: 'Sign in first.' }, 401);
   const a = accounts(env);
   const route = `${request.method} ${url.pathname}`;
-  if (route === 'GET /account') return json(user);
+  if (route === 'GET /account') return json({ ...user, owner: mayShare(env, user) });
   if (route === 'PATCH /account') {
     forget(token);
     return json(await a.update(user.email, await request.json().catch(() => ({}))));
@@ -116,6 +119,8 @@ export async function account(request, env, url) {
   if (route === 'POST /account/out') {
     forget(token);
     await a.signOut(token);
+    // The relay's front page signs out with a form, and goes back to it.
+    if (url.searchParams.get('to') === '/') return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': cookie('', url, 0) } });
     return json({ ok: true }, 200, { 'set-cookie': cookie('', url, 0) });
   }
   return json({ error: 'No such endpoint.' }, 404);

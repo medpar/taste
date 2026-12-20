@@ -17,6 +17,9 @@ npx wrangler secret put SHARE_KEY   # paste the key
 ```
 
 Then click **Share** in a Taste canvas and give it the address and the key.
+Signed in as one of its owners, Taste also keeps a private copy of every
+project here, and the relay's front page lists them:
+[Cloud copies](https://medpar.github.io/taste/docs/sharing/#cloud-copies).
 How sharing works, for the people using it: the
 [Sharing docs](https://medpar.github.io/taste/docs/sharing/).
 
@@ -73,7 +76,9 @@ Point a canvas at `http://127.0.0.1:8787` with the key `local-dev-key`.
 | File | What it is |
 | --- | --- |
 | `src/worker.js` | Routes links (`/s/<room><key>/`) to their room; serves the canvas UI from `../ui`. |
-| `src/room.js` | The Durable Object: the project's files, its API, its frames, the owner's sync. |
+| `src/room.js` | The Durable Object: the project's files, its API, its frames. |
+| `src/owner.js` | What the owner's Taste asks of its room: files in batches on its socket (or by HTTP when big), new links, a new name, removal. |
+| `src/home.js` | The relay's front page: your projects and the ones shared with you, once signed in. |
 | `src/peers.js` | Who is here: pointers, selections, views, the agent's working marks. |
 | `src/roles.js` | What a comment link and an edit link may do. |
 | `src/auth.js` | Signing in through Access, sessions, the account API, pictures. |

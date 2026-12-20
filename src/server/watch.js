@@ -73,10 +73,11 @@ export function watch(ctx) {
     pending.clear();
     if (!names.length) return;
     announce(ctx, names);
-    ctx.onFiles?.(names);
   };
 
   const touch = (abs) => {
+    // The cloud copy does not wait for the burst to end: it gathers its own, shorter.
+    ctx.onWrite?.(abs);
     pending.add(abs);
     if (!timer) timer = setTimeout(flush, 90);
   };

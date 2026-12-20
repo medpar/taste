@@ -1,12 +1,11 @@
 /**
  * What a shared project's cloud copy needs to draw screens but cannot make
  * itself: the stylesheets, fonts and images screens load, and JSX screens,
- * which only this computer can bundle. Uploaded as files the cloud serves as
- * they are; each one goes again only when it changes.
+ * which only this computer can bundle. They go up as files the cloud serves
+ * as they are; each one goes again only when it changes.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { putFile } from '../core/relay.js';
 import { assetFiles } from '../core/share.js';
 import { sha1 } from '../core/util.js';
 
@@ -24,35 +23,31 @@ export function jsxScreens(project) {
   return out;
 }
 
-/** Uploads one file unless the cloud already holds these bytes. Returns 1 when it went. */
-export async function putAsset(host, rel, buf) {
-  const sha = sha1(buf);
-  if (host.share.assets[rel] === sha) return 0;
-  await putFile(host.share, rel, buf);
-  host.share.assets[rel] = sha;
-  return 1;
-}
-
-/** Uploads changed assets and the JSX screens named (all of them when `ids` is null). */
-export async function pushAssets(host, ids, onlySnaps = false) {
-  let n = 0;
-  if (!onlySnaps) for (const [rel, abs] of assetFiles(host.ctx.project)) n += await putAsset(host, rel, fs.readFileSync(abs));
-  for (const id of ids ?? jsxScreens(host.ctx.project)) n += await snapshot(host, id);
-  return n;
+/**
+ * What went up last is in `host.share.assets` by sha: the stylesheets, fonts
+ * and images screens load (unless `onlySnaps`), then the JSX screens named
+ * (all of them when `ids` is null), as `[{path, data}]` of those that changed.
+ */
+export async function changedAssets(host, ids, onlySnaps = false) {
+  const out = [];
+  const add = (rel, buf) => host.share.assets[rel] !== sha1(buf) && out.push({ path: rel, data: buf });
+  if (!onlySnaps) for (const [rel, abs] of assetFiles(host.ctx.project)) add(rel, fs.readFileSync(abs));
+  const base = (ids ?? jsxScreens(host.ctx.project)).length ? await host.frameBase() : null;
+  if (base) for (const id of ids ?? jsxScreens(host.ctx.project)) await snapshot(base, id, add);
+  return out;
 }
 
 /** A JSX screen as this canvas serves it, with its bundle and React, for the cloud to serve as is. */
-async function snapshot(host, id) {
+async function snapshot(base, id, add) {
   const get = async (p) => {
-    const r = await fetch(host.ctx.url + p, { signal: AbortSignal.timeout(60000) }).catch(() => null);
+    const r = await fetch(base + p, { signal: AbortSignal.timeout(60000) }).catch(() => null);
     return r?.ok ? Buffer.from(await r.arrayBuffer()) : null;
   };
   const doc = await get(`/frame/${encodeURI(id)}`);
-  if (!doc) return 0;
-  let n = await putAsset(host, `taste/.cache/cloud/frame/${id}`, doc);
+  if (!doc) return;
+  add(`taste/.cache/cloud/frame/${id}`, doc);
   for (const m of doc.toString('utf8').matchAll(/["'](\/(?:frame-js|vendor)\/[^"'?\s]+)(\?[^"'\s]*)?["']/g)) {
     const body = await get(m[1] + (m[2] || ''));
-    if (body) n += await putAsset(host, `taste/.cache/cloud${decodeURI(m[1])}`, body);
+    if (body) add(`taste/.cache/cloud${decodeURI(m[1])}`, body);
   }
-  return n;
 }

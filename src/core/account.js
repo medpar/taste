@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { HOME } from './project.js';
+import { readSharesAll } from './share.js';
 import { TasteError, readJSON, writeJSON } from './util.js';
 
 /**
@@ -31,7 +32,21 @@ function writeAccount(a) {
 const clearAccount = () => fs.rmSync(file(), { force: true });
 
 /** What a page may know of the account: all but the session. */
-export const publicAccount = (a = readAccount()) => (a ? { relay: a.relay, email: a.email, name: a.name, color: a.color, pic: a.pic ? a.relay + a.pic : null } : null);
+export const publicAccount = (a = readAccount()) => (a ? { relay: a.relay, email: a.email, name: a.name, color: a.color, pic: a.pic ? a.relay + a.pic : null, owner: a.owner === true, copies: copiesOn(a) } : null);
+
+/**
+ * Whether Taste keeps a private cloud copy of every project on the account's
+ * relay. On by default when the relay lets you share (it is yours); off on a
+ * relay you were only invited to.
+ */
+export const copiesOn = (a = readAccount()) => !!a && (typeof a.copies === 'boolean' ? a.copies : a.owner === true);
+
+export function setCopies(on) {
+  const a = readAccount();
+  if (!a) throw new TasteError('Sign in first.');
+  writeAccount({ ...a, copies: !!on });
+  return publicAccount();
+}
 
 /** A relay address as Taste keeps it: no trailing slash, http(s) only. */
 export function relayUrl(relay) {
@@ -122,5 +137,7 @@ export async function signOut() {
 export async function sharedRooms() {
   const a = need();
   const { rooms } = await call(a, '/account/rooms');
-  return rooms.map((r) => ({ room: r.room, role: r.role, name: r.name, owner: r.owner, url: a.relay + r.link }));
+  // The cloud copies of projects on this computer are in Your designs already.
+  const here = new Set(Object.values(readSharesAll()).filter((s) => s?.private && s.relay === a.relay).map((s) => s.room));
+  return rooms.filter((r) => !here.has(r.room)).map((r) => ({ room: r.room, role: r.role, name: r.name, owner: r.owner, url: a.relay + r.link, people: r.people || 0, open: !!r.open }));
 }

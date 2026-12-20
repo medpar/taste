@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Buffer } from 'node:buffer';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { existsSync, mountDisk, readFileSync, rmSync, statSync, writeFileSync } from './memfs.js';
+import { existsSync, mountDisk, readFileSync, statSync } from './memfs.js';
 import { loadProject } from '../../src/core/project.js';
 import { listComments } from '../../src/core/comments.js';
 import { toCss } from '../../src/core/tokens/export.js';
@@ -15,7 +15,8 @@ import { announce } from '../../src/server/watch.js';
 import { fakeReq, fakeRes } from './node.js';
 import { Peers } from './peers.js';
 import { ROLES, denied } from './roles.js';
-import { accessOf, accessView, gate, index, setAccess } from './members.js';
+import { accessOf, gate, index } from './members.js';
+import { applyPut, filesMessage, manifestMessage, ownerHttp, rename, uploadDone } from './owner.js';
 
 const CHUNK = 1 << 20;
 const ASSET = /\.(css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico)$/i;
@@ -28,7 +29,6 @@ const sha1 = (buf) => crypto.createHash('sha1').update(buf).digest('hex');
  * them, carry the link.
  */
 const linked = (html, link) => html.replace(/(["'(])\/(repo\/|tokens\.css|frame-agent\.js|frame-js\/|vendor\/)/g, `$1${link}$2`);
-const safeRel = (rel) => !!rel && !rel.startsWith('/') && !rel.split('/').some((s) => s === '..' || s === '') && rel.length < 400;
 
 /**
  * One shared project: its files, the people looking at it, and the owner's
@@ -56,6 +56,8 @@ export class Room extends DurableObject {
     );
     this.peers = new Peers(state, this);
     this.taste = null;
+    // Sockets say they are still there without waking the room.
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   /* ---------- storage ---------- */
@@ -127,9 +129,12 @@ export class Room extends DurableObject {
     t.shooter = {
       dir: () => path.join(t.project.root, '.cache', 'shots'),
       file: (id, kind = 'thumb') => path.join(t.shooter.dir(), kind === 'thumb' ? `${id}.webp` : `${id}.${kind}`),
+      // A thumbnail older than its screen is left out: the canvas then shows the screen itself,
+      // until a canvas on the owner's computer takes a new one.
       version: (id) => {
         const st = statSync(t.shooter.file(id), { throwIfNoEntry: false });
-        return st ? Math.round(st.mtimeMs) : null;
+        const screen = statSync(path.join(t.project.root, 'pages', id), { throwIfNoEntry: false });
+        return st && !(screen && screen.mtimeMs > st.mtimeMs) ? Math.round(st.mtimeMs) : null;
       },
       refresh() {},
       request() {},
@@ -215,7 +220,7 @@ export class Room extends DurableObject {
     this.changed.clear();
     if (this.taste) announce(this.taste, names);
     const files = names.map((n) => this.rel(n)).filter((r) => r && r.startsWith('taste/') && !r.startsWith('taste/.cache/'));
-    if (files.length) this.peers.toOwner({ t: 'files', files });
+    if (files.length) this.peers.toOwner(filesMessage(this, files));
   }
 
   /* ---------- files the canvas loads ---------- */
@@ -257,67 +262,26 @@ export class Room extends DurableObject {
     return text('Not found', 404);
   }
 
-  /* ---------- the owner's Taste ---------- */
+  /* ---------- the owner's Taste (owner.js) ---------- */
 
-  async sync(request, rest, url) {
-    const rel = url.searchParams.get('path') || '';
-    if (rest === '/sync/manifest') return json({ files: Object.fromEntries(this.sql.exec('SELECT path, sha FROM files').toArray().map((r) => [r.path, r.sha])), about: this.meta('about') });
-    if (rest === '/sync/file' && !safeRel(rel)) return text('Bad path.', 400);
-    const abs = `${this.repo}/${rel}`;
-    if (rest === '/sync/file' && request.method === 'GET') return this.bytes(abs);
-    this.writer = 'owner';
-    try {
-      if (rest === '/sync/file' && request.method === 'PUT') writeFileSync(abs, Buffer.from(await request.arrayBuffer()));
-      else if (rest === '/sync/file' && request.method === 'DELETE') rmSync(abs, { force: true });
-      else if (rest === '/sync/done') return json(this.uploadDone());
-      else if (rest === '/sync/keys') return json(await this.rotate(await request.json()));
-      else if (rest === '/sync/access' && request.method === 'GET') return json(await accessView(this));
-      else if (rest === '/sync/access' && request.method === 'PUT') return json(await setAccess(this, await request.json()));
-      else if (rest === '/sync/room' && request.method === 'DELETE') return json(await this.destroy());
-      else return text('Not found', 404);
-    } catch (e) {
-      return text(e.message, e.status || 500);
-    } finally {
-      this.writer = 'people';
-    }
-    return json({ ok: true });
+  sync(request, rest, url) {
+    return ownerHttp(this, request, rest, url);
   }
-
   uploadDone() {
-    const names = [...this.uploaded];
-    this.uploaded.clear();
-    const t = this.project();
-    if (t && names.length) {
-      if (names.some((n) => n.endsWith('/taste/taste.json'))) t.reload();
-      announce(t, names);
-    }
-    return { ok: true, announced: names.length };
+    return uploadDone(this);
   }
-
-  /** New links for some roles: the old ones stop working, and people on them are let go. */
-  async rotate({ roles = [] }) {
-    const keys = this.meta('keys');
-    for (const r of roles) if (r !== 'owner' && ROLES.includes(r)) keys[r] = crypto.randomBytes(18).toString('base64url').replace(/[-_]/g, 'x').slice(0, 24);
-    this.setMeta('keys', keys);
-    this.peers.letGo(roles);
-    await index(this);
-    return { keys };
+  rename(name) {
+    return rename(this, name);
   }
-
-  async destroy() {
-    this.peers.letGo(ROLES);
-    const about = this.meta('about');
-    if (about?.room) await this.env.ACCOUNTS?.get(this.env.ACCOUNTS.idFromName('accounts')).index(about.room, { rows: [] });
-    this.sql.exec('DELETE FROM chunks; DELETE FROM files; DELETE FROM meta;');
-    mountDisk(this.repo, [], { load: () => null, write: () => {}, remove: () => {} });
-    this.taste = null;
-    return { ok: true };
+  /** A batch of files from the owner's Taste, or its question, on its socket. */
+  fromOwner(m) {
+    return m.t === 'manifest' ? manifestMessage(this, m) : applyPut(this, m);
   }
 
   /* ---------- sockets, handed to Peers ---------- */
 
   webSocketMessage(ws, data) {
-    this.peers.message(ws, data);
+    return this.peers.message(ws, data);
   }
   webSocketClose(ws) {
     this.peers.closed(ws);

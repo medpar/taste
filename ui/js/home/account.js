@@ -1,4 +1,4 @@
-import { attempt, h, menu, toast } from '../dom.js';
+import { attempt, dialog, h, menu, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { COLORS } from '../cloud.js';
 import { A, face, loadAccount, removePicture, saveProfile, setPicture, signIn, signOut, stopWaiting } from '../account.js';
@@ -54,6 +54,19 @@ function signedIn(a, redraw) {
     COLORS.map((c) => h('button', { role: 'radio', 'aria-checked': String(c === a.color), 'aria-label': c, title: 'Your colour, for your pointer and your selections', style: `--c: ${c}`, onclick: async () => (await attempt(() => saveProfile({ color: c }))) && redraw() })),
   );
   const out = async () => (await attempt(signOut)) && ((shared = null), redraw());
+  const setCopies = async (on) => {
+    const r = await attempt(() => api('PUT', '/api/home/account/copies', { on }));
+    if (r) Object.assign(A, { account: r.account, sync: r.sync }), toast(on ? 'Cloud copies on' : 'Cloud copies off'), redraw();
+  };
+  const turnOff = () => {
+    const { close } = dialog(
+      'Turn cloud copies off?',
+      h('p', {}, `Taste deletes the private copies of your projects from ${a.relay.replace(/^https?:\/\//, '')} and stops syncing them. Your files here stay as they are, and projects you shared stay shared.`),
+      h('div.dialog-actions', {}, h('button.btn.btn-line', { onclick: () => close() }, 'Cancel'), h('button.btn.btn-danger-solid', { onclick: () => (close(), setCopies(false)) }, 'Turn off and delete')),
+    );
+  };
+  const s = A.sync;
+  const state = !a.copies ? 'Keep a private copy of every project on your relay, to open it in any browser. Only you can open them.' : !s?.running ? 'On. Starting…' : s.offline ? `On. ${s.offline} of ${s.projects} offline${s.error ? `: ${s.error}` : ''}. Taste keeps trying.` : 'On. Every project syncs as you and your agents change it, and only you can open the copies.';
   return [
     h('p', {}, 'People in your shared projects see your name, colour and picture next to your pointer and your comments.'),
     h(
@@ -62,6 +75,15 @@ function signedIn(a, redraw) {
       h('div.set-row.acct-me', {}, face(a, 40), h('span', {}, name, h('small', {}, a.email)), file, h('button.btn.btn-line', { onclick: () => file.click() }, a.pic ? 'Change picture' : 'Add picture'), a.pic ? h('button.btn.btn-line', { onclick: async () => (await attempt(removePicture)) && redraw() }, 'Remove') : null),
       h('div.set-row', {}, h('span', {}, 'Colour'), colors),
       h('div.set-row', {}, h('span', {}, 'Relay'), h('span.home-path', {}, a.relay)),
+      a.owner || a.copies
+        ? h(
+            'div.set-row.acct-copies',
+            {},
+            h('span', {}, 'Cloud copies', h('small', {}, state)),
+            a.copies ? h('a.btn.btn-line', { href: `${a.relay}/`, target: '_blank', rel: 'noopener' }, 'Open') : null,
+            h('button.btn', { class: a.copies ? 'btn-line' : 'btn-solid', onclick: () => (a.copies ? turnOff() : setCopies(true)) }, a.copies ? 'Turn off' : 'Turn on'),
+          )
+        : null,
       h('div.set-row', {}, h('span', {}, 'Sign out', h('small', {}, 'On this computer. Your shared projects stay shared.')), h('button.btn.btn-line', { onclick: out }, 'Sign out')),
     ),
   ];
@@ -117,7 +139,7 @@ export function sharedView(redraw) {
       h(
         'div.set-row',
         {},
-        h('span', {}, h('b', {}, r.name || 'Untitled'), h('small', {}, r.role === 'owner' ? 'Shared by you' : `Shared by ${r.owner || 'someone'}`)),
+        h('span', {}, h('b', {}, r.name || 'Untitled'), h('small', {}, r.role !== 'owner' ? `Shared by ${r.owner || 'someone'}` : r.open || r.people ? 'Shared by you' : 'Your cloud copy, from another computer')),
         h('span.set-state', {}, ROLE[r.role] || ''),
         h('a.btn.btn-line', { href: r.url, target: '_blank', rel: 'noopener', title: 'Opens in your browser' }, 'Open'),
       ),

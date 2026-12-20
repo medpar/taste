@@ -5,7 +5,7 @@ import { TasteError } from '../core/util.js';
 import { readJson } from './respond.js';
 
 const shared = (ctx) => {
-  if (!ctx.host.share) throw new TasteError('This project is not shared.');
+  if (!ctx.host.share || ctx.host.share.private) throw new TasteError('This project is not shared.');
   return ctx.host.share;
 };
 /** Pictures are paths on the relay: the canvas here needs the whole address. */
@@ -17,7 +17,7 @@ export const shareRoutes = {
   'POST /api/share': async (ctx, req) => {
     const b = await readJson(req);
     writeCloud({ relay: b.relay, key: b.key, name: b.name });
-    if (!ctx.host.share) await ctx.host.begin(b.name);
+    if (!ctx.host.share || ctx.host.share.private) await ctx.host.begin(b.name);
     return ctx.host.info();
   },
   'PATCH /api/share': async (ctx, req) => {

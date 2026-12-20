@@ -35,6 +35,8 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, id TEXT UNIQUE, name TEXT, color TEXT, pic BLOB, pic_type TEXT, pic_v INTEGER, created INTEGER);
       CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, created INTEGER, seen INTEGER);
       CREATE TABLE IF NOT EXISTS rooms (room TEXT, email TEXT, role TEXT, name TEXT, owner TEXT, link TEXT, PRIMARY KEY (room, email));`);
+    // Whether anyone with the link may open the room: added after the table was.
+    if (!this.sql.exec('PRAGMA table_info(rooms)').toArray().some((c) => c.name === 'open')) this.sql.exec('ALTER TABLE rooms ADD COLUMN open INTEGER DEFAULT 0');
   }
 
   row(email) {
@@ -95,15 +97,18 @@ export class Accounts extends DurableObject {
     return r ? { bytes: r.pic, type: r.pic_type } : null;
   }
 
-  /** The shared projects someone owns or was invited to, newest name first. */
+  /** The projects someone owns or was invited to, by name, with how many others may open each. */
   rooms(email) {
-    return this.sql.exec('SELECT room, role, name, owner, link FROM rooms WHERE email = ? ORDER BY name', email).toArray();
+    return this.sql
+      .exec("SELECT r.room, r.role, r.name, r.owner, r.link, r.open, (SELECT COUNT(*) FROM rooms m WHERE m.room = r.room AND m.role != 'owner') AS people FROM rooms r WHERE r.email = ? ORDER BY r.name COLLATE NOCASE", email)
+      .toArray()
+      .map((r) => ({ ...r, open: !!r.open }));
   }
 
   /** A room says who may open it: `rows` of {email, role, link}, with its name and owner. */
-  index(room, { name, owner, rows }) {
+  index(room, { name, owner, rows, open = false }) {
     this.sql.exec('DELETE FROM rooms WHERE room = ?', room);
-    for (const r of rows) this.sql.exec('INSERT OR REPLACE INTO rooms (room, email, role, name, owner, link) VALUES (?, ?, ?, ?, ?, ?)', room, r.email, r.role, clean(name, 80), clean(owner), r.link);
+    for (const r of rows) this.sql.exec('INSERT OR REPLACE INTO rooms (room, email, role, name, owner, link, open) VALUES (?, ?, ?, ?, ?, ?, ?)', room, r.email, r.role, clean(name, 80), clean(owner), r.link, open ? 1 : 0);
     return { ok: true };
   }
 

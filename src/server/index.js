@@ -8,6 +8,7 @@ import { TasteError, exists, isInside, sha1 } from '../core/util.js';
 import { agentState } from '../core/handoff.js';
 import { versionTracker } from '../core/versions.js';
 import { handleApi, handleEvents } from './api.js';
+import { ensureSync } from './background.js';
 import { register, unregister } from './daemon.js';
 import { remember } from '../core/home.js';
 import { handleHome, isHomePath } from './home.js';
@@ -158,7 +159,7 @@ export async function startServer(opts) {
     emit(evt);
     ctx.host.event(evt);
   };
-  ctx.onFiles = (names) => ctx.host.changed(names);
+  ctx.onWrite = (abs) => ctx.host.changed([abs]);
   const watcher = opts.noWatch ? null : watch(ctx);
   ctx.watchInputs = watcher?.watchInputs;
   if (!opts.ephemeral) {
@@ -169,7 +170,11 @@ export async function startServer(opts) {
     } catch {}
   }
   ctx.shooter.refresh();
-  if (!opts.ephemeral && !opts.noWatch) ctx.host.start();
+  if (!opts.ephemeral && !opts.noWatch) {
+    ctx.host.start();
+    // Every other project's cloud copy is the background sync's.
+    ensureSync();
+  }
 
   // Whether an agent waits for comments, and what was sent to it: the canvas shows both.
   let agentWas = '';

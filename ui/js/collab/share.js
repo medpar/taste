@@ -153,7 +153,10 @@ function shareAsYou(i) {
   };
   const { close } = dialog(
     `Share ${S.project?.name || 'this project'}`,
-    h('p', {}, 'Taste uploads this project’s taste folder to your relay and keeps it in step with your files. People you share it with see the canvas live, with everyone’s pointers, and comment or edit, also while your Taste is closed. Their changes come back to your files.'),
+    i.copy
+      ? h('p', {}, 'Taste already keeps this project’s cloud copy on your relay, where only you can open it. Share it, and the people you invite see the canvas live, with everyone’s pointers, and comment or edit, also while your Taste is closed. Their changes come back to your files.')
+      : h('p', {}, 'Taste uploads this project’s taste folder to your relay and keeps it in step with your files. People you share it with see the canvas live, with everyone’s pointers, and comment or edit, also while your Taste is closed. Their changes come back to your files.'),
+    i.copy && i.copyUrl ? h('p.share-status', { class: `is-${i.status}` }, h('span.share-dot'), STATUS[i.status] ? `Cloud copy. ${STATUS[i.status]}` : 'Cloud copy.', ' ', h('a', { href: i.copyUrl, target: '_blank', rel: 'noopener' }, 'Open it')) : null,
     h('div.share-as', {}, face(i.account, 28), h('span', {}, h('b', {}, i.account.name), h('small', {}, `${i.account.email}, on ${i.account.relay.replace(/^https?:\/\//, '')}`))),
     h('div.dialog-actions', {}, h('button.btn.btn-line', { onclick: () => close() }, 'Cancel'), h('button.btn.btn-solid', { onclick: go }, 'Share')),
   );
@@ -185,7 +188,7 @@ export function shareButton() {
   if (CLOUD) return h('button.btn.btn-line', { onclick: () => askName(), title: `You are ${me().name || 'a guest'}. Click to change your name` }, ROLE[CLOUD.role] || 'Shared');
   const i = SH.info;
   const live = i?.shared;
-  return h('button.btn', { class: live ? 'is-shared' : '', onclick: openShare, title: live ? `Shared: ${STATUS[i.status] || ''}` : 'Share this project with people' }, live ? h('span.share-dot', { class: `is-${i.status}` }) : null, live ? 'Shared' : 'Share');
+  return h('button.btn', { class: live ? 'is-shared' : '', onclick: openShare, title: live ? `Shared: ${STATUS[i.status] || ''}` : i?.copy ? `Share this project with people. Its private cloud copy: ${STATUS[i.status] || ''}` : 'Share this project with people' }, live ? h('span.share-dot', { class: `is-${i.status}` }) : null, live ? 'Shared' : 'Share');
 }
 
 /** In a shared copy, signed in: who you are, and signing out of this relay. */

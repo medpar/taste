@@ -11,6 +11,7 @@ import { agentList, connectAgent } from '../agents/install.js';
 import { background, running } from './daemon.js';
 import { json, notFound, readJson, send, sendFile } from './respond.js';
 import { accountApi, accountDone } from './account.js';
+import { ensureSync } from './background.js';
 
 /**
  * The dashboard: your designs, their covers, and settings. `taste home` serves
@@ -103,6 +104,7 @@ async function handle(ctx, req, res) {
 
 /** Starts the dashboard server. Resolves with `{url, close}`. */
 export async function startHome({ port = 4650 } = {}) {
+  ensureSync();
   const ctx = { port: 0 };
   const server = http.createServer((req, res) => handle(ctx, req, res).catch((e) => (res.headersSent ? res.end() : send(res, 500, e.message))));
   ctx.port = await new Promise((resolve, reject) => {

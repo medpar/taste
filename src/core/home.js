@@ -102,6 +102,9 @@ export function coverFile(repo, id) {
 /** Whether the dashboard lists this project. */
 export const knows = (repo) => !!read()[repoOf(repo)];
 
+/** The folders of every known design, without reading them. */
+export const knownRepos = () => Object.keys(read());
+
 function known(repo) {
   const all = read();
   if (!all[repo]) throw new TasteError(`Taste does not know ${repo}.`);

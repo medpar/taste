@@ -65,7 +65,7 @@ export class Peers {
       return;
     }
     const me = ws.deserializeAttachment();
-    if (me.host) return this.fromHost(m);
+    if (me.host) return this.fromHost(m, ws);
     if (m.t === 'hello') {
       me.name = clean(me.user?.name || m.name) || 'Guest';
       const color = me.user?.color || m.color;
@@ -100,7 +100,17 @@ export class Peers {
   }
 
   /** What the owner's agent is doing, shown to everyone as it is on the owner's canvas. */
-  fromHost(m) {
+  fromHost(m, ws) {
+    if (m.t === 'put' || m.t === 'manifest') {
+      let answer;
+      try {
+        answer = this.room.fromOwner(m);
+      } catch (e) {
+        answer = { t: 'ack', id: m.id, error: e.message };
+      }
+      return send(ws, answer);
+    }
+    if (m.t === 'name') return this.room.rename(m.name);
     if (m.t !== 'event' || !m.evt || !['working', 'agent', 'focus'].includes(m.evt.type)) return;
     const t = this.room.taste;
     if (t && m.evt.type === 'working') t.working = new Map((m.evt.ids || []).map((id) => [id, Date.now()]));

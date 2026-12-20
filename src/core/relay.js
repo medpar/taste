@@ -28,15 +28,16 @@ async function call(url, opts = {}, what = 'The relay') {
 /**
  * A new room for a project. Signed in (`account` from core/account.js), it is
  * yours on the account's relay; else `cloud` is `{relay, key, name}` from
- * ~/.taste/cloud.json, the relay's own key.
+ * ~/.taste/cloud.json, the relay's own key. A `private` room is the cloud
+ * copy of a project nobody else was given: only its owner can open it.
  */
-export async function createRoom(cloud, name, account) {
+export async function createRoom(cloud, name, account, { private: only = false } = {}) {
   const relay = account ? account.relay : cloud.relay;
   const auth = account ? account.token : cloud.key;
   if (!relay || !auth) throw new TasteError('Sign in first (Settings › Account), or give Taste your relay’s address and key.');
-  const r = await call(`${relay}/rooms`, { method: 'POST', headers: { authorization: `Bearer ${auth}`, 'content-type': 'application/json' }, body: JSON.stringify({ name, owner: cloud.name }) });
+  const r = await call(`${relay}/rooms`, { method: 'POST', headers: { authorization: `Bearer ${auth}`, 'content-type': 'application/json' }, body: JSON.stringify({ name, owner: cloud.name, private: only }) });
   const { room, keys } = await r.json();
-  return { relay, room, keys, base: {}, assets: {} };
+  return { relay, room, keys, base: {}, assets: {}, ...(only ? { private: true } : {}) };
 }
 
 /** Who may open the shared project: `{mode: 'link' | 'invited', members: [{email, role, name?}]}`. */

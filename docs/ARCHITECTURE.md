@@ -114,11 +114,28 @@ cloud is drawn from the same files, with the project's stylesheets, fonts
 and images, which the owner's Taste uploads; JSX screens, which only the
 owner's computer can bundle, are uploaded as the canvas drew them.
 
-The owner's canvas server is the bridge. While it runs it holds a WebSocket
-to the project's object: its file watcher sends each change up, and the
-object asks it to pull what people changed there. On every connection it
-compares fingerprints of three states, here, in the cloud and at the last
-sync, so a side that changed while the other was away wins cleanly. When
+The owner's Taste is the bridge. A canvas server does it for its project; a
+background process (`src/server/sync.js`, one per computer, started by the
+app, a canvas, the MCP server or `taste account`) does it for every other
+project in your designs, so an agent's edits reach the cloud with no canvas
+open. Either holds a WebSocket to the project's object and sends each write
+as the watcher sees it, gathered for a few milliseconds into one `put`
+message the object answers once it has written the files and told everyone
+looking (`src/server/channel.js`, `cloud/src/owner.js`); files over 256 KB
+go by HTTP. The object sends what people changed there down the same
+socket, with the bytes of small files. A write reaches people looking within
+about the network's round trip. A socket that stops answering is dropped and
+opened again, and a canvas that opens takes its project over from the
+background process.
+
+Signed in to a relay you own, Taste keeps a cloud copy of every project, not
+only the shared ones: a private room, invite-only with nobody invited, that
+sharing later opens up. The relay's front page lists them for the owner.
+
+On every connection the owner's Taste compares fingerprints of three states,
+here, in the cloud and at the last sync, so a side that changed while the
+other was away wins cleanly; a live write carries the fingerprint it expects
+there, so one that crossed a change made in the cloud is caught too. When
 both changed, comments merge (every reply kept, the newer status) and any
 other file keeps the local copy, with the cloud's screen saved in the
 screen's history. The repository therefore always ends up with everyone's

@@ -1,6 +1,7 @@
 import { Room } from './room.js';
 import { Accounts } from './accounts.js';
-import { account, page, picture, signIn, userOf } from './auth.js';
+import { account, mayShare, page, picture, signIn, userOf } from './auth.js';
+import { home } from './home.js';
 import { accessReady } from './access.js';
 
 export { Room, Accounts };
@@ -40,9 +41,6 @@ async function limited(env, request, url) {
   return !success;
 }
 
-/** Only the emails in the relay's OWNERS secret may share projects on it, when it has one. */
-const mayShare = (env, user) => !env.OWNERS || env.OWNERS.toLowerCase().split(/[\s,]+/).filter(Boolean).includes(user.email);
-
 function linkOf(request, url) {
   const m = LINK.exec(url.pathname);
   if (m) return { room: m[1], key: m[2], rest: m[3] || '/', direct: true };
@@ -81,8 +79,8 @@ async function create(request, env, url) {
   const room = random(12, 'abcdefghijklmnopqrstuvwxyz0123456789');
   const keys = { owner: random(24), edit: random(24), comment: random(24) };
   const owner = user ? user.name : String(b.owner || '').slice(0, 40);
-  // A relay set to DEFAULT_ACCESS=invited starts every project invite-only.
-  const mode = env.DEFAULT_ACCESS === 'invited' ? 'invited' : 'link';
+  // A private copy, or any project on a relay set to DEFAULT_ACCESS=invited, starts invite-only.
+  const mode = b.private || env.DEFAULT_ACCESS === 'invited' ? 'invited' : 'link';
   await env.ROOMS.get(env.ROOMS.idFromName(room)).init({ keys, room, name: String(b.name || 'Untitled').slice(0, 80), owner, ownerEmail: user?.email || null, mode });
   return Response.json({ room, keys, url: url.origin });
 }
@@ -113,7 +111,7 @@ export default {
 /** Where a request goes: the relay's own pages, an account, or a room by its link. */
 async function route(request, env, url) {
   const p = url.pathname;
-  if (p === '/') return text('Taste relay. Open a link someone shared from Taste.');
+  if (p === '/') return home(request, env);
   if (p.startsWith('/ui/')) return asset(env, request, p.slice(3));
   if (p === '/rooms' && request.method === 'POST') return create(request, env, url);
   if (p === '/auth' && request.method === 'GET') return signIn(request, env, url);
