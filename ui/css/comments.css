@@ -395,3 +395,88 @@
   padding: 0 8px 0 10px;
   font-size: 12px;
 }
+
+/* "Connect…" next to "No agent listening", and the dialog it opens. */
+.ho-inline {
+  padding: 0 2px;
+  margin: 0 -2px;
+  border-radius: 3px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 2px;
+  transition: text-decoration-color 120ms var(--ease);
+}
+.ho-inline:hover {
+  text-decoration-color: currentColor;
+}
+.ho-inline:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 0;
+}
+.conn-step {
+  margin: 4px 0 -4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dialog .conn-hint {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.dialog code {
+  font: 12px var(--mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--chrome-2);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.conn-agents {
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.conn-agent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 5px 6px 5px 12px;
+}
+.conn-agent + .conn-agent {
+  border-top: 1px solid var(--line);
+}
+.conn-state {
+  padding-right: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.conn-state.is-on {
+  color: var(--ink-2);
+}
+.conn-state.is-on::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--addressed);
+  vertical-align: 1px;
+}
+.conn-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.conn-line code {
+  flex: 1;
+  padding: 0;
+  line-height: 1.5;
+  background: none;
+}

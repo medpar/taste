@@ -3,6 +3,7 @@ import { attempt, copy, h, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { S } from '../store.js';
 import { ago } from '../threads.js';
+import { connectHelp } from './connect.js';
 
 /**
  * Handing comments to an agent, at the foot of the Comments tab. An agent
@@ -42,7 +43,12 @@ function status() {
   if (a.pending) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, a.listening ? 'Your agent is picking it up.' : 'It goes to your agent when it runs taste wait.');
   if (a.listening) return line('is-live', recent(a.taken) ? `Agent listening · took ${comments(a.taken.ids.length)} ${when(a.taken.at)}` : 'Agent listening', 'Send hands your agent the open comments at once.');
   if (recent(a.taken)) return line('is-working', `Agent working on ${comments(a.taken.ids.length)}`, `Taken ${when(a.taken.at)}.`);
-  return line('', 'No agent listening', 'Ask your agent to run taste wait, then Send hands it the open comments. Or copy a prompt into any agent.');
+  return h(
+    'p.ho-status',
+    { title: 'Ask your agent to run taste wait, then Send hands it the open comments. Or copy a prompt into any agent.' },
+    'No agent listening · ',
+    h('button.ho-inline', { onclick: connectHelp, title: 'How to connect an agent' }, 'Connect…'),
+  );
 }
 
 async function copyPrompt() {

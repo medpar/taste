@@ -149,7 +149,7 @@ export function renderTabs() {
   const multi = new Set(T.tabs.map((t) => t.repo)).size > 1;
   mount(
     el,
-    h('button.tab-home', { class: here ? '' : 'is-active', 'aria-current': here ? null : 'page', title: native() ? 'Your designs  ⇧⌘H' : 'Your designs', 'aria-label': 'Your designs', onclick: () => here && goHome() }, icon('grid', 14)),
+    h('button.tab-home', { class: here ? '' : 'is-active', 'aria-current': here ? null : 'page', title: native() ? 'Your designs  ⇧⌘H' : 'Your designs', 'aria-label': 'Your designs', onclick: () => here && goHome() }, icon('home', 14)),
     h('div.tab-list', { role: 'tablist', 'aria-label': 'Open pages' }, T.tabs.map((t) => tab(t, here, multi))),
     h('button.tab-add', { title: 'Open a page', 'aria-label': 'Open a page', 'aria-haspopup': 'menu', onclick: more }, icon('plus', 14)),
   );
