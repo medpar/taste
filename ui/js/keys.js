@@ -144,4 +144,5 @@ export function initKeys() {
     if (e.key === 'Alt') setMeasure(false);
   });
   addEventListener('blur', () => (setSpace(false), setMeasure(false)));
+  document.addEventListener('visibilitychange', () => document.hidden && (setSpace(false), setMeasure(false)));
 }

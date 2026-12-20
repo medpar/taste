@@ -50,6 +50,8 @@ export function sendFile(req, res, file, headers = {}) {
   fs.createReadStream(file).pipe(res);
 }
 
+const bundledCache = new Map(); // etag -> Buffer
+
 /** Several files sent as one, such as the scripts injected into every frame. */
 export function sendFiles(req, res, files, headers = {}) {
   let st;
@@ -60,7 +62,13 @@ export function sendFiles(req, res, files, headers = {}) {
   }
   const etag = `"${st.map((s) => `${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}`).join('.')}"`;
   if (req.headers['if-none-match'] === etag) return send(res, 304, '', { etag });
-  const body = Buffer.concat(files.map((f) => fs.readFileSync(f)));
+  const key = `${files.join('\0')}|${etag}`;
+  let body = bundledCache.get(key);
+  if (!body) {
+    body = Buffer.concat(files.map((f) => fs.readFileSync(f)));
+    if (bundledCache.size > 16) bundledCache.clear();
+    bundledCache.set(key, body);
+  }
   res.writeHead(200, { 'content-type': mimeOf(files[0]), 'content-length': body.length, etag, 'cache-control': 'no-cache', ...headers });
   res.end(body);
 }

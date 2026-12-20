@@ -137,8 +137,13 @@ function go(p) {
 
 const ARROW = 'M1 1 L1 15 L5 11.5 L8 18 L10.5 17 L7.6 10.6 L13 10.6 Z';
 
+const cursorEls = new Map(); // peer id -> {el, name, color}
+const selEls = new Map(); // `${peerId}:${itemId}` -> {el, name, color}
+let followEl = null;
+let followKey = '';
+
 function cursor(p) {
-  const el = h('div.peer-cursor', { style: `--c: ${p.color}` });
+  const el = h('div.peer-cursor', { style: `--c: ${p.color}; left: 0; top: 0` });
   el.innerHTML = `<svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path d="${ARROW}" fill="${p.color}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
   el.append(h('span.peer-name', {}, p.name));
   return el;
@@ -147,25 +152,64 @@ function cursor(p) {
 /** Pointers and selections of the people on this page, placed with the camera. */
 export function draw() {
   if (!layer) return;
-  const kids = [];
+  if (!P.peers.size && !P.following) {
+    if (cursorEls.size || selEls.size || followEl) {
+      cursorEls.clear();
+      selEls.clear();
+      followEl = null;
+      followKey = '';
+      layer.replaceChildren();
+    }
+    return;
+  }
+  const seenCursors = new Set();
+  const seenSels = new Set();
   for (const p of P.peers.values()) {
     if (p.page !== S.page || !p.name) continue;
     for (const id of p.sel || []) {
       const it = item(id);
       if (!it) continue;
-      kids.push(
-        h('div.peer-sel', { style: `--c: ${p.color}; left: ${it.x * cam.z + cam.x}px; top: ${it.y * cam.z + cam.y}px; width: ${it.w * cam.z}px; height: ${it.h * cam.z}px` }, h('span.peer-tag', {}, p.name)),
-      );
+      const sk = `${p.id}:${id}`;
+      seenSels.add(sk);
+      let entry = selEls.get(sk);
+      if (!entry || entry.color !== p.color || entry.name !== p.name) {
+        entry?.el.remove();
+        const el = h('div.peer-sel', { style: `--c: ${p.color}; left: 0; top: 0` }, h('span.peer-tag', {}, p.name));
+        entry = { el, name: p.name, color: p.color, w: -1, h: -1 };
+        selEls.set(sk, entry);
+        layer.append(el);
+      }
+      entry.el.style.transform = `translate3d(${it.x * cam.z + cam.x}px, ${it.y * cam.z + cam.y}px, 0)`;
+      const w = it.w * cam.z;
+      const hgt = it.h * cam.z;
+      if (entry.w !== w) entry.el.style.width = `${(entry.w = w)}px`;
+      if (entry.h !== hgt) entry.el.style.height = `${(entry.h = hgt)}px`;
     }
     if (p.x != null) {
-      const c = cursor(p);
-      c.style.transform = `translate(${p.x * cam.z + cam.x}px, ${p.y * cam.z + cam.y}px)`;
-      kids.push(c);
+      seenCursors.add(p.id);
+      let entry = cursorEls.get(p.id);
+      if (!entry || entry.color !== p.color || entry.name !== p.name) {
+        entry?.el.remove();
+        entry = { el: cursor(p), name: p.name, color: p.color };
+        cursorEls.set(p.id, entry);
+        layer.append(entry.el);
+      }
+      entry.el.style.transform = `translate3d(${p.x * cam.z + cam.x}px, ${p.y * cam.z + cam.y}px, 0)`;
     }
   }
+  for (const [k, entry] of selEls) if (!seenSels.has(k)) (entry.el.remove(), selEls.delete(k));
+  for (const [k, entry] of cursorEls) if (!seenCursors.has(k)) (entry.el.remove(), cursorEls.delete(k));
   const p = P.peers.get(P.following);
-  if (p) kids.push(h('div.follow-note', { style: `--c: ${p.color}` }, `Following ${p.name}`, h('button', { onclick: () => follow(null), title: 'Stop following  Esc' }, 'Stop')));
-  layer.replaceChildren(...kids);
+  const nextFollow = p ? `${p.id}:${p.name}:${p.color}` : '';
+  if (nextFollow !== followKey) {
+    followEl?.remove();
+    followEl = null;
+    followKey = nextFollow;
+    if (p) {
+      followEl = h('div.follow-note', { style: `--c: ${p.color}` }, `Following ${p.name}`, h('button', { onclick: () => follow(null), title: 'Stop following  Esc' }, 'Stop'));
+      layer.append(followEl);
+    }
+  }
 }
 
 export function initPresence(stageEl) {

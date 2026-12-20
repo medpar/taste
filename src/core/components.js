@@ -37,38 +37,85 @@ export function propsOf(src) {
   return src.slice(start, i - 1).trim();
 }
 
-/** Every screen that uses a component, with how many times. */
-function usesOf(project, name) {
-  const out = [];
-  const re = new RegExp(`<${name}(?=[\\s/>])`, 'g');
+const screenTagCache = new Map(); // abs -> {mtimeMs, size, counts: Map<name, number>}
+const kitMetaCache = new Map(); // abs -> {mtimeMs, size, about, props}
+const TAG_RE = /<([A-Z][A-Za-z0-9]*)(?=[\s/>])/g;
+
+function statOf(abs) {
+  try {
+    return fs.statSync(abs);
+  } catch {
+    return null;
+  }
+}
+
+function tagCountsIn(abs) {
+  const st = statOf(abs);
+  if (!st?.isFile()) return null;
+  const hit = screenTagCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.counts;
+  const src = fs.readFileSync(abs, 'utf8');
+  const counts = new Map();
+  TAG_RE.lastIndex = 0;
+  for (let m; (m = TAG_RE.exec(src)); ) counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+  if (screenTagCache.size > 4000) screenTagCache.clear();
+  screenTagCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, counts });
+  return counts;
+}
+
+/** Counts every PascalCase component use across all JSX/TSX screens in one pass. */
+function allUses(project) {
+  const byName = new Map();
   const root = pagesDir(project);
-  if (!exists(root)) return out;
-  for (const page of fs.readdirSync(root)) {
-    const dir = path.join(root, page);
-    if (!fs.statSync(dir).isDirectory()) continue;
+  if (!exists(root)) return byName;
+  for (const d of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    const dir = path.join(root, d.name);
     for (const f of fs.readdirSync(dir)) {
       if (!/\.[jt]sx$/.test(f)) continue;
-      const n = (fs.readFileSync(path.join(dir, f), 'utf8').match(re) || []).length;
-      if (n) out.push({ item: `${page}/${f}`, count: n });
+      const counts = tagCountsIn(path.join(dir, f));
+      if (!counts) continue;
+      const id = `${d.name}/${f}`;
+      for (const [name, count] of counts) {
+        let list = byName.get(name);
+        if (!list) byName.set(name, (list = []));
+        list.push({ item: id, count });
+      }
     }
   }
-  return out;
+  return byName;
+}
+
+/** Every screen that uses a component, with how many times. */
+function usesOf(project, name) {
+  return allUses(project).get(name) || [];
+}
+
+function kitMeta(abs) {
+  const st = statOf(abs);
+  if (!st?.isFile()) return { about: '', props: '' };
+  const hit = kitMetaCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit;
+  const src = fs.readFileSync(abs, 'utf8');
+  const note = /^\s*\/\/\s*(.+)$/m.exec(src.split(/export\s+default/)[0] || '');
+  const meta = { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, about: note ? note[1].trim() : '', props: propsOf(src) };
+  if (kitMetaCache.size > 1000) kitMetaCache.clear();
+  kitMetaCache.set(abs, meta);
+  return meta;
 }
 
 export function listComponents(project) {
   const dir = kitDir(project);
   if (!exists(dir)) return [];
+  const files = fs.readdirSync(dir).filter((f) => /^[A-Z]\w*\.[jt]sx$/.test(f)).sort();
+  if (!files.length) return [];
   const links = readJSON(linksFile(project), {}) || {};
-  return fs
-    .readdirSync(dir)
-    .filter((f) => /^[A-Z]\w*\.[jt]sx$/.test(f))
-    .sort()
-    .map((f) => {
-      const name = f.replace(/\.[jt]sx$/, '');
-      const src = fs.readFileSync(path.join(dir, f), 'utf8');
-      const note = /^\s*\/\/\s*(.+)$/m.exec(src.split(/export\s+default/)[0] || '');
-      return { name, file: `kit/${f}`, about: note ? note[1].trim() : '', props: propsOf(src), link: links[name] || null, uses: usesOf(project, name) };
-    });
+  const uses = allUses(project);
+  return files.map((f) => {
+    const name = f.replace(/\.[jt]sx$/, '');
+    const meta = kitMeta(path.join(dir, f));
+    return { name, file: `kit/${f}`, about: meta.about, props: meta.props, link: links[name] || null, uses: uses.get(name) || [] };
+  });
 }
 
 export function readComponent(project, name) {

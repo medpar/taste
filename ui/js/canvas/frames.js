@@ -5,7 +5,7 @@ import { emit } from '../store.js';
  * on another origin (live screens go through a proxy), so everything is
  * postMessage: the canvas asks, the frame answers.
  */
-const frames = new Map(); // item id -> {iframe, ready}
+const frames = new Map(); // item id -> {iframe, pending, ready}
 const waiting = new Map();
 let seq = 0;
 
@@ -13,21 +13,36 @@ addEventListener('message', (e) => {
   const m = e.data;
   if (!m || !m.taste) return;
   const f = frames.get(m.frame);
-  if (!f || e.source !== f.iframe.contentWindow) return;
+  if (!f) return;
+  if (f.pending && e.source === f.pending.contentWindow) {
+    if (m.t === 'ready') {
+      f.iframe = f.pending;
+      f.pending = null;
+      f.ready = true;
+      emit('frame-layout', { id: m.frame, height: m.height, first: true, swapped: true });
+    }
+    return;
+  }
+  if (e.source !== f.iframe.contentWindow) return;
   if (m.t === 'ready' || m.t === 'layout') {
     const first = !f.ready;
     f.ready = true;
-    emit('frame-layout', { id: m.frame, height: m.height, first });
+    emit('frame-layout', { id: m.frame, height: m.height, first, swapped: false });
   } else if (m.t === 'hit' || m.t === 'tree') {
     waiting.get(m.rid)?.(m);
     waiting.delete(m.rid);
   } else if (m.t === 'rects') emit('frame-rects', { id: m.frame, rects: m.rects });
   else if (m.t === 'escape') emit('frame-escape', m.frame);
-  else if (m.t === 'wheel' || m.t === 'key') emit('frame-input', { ...m, id: m.frame });
+  else if (m.t === 'wheel' || m.t === 'key' || m.t === 'gesture') emit('frame-input', { ...m, id: m.frame });
   else if (m.t === 'edited') emit('frame-edited', { id: m.frame, ...m });
 });
 
-export const register = (id, iframe) => frames.set(id, { iframe, ready: false });
+export const register = (id, iframe) => frames.set(id, { iframe, pending: null, ready: false });
+export const registerPending = (id, iframe) => {
+  const f = frames.get(id);
+  if (f) f.pending = iframe;
+  else frames.set(id, { iframe, pending: null, ready: false });
+};
 export const unregister = (id) => frames.delete(id);
 export const isReady = (id) => !!frames.get(id)?.ready;
 export const mounted = () => [...frames.keys()];

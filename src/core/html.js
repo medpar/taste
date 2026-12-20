@@ -9,6 +9,8 @@ const RAW = new Set(['script', 'style', 'textarea', 'title']);
  * an edit made on the canvas can find the tag again. The source is copied
  * through untouched otherwise.
  */
+const OPEN_TAG_RE = /<([a-zA-Z][\w:-]*)/y;
+
 export function annotateLines(src) {
   const lower = src.toLowerCase();
   const n = src.length;
@@ -32,7 +34,8 @@ export function annotateLines(src) {
       take(e < 0 ? n : e + 3);
       continue;
     }
-    const m = /^<([a-zA-Z][\w:-]*)/.exec(src.slice(i, i + 80));
+    OPEN_TAG_RE.lastIndex = i;
+    const m = OPEN_TAG_RE.exec(src);
     if (!m) {
       // A closing tag, a doctype, or a stray "<" in text.
       const e = src.indexOf('>', i);
@@ -58,7 +61,7 @@ export function annotateLines(src) {
     const selfClose = src[j - 1] === '/';
     const headEnd = selfClose ? j - 1 : j;
     const head = src.slice(i, headEnd);
-    const skip = NO_LINE.has(tag) || /\sdata-tl=/.test(head);
+    const skip = NO_LINE.has(tag) || head.includes('data-tl=');
     for (let k = i; k <= j; k++) if (src.charCodeAt(k) === 10) line++;
     out += head + (skip ? '' : ` data-tl="${startLine}:${at}"`) + src.slice(headEnd, j + 1);
     i = j + 1;

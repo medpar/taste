@@ -1,8 +1,8 @@
 import { h, toast } from '../dom.js';
 import { S, isFrame, item, setTool } from '../store.js';
-import { cam, toWorld } from './camera.js';
+import { cam, stageBox, toWorld } from './camera.js';
 import * as frames from './frames.js';
-import { toolDown } from './pointer.js';
+import { toolDown, track } from './pointer.js';
 import { keepLive, setHover, stageEl } from './stage.js';
 import { insertAtPoint } from './structure.js';
 
@@ -23,35 +23,28 @@ export function initDraw() {
   toolDown.rect = (e, it) => {
     if (!isDraft(it)) return toast('Draw inside a draft screen.');
     const a = toWorld(e.clientX, e.clientY);
-    const r0 = stage.getBoundingClientRect();
+    const r0 = stageBox();
     let box = null;
-    stage.setPointerCapture(e.pointerId);
-    const move = (ev) => {
-      const b = toWorld(ev.clientX, ev.clientY);
-      if (!box && Math.hypot(b.x - a.x, b.y - a.y) * cam.z < 4) return;
-      if (!box) stage.append((box = h('div.marquee.is-frame.is-rect')));
-      Object.assign(box.style, { left: `${Math.min(e.clientX, ev.clientX) - r0.left}px`, top: `${Math.min(e.clientY, ev.clientY) - r0.top}px`, width: `${Math.abs(ev.clientX - e.clientX)}px`, height: `${Math.abs(ev.clientY - e.clientY)}px` });
-      box.dataset.size = `${Math.round(Math.abs(b.x - a.x))} × ${Math.round(Math.abs(b.y - a.y))}`;
-    };
-    const stop = () => {
-      stage.removeEventListener('pointermove', move);
-      stage.removeEventListener('pointerup', up);
-      stage.removeEventListener('pointercancel', cancel);
-    };
-    const cancel = () => (stop(), box?.remove());
-    const up = (ev) => {
-      stop();
-      const b = toWorld(ev.clientX, ev.clientY);
-      const w = box ? Math.max(4, Math.round(Math.abs(b.x - a.x))) : 100;
-      const hgt = box ? Math.max(4, Math.round(Math.abs(b.y - a.y))) : 100;
-      box?.remove();
-      setTool('select');
-      const html = `<div data-layer="Rectangle" style="width: ${w}px; height: ${hgt}px; background: ${RECT_FILL}"></div>`;
-      insertAtPoint(it, Math.min(a.x, b.x) - it.x, Math.min(a.y, b.y) - it.y, html, { label: 'rectangle' });
-    };
-    stage.addEventListener('pointermove', move);
-    stage.addEventListener('pointerup', up);
-    stage.addEventListener('pointercancel', cancel);
+    track(e, {
+      move(ev) {
+        const b = toWorld(ev.clientX, ev.clientY);
+        if (!box && Math.hypot(b.x - a.x, b.y - a.y) * cam.z < 4) return;
+        if (!box) stage.append((box = h('div.marquee.is-frame.is-rect')));
+        box.style.transform = `translate3d(${Math.min(e.clientX, ev.clientX) - r0.left}px, ${Math.min(e.clientY, ev.clientY) - r0.top}px, 0)`;
+        box.style.width = `${Math.abs(ev.clientX - e.clientX)}px`;
+        box.style.height = `${Math.abs(ev.clientY - e.clientY)}px`;
+        box.dataset.size = `${Math.round(Math.abs(b.x - a.x))} × ${Math.round(Math.abs(b.y - a.y))}`;
+      },
+      up(ev) {
+        const b = toWorld(ev.clientX, ev.clientY);
+        const w = box ? Math.max(4, Math.round(Math.abs(b.x - a.x))) : 100;
+        const hgt = box ? Math.max(4, Math.round(Math.abs(b.y - a.y))) : 100;
+        box?.remove();
+        setTool('select');
+        const html = `<div data-layer="Rectangle" style="width: ${w}px; height: ${hgt}px; background: ${RECT_FILL}"></div>`;
+        insertAtPoint(it, Math.min(a.x, b.x) - it.x, Math.min(a.y, b.y) - it.y, html, { label: 'rectangle' });
+      },
+    });
   };
 
   toolDown.text = (e, it) => {

@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { liveTarget, loadProject } from '../core/project.js';
 import { toCss } from '../core/tokens/export.js';
-import { allTokens } from '../core/tokens/store.js';
-import { TasteError, exists, isInside } from '../core/util.js';
+import { allTokens, listSets, tokensVersion } from '../core/tokens/store.js';
+import { TasteError, exists, isInside, sha1 } from '../core/util.js';
 import { agentState } from '../core/handoff.js';
 import { versionTracker } from '../core/versions.js';
 import { handleApi, handleEvents } from './api.js';
@@ -36,14 +36,43 @@ function listen(server, port, strict) {
   });
 }
 
+const IMMUTABLE = { 'cache-control': 'private, max-age=31536000, immutable' };
+const tokensCssCache = new Map();
+
+function originAllowed(origin, port) {
+  try {
+    const u = new URL(origin);
+    return HOSTS.has(u.hostname) && u.port === String(port);
+  } catch {
+    return false;
+  }
+}
+
+function serveTokensCss(ctx, req, res) {
+  const key = `${tokensVersion(ctx.project)}:${listSets(ctx.project).join(',')}`;
+  let entry = tokensCssCache.get(ctx.project.root);
+  if (!entry || entry.key !== key) {
+    const css = toCss(allTokens(ctx.project));
+    entry = { key, css, etag: `"${sha1(css).slice(0, 12)}"` };
+    if (tokensCssCache.size > 32) tokensCssCache.clear();
+    tokensCssCache.set(ctx.project.root, entry);
+  }
+  if (req.headers['if-none-match'] === entry.etag) return send(res, 304, '', { etag: entry.etag });
+  return text(res, entry.css, 'text/css; charset=utf-8', { etag: entry.etag });
+}
+
 async function handle(ctx, req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
-  const p = decodeURIComponent(url.pathname);
+  let p;
+  try {
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    return send(res, 400, 'Bad request');
+  }
   // Only this machine may talk to the server, and only pages it served may change anything.
   if (!HOSTS.has((req.headers.host || '').replace(/:\d+$/, ''))) return send(res, 403, 'Forbidden');
   const origin = req.headers.origin;
-  if (req.method !== 'GET' && origin && !HOSTS.has(new URL(origin).hostname)) return send(res, 403, 'Forbidden');
-  if (req.method !== 'GET' && origin && new URL(origin).port !== String(ctx.port)) return send(res, 403, 'Forbidden');
+  if (req.method !== 'GET' && origin && !originAllowed(origin, ctx.port)) return send(res, 403, 'Forbidden');
 
   if (p === '/api/events') return handleEvents(ctx, req, res);
   // The dashboard rides along, so a canvas in a browser can go back to your designs.
@@ -51,35 +80,38 @@ async function handle(ctx, req, res) {
   if (p.startsWith('/api/')) return handleApi(ctx, req, res, url);
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
 
+  const versioned = url.searchParams.get('v') ? IMMUTABLE : {};
   if (p === '/') return sendFile(req, res, path.join(UI, 'index.html'));
   if (p.startsWith('/ui/')) {
     const abs = path.join(UI, p.slice(4));
     return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
   }
   if (p === '/frame-agent.js') return sendFiles(req, res, ['look.js', 'agent.js'].map((f) => path.join(UI, 'js/frame', f)), { 'access-control-allow-origin': '*' });
-  if (p === '/tokens.css') return text(res, toCss(allTokens(ctx.project)), 'text/css; charset=utf-8');
+  if (p === '/tokens.css') return serveTokensCss(ctx, req, res);
   if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7), url.searchParams.get('v'));
-  if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'));
+  if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'), versioned);
   if (p.startsWith('/vendor/')) return serveVendor(ctx, req, res, p.slice(8));
   if (p.startsWith('/file/')) {
     const abs = path.join(ctx.project.root, 'pages', p.slice(6));
-    return isInside(path.join(ctx.project.root, 'pages'), abs) ? sendFile(req, res, abs) : notFound(res);
+    return isInside(path.join(ctx.project.root, 'pages'), abs) ? sendFile(req, res, abs, versioned) : notFound(res);
   }
   if (p.startsWith('/shot/')) {
     const abs = path.join(ctx.shooter.dir(), p.slice(6));
-    return isInside(ctx.shooter.dir(), abs) ? sendFile(req, res, abs) : notFound(res);
+    return isInside(ctx.shooter.dir(), abs) ? sendFile(req, res, abs, versioned) : notFound(res);
   }
   if (p.startsWith('/repo/')) {
     // Stylesheets and the assets they point at, from anywhere in the project. Never dotfiles, never code.
     const abs = path.join(ctx.project.repo, p.slice(6));
     const ok = isInside(ctx.project.repo, abs) && ASSET.test(abs) && !p.split('/').some((s) => s.startsWith('.'));
-    return ok ? sendFile(req, res, abs) : notFound(res);
+    return ok ? sendFile(req, res, abs, versioned) : notFound(res);
   }
   // Site-absolute URLs in a draft (/images/logo.svg) resolve against the project's public folders.
-  for (const dir of ctx.project.config.public || []) {
-    const base = path.resolve(ctx.project.root, dir);
-    const abs = path.join(base, p);
-    if (isInside(base, abs) && exists(abs)) return sendFile(req, res, abs);
+  if (!p.split('/').some((s) => s.startsWith('.'))) {
+    for (const dir of ctx.project.config.public || []) {
+      const base = path.resolve(ctx.project.root, dir);
+      const abs = path.join(base, p);
+      if (isInside(base, abs) && exists(abs)) return sendFile(req, res, abs, versioned);
+    }
   }
   return notFound(res);
 }

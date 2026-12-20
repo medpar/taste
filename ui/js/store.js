@@ -32,14 +32,45 @@ export function on(events, fn) {
   }
 }
 
+let pagesRef = null;
+const itemIndex = new Map();
+let commentsRef = null;
+const commentsIndex = new Map();
+
+function ensureItems() {
+  if (pagesRef === S.pages) return;
+  pagesRef = S.pages;
+  itemIndex.clear();
+  for (const p of S.pages) for (const it of p.items) itemIndex.set(it.id, it);
+}
+
+function ensureComments() {
+  if (commentsRef === S.comments) return;
+  commentsRef = S.comments;
+  commentsIndex.clear();
+  for (const c of S.comments) {
+    let list = commentsIndex.get(c.item);
+    if (!list) commentsIndex.set(c.item, (list = []));
+    list.push(c);
+  }
+}
+
 export function emit(event, data) {
+  if (event === 'state') {
+    pagesRef = null;
+    commentsRef = null;
+  }
   for (const fn of subs.get(event) || []) fn(data);
 }
 
 export const page = () => S.pages.find((p) => p.slug === S.page) || null;
 export const items = () => page()?.items || [];
 export const allItems = () => S.pages.flatMap((p) => p.items);
-export const item = (id) => allItems().find((i) => i.id === id) || null;
+export const item = (id) => {
+  if (!id) return null;
+  ensureItems();
+  return itemIndex.get(id) || null;
+};
 export const isFrame = (it) => it.kind === 'html' || it.kind === 'jsx' || it.kind === 'live';
 /** A page of the running app: it has screens, and every one is a live screen. */
 export const isLivePage = (p) => {
@@ -48,7 +79,10 @@ export const isLivePage = (p) => {
 };
 /** In a list of live pages, the ", live" a page's name may end with says nothing new. */
 export const shortTitle = (p, live = isLivePage(p)) => (live ? p.title.replace(/[,\s–-]+live$/i, '') || p.title : p.title);
-export const commentsOf = (id) => S.comments.filter((c) => c.item === id);
+export const commentsOf = (id) => {
+  ensureComments();
+  return commentsIndex.get(id) || [];
+};
 export const comment = (id) => S.comments.find((c) => c.id === id) || null;
 
 export const counts = (list = S.comments) => {

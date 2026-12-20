@@ -2,7 +2,7 @@ import { h } from '../dom.js';
 import { wroteAt } from '../api.js';
 import { S, commentsOf, emit, isFrame, item, items, on, select, setPage } from '../store.js';
 import { reviewTo, stopReview } from '../panels/review.js';
-import { apply, bounds, cam, fit, initCamera, restore, viewRect } from './camera.js';
+import { apply, bounds, cam, fit, initCamera, refreshStageRect, restore, viewRect } from './camera.js';
 import { localEdits, refreshElement } from './edit.js';
 import * as frames from './frames.js';
 import { createEl, renderMarks, setMeasuring, updateEl } from './items.js';
@@ -24,10 +24,12 @@ let stage;
 let world;
 const els = new Map(); // item id -> element
 const rects = new Map(); // item id -> {comment id: [x, y, w, h]}
+const rectsSig = new Map(); // item id -> serialized signature to avoid redundant pin rebuilds
 const heights = new Map(); // item id -> content height reported by the frame
 let hover = null; // {item, rect} under the pointer in comment mode
 let emptyEl = null;
 let lodTimer = 0;
+let resizeRaf = 0;
 
 export const elOf = (id) => els.get(id);
 export const contentHeight = (id) => heights.get(id);
@@ -64,14 +66,14 @@ export function initStage(stageEl, worldEl) {
   });
   on('camera', () => {
     clearTimeout(lodTimer);
-    lodTimer = setTimeout(lod, 90);
+    lodTimer = setTimeout(lod, 110);
   });
-  on('frame-layout', ({ id, height, first }) => {
+  on('frame-layout', ({ id, height, first, swapped }) => {
     heights.set(id, height);
     if (first) {
       const el = els.get(id);
       el?.classList.add('is-ready');
-      if (el?._next) swapFrame(el);
+      if (swapped && el?._next) swapFrame(el);
       refreshElement(id);
       if (S.theme) themeFrame(id);
       emit('frame-ready', id);
@@ -85,6 +87,9 @@ export function initStage(stageEl, worldEl) {
     if (id) requestAnimationFrame(() => (node ? revealNode(id, node) : (select([id]), reveal([id]))));
   });
   on('frame-rects', ({ id, rects: r }) => {
+    const sig = JSON.stringify(r);
+    if (rects.has(id) && rectsSig.get(id) === sig) return;
+    rectsSig.set(id, sig);
     rects.set(id, r);
     if (S.element?.item === id && r.$el) S.element.rect = r.$el;
     markOne(id);
@@ -111,8 +116,16 @@ export function initStage(stageEl, worldEl) {
   });
 
   initPointer(stage);
-  new ResizeObserver(() => emit('camera')).observe(stage);
-  apply();
+  new ResizeObserver(() => {
+    refreshStageRect();
+    if (!resizeRaf) {
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        emit('camera');
+      });
+    }
+  }).observe(stage);
+  apply({ immediate: true });
 }
 
 /* ---------- what is on the page ---------- */
@@ -135,6 +148,7 @@ function reconcile() {
     el.remove();
     els.delete(id);
     rects.delete(id);
+    rectsSig.delete(id);
     heights.delete(id);
   }
   for (const it of list) {
@@ -164,14 +178,16 @@ function reconcile() {
 }
 
 export function paint() {
-  const single = S.sel.length === 1;
+  const selSet = new Set(S.sel);
+  const workSet = new Set(S.working);
+  const single = selSet.size === 1;
   for (const [id, el] of els) {
-    const on = S.sel.includes(id);
+    const on = selSet.has(id);
     el.classList.toggle('is-selected', on);
     el.classList.toggle('is-single', on && single);
     el.classList.toggle('is-interactive', S.interact === id);
     el.classList.toggle('is-editing', S.editing === id);
-    el.classList.toggle('is-working', S.working.includes(id));
+    el.classList.toggle('is-working', workSet.has(id));
   }
 }
 

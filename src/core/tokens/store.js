@@ -7,6 +7,9 @@ import { fromStore, groupOf, inferType, merge, parseAny, toStore } from './parse
 const dir = (project) => path.join(project.root, 'tokens');
 const file = (project, set) => path.join(dir(project), `${slug(set)}.tokens.json`);
 
+const setCache = new Map(); // abs -> {mtimeMs, size, tokens}
+const cloneToken = (t) => (t.scopes ? { ...t, scopes: { ...t.scopes } } : { ...t });
+
 export function listSets(project) {
   if (!exists(dir(project))) return [];
   return fs
@@ -16,7 +19,22 @@ export function listSets(project) {
     .sort();
 }
 
-export const readSet = (project, set) => fromStore(readJSON(file(project, set), {}) || {});
+export const readSet = (project, set) => {
+  const abs = file(project, set);
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    setCache.delete(abs);
+    return [];
+  }
+  const hit = setCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.tokens.map(cloneToken);
+  const tokens = fromStore(readJSON(abs, {}) || {});
+  if (setCache.size > 500) setCache.clear();
+  setCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, tokens });
+  return tokens.map(cloneToken);
+};
 
 export function writeSet(project, set, tokens) {
   writeJSON(file(project, set), toStore(tokens));

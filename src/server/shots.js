@@ -63,9 +63,16 @@ export class Shooter {
     this.busy = true;
     clearTimeout(this.timer);
     const worker = async () => {
+      let byId = null;
       while (this.queue.length) {
         const id = this.queue.shift();
-        const item = this.items().find((i) => i.id === id);
+        byId ||= new Map(this.items().map((i) => [i.id, i]));
+        let item = byId.get(id);
+        if (!item) {
+          // A newly added screen may have arrived after the batch started.
+          byId = new Map(this.items().map((i) => [i.id, i]));
+          item = byId.get(id);
+        }
         if (!item) continue;
         try {
           await this.shoot(item);

@@ -5,7 +5,11 @@ import Foundation
 final class Server {
     private var process: Process?
     private let input = Pipe()
+    private var outputPipe: Pipe?
+    private var errorsPipe: Pipe?
+    private let lock = NSLock()
     private var buffer = Data()
+    private var errBuffer = Data()
     private var reported = false
 
     /// Where the command-line tool lists the canvases that are running now.
@@ -21,7 +25,7 @@ final class Server {
         guard let data = try? Data(contentsOf: registry),
               let all = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]],
               let (root, entry) = all.first(where: { wanted.contains(URL(fileURLWithPath: $0.key).resolvingSymlinksInPath().path) }),
-              let port = entry["port"] as? Int, let pid = entry["pid"] as? Int, kill(pid_t(pid), 0) == 0,
+              let port = entry["port"] as? Int, let pid = entry["pid"] as? Int, pid > 0, kill(pid_t(pid), 0) == 0,
               let url = URL(string: "http://127.0.0.1:\(port)")
         else { return done(nil) }
         var request = URLRequest(url: url.appendingPathComponent("api/ping"))
@@ -93,10 +97,15 @@ final class Server {
         guard FileManager.default.fileExists(atPath: Server.cli) else {
             return finish(.failure(Failure("Taste cannot find its command-line tool at \(Server.cli). Build the app again from the Taste folder: npm run mac")))
         }
+        guard !Server.node.isEmpty, FileManager.default.isExecutableFile(atPath: Server.node) else {
+            return finish(.failure(Failure("Taste cannot find an executable node binary at \(Server.node).")))
+        }
         let process = Process()
         self.process = process
         let output = Pipe()
         let errors = Pipe()
+        self.outputPipe = output
+        self.errorsPipe = errors
         process.executableURL = URL(fileURLWithPath: Server.node)
         process.arguments = [Server.cli] + arguments
         process.currentDirectoryURL = folder
@@ -109,22 +118,58 @@ final class Server {
 
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            guard let self, !data.isEmpty else { return }
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            guard let self else { return }
+            self.lock.lock()
             self.buffer.append(data)
             let text = String(decoding: self.buffer, as: UTF8.self)
+            var found: URL?
             for line in text.split(separator: "\n") where line.hasPrefix("TASTE_URL ") {
                 if let url = URL(string: String(line.dropFirst("TASTE_URL ".count)).trimmingCharacters(in: .whitespaces)) {
-                    finish(.success(url))
+                    found = url
+                    break
                 }
             }
+            if found != nil {
+                self.buffer.removeAll(keepingCapacity: false)
+                handle.readabilityHandler = nil
+            } else if self.buffer.count > 65536 {
+                self.buffer.removeFirst(self.buffer.count - 16384)
+            }
+            self.lock.unlock()
+            if let found { finish(.success(found)) }
         }
-        process.terminationHandler = { _ in
-            let said = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            guard let self else { return }
+            self.lock.lock()
+            self.errBuffer.append(data)
+            if self.errBuffer.count > 16384 {
+                self.errBuffer.removeFirst(self.errBuffer.count - 16384)
+            }
+            self.lock.unlock()
+        }
+        process.terminationHandler = { [weak self] _ in
+            output.fileHandleForReading.readabilityHandler = nil
+            errors.fileHandleForReading.readabilityHandler = nil
+            guard let self else { return }
+            self.lock.lock()
+            let said = String(decoding: self.errBuffer, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            self.lock.unlock()
             finish(.failure(Failure(said.isEmpty ? "Taste stopped before it was ready." : said)))
         }
         do {
             try process.run()
         } catch {
+            output.fileHandleForReading.readabilityHandler = nil
+            errors.fileHandleForReading.readabilityHandler = nil
             finish(.failure(Failure("Taste could not start node at \(Server.node): \(error.localizedDescription)")))
         }
     }
@@ -132,6 +177,8 @@ final class Server {
     /// Closing stdin tells a server of our own to shut down cleanly; terminate covers the case where it does not.
     /// A canvas somebody else started is left alone: it stops by itself once no window shows it.
     func stop() {
+        outputPipe?.fileHandleForReading.readabilityHandler = nil
+        errorsPipe?.fileHandleForReading.readabilityHandler = nil
         guard let process else { return }
         try? input.fileHandleForWriting.close()
         if process.isRunning { process.terminate() }

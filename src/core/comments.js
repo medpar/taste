@@ -14,13 +14,37 @@ export const STATUSES = ['open', 'addressed', 'closed'];
 const dir = (project) => path.join(project.root, 'comments');
 const file = (project, id) => path.join(dir(project), `${id}.json`);
 
+const commentCache = new Map(); // abs -> {mtimeMs, size, value}
+const cloneComment = (c) => ({ ...c, anchor: c.anchor ? { ...c.anchor } : {}, thread: Array.isArray(c.thread) ? c.thread.map((r) => ({ ...r })) : [] });
+
+function readCommentCached(abs) {
+  let st;
+  try {
+    st = fs.statSync(abs);
+  } catch {
+    commentCache.delete(abs);
+    return null;
+  }
+  if (!st.isFile()) return null;
+  const hit = commentCache.get(abs);
+  if (hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return cloneComment(hit.value);
+  const value = readJSON(abs, false);
+  if (!value) {
+    commentCache.delete(abs);
+    return null;
+  }
+  if (commentCache.size > 4000) commentCache.clear();
+  commentCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  return cloneComment(value);
+}
+
 export function listComments(project, { status, page, item } = {}) {
   const d = dir(project);
   if (!exists(d)) return [];
   return fs
     .readdirSync(d)
     .filter((f) => /^c\d+\.json$/.test(f))
-    .map((f) => readJSON(path.join(d, f), false))
+    .map((f) => readCommentCached(path.join(d, f)))
     .filter(Boolean)
     .filter((c) => (!status || status === 'all' || c.status === status) && (!page || c.item?.startsWith(page + '/')) && (!item || c.item === item))
     .sort((a, b) => a.n - b.n);
@@ -74,7 +98,9 @@ export function updateComment(project, id, patch) {
 }
 
 export function deleteComment(project, id) {
-  fs.rmSync(file(project, normalizeId(id)), { force: true });
+  const abs = file(project, normalizeId(id));
+  commentCache.delete(abs);
+  fs.rmSync(abs, { force: true });
 }
 
 export const counts = (comments) => {

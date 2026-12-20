@@ -23,7 +23,27 @@ test('serves the state, a line-marked frame and takes a comment', async (t) => {
   assert.equal((await post(ctx.url)).status, 200);
   // Another site open in the browser must not be able to write to the canvas.
   assert.equal((await post('https://example.com')).status, 403);
+  assert.equal((await post('null')).status, 403);
   assert.equal((await fetch(`${ctx.url}/repo/taste/taste.json`)).status, 404);
+  assert.equal((await fetch(`${ctx.url}/%E0%A4%A`)).status, 400);
+
+  // Cached tokens.css and HTML frames return 304 and invalidate on write.
+  const tok1 = await fetch(`${ctx.url}/tokens.css`);
+  assert.equal(tok1.status, 200);
+  const tokEtag = tok1.headers.get('etag');
+  assert.ok(tokEtag);
+  assert.equal((await fetch(`${ctx.url}/tokens.css`, { headers: { 'if-none-match': tokEtag } })).status, 304);
+
+  const f1 = await fetch(`${ctx.url}/frame/app/home.html`);
+  assert.equal(f1.status, 200);
+  const fEtag = f1.headers.get('etag');
+  assert.ok(fEtag);
+  assert.equal((await fetch(`${ctx.url}/frame/app/home.html`, { headers: { 'if-none-match': fEtag } })).status, 304);
+  const screenFile = path.join(project.root, 'pages/app/home.html');
+  fs.writeFileSync(screenFile, fs.readFileSync(screenFile, 'utf8') + '\n<p>Fresh</p>\n');
+  const f2 = await fetch(`${ctx.url}/frame/app/home.html`, { headers: { 'if-none-match': fEtag } });
+  assert.equal(f2.status, 200);
+  assert.match(await f2.text(), /Fresh/);
 });
 
 test('speaks MCP over stdio', async (t) => {

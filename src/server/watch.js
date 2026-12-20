@@ -31,8 +31,10 @@ export function announce(ctx, names) {
   else if (frames.size) evt.frames = [...frames];
   ctx.emit(evt);
   if (evt.tokens || all) ctx.shooter.refresh();
-  else for (const id of frames) ctx.shooter.request(id);
-  if (names.some((n) => path.relative(root, n).startsWith('pages'))) ctx.shooter.refresh();
+  else {
+    for (const id of frames) ctx.shooter.request(id);
+    if (names.some((n) => n.endsWith('.live.json'))) ctx.shooter.refresh();
+  }
   return evt;
 }
 
@@ -51,8 +53,12 @@ export function watch(ctx) {
   // the same as at its last event is not reloaded again.
   const seen = new Map();
   const same = (abs) => {
+    const ext = path.extname(abs).toLowerCase();
+    if (ext !== '.html' && ext !== '.jsx' && ext !== '.tsx') return false;
     let sum = null;
     try {
+      const st = fs.statSync(abs);
+      if (!st.isFile() || st.size > 2 * 1024 * 1024) return false;
       sum = crypto.createHash('sha1').update(fs.readFileSync(abs)).digest('hex');
     } catch {}
     if (sum && seen.get(abs) === sum) return true;

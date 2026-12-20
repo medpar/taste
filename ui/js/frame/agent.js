@@ -17,7 +17,7 @@
   function cssPath(el) {
     const parts = [];
     for (let node = el; node && node.nodeType === 1 && node !== document.documentElement; node = node.parentElement) {
-      if (node.id && /^[A-Za-z][\w-]*$/.test(node.id) && document.querySelectorAll('#' + node.id).length === 1) {
+      if (node.id && /^[A-Za-z][\w-]*$/.test(node.id) && document.querySelectorAll('#' + (window.CSS?.escape ? CSS.escape(node.id) : node.id)).length === 1) {
         parts.unshift('#' + node.id);
         break;
       }
@@ -254,6 +254,10 @@
 
   let last = 0;
   let queued = false;
+  let lastHeight = -1;
+  let hasMarks = false;
+  let lastRects = '';
+  let scrollQueued = false;
   /** Tells the canvas the layout may have moved, at most a few times a second. */
   function layout() {
     if (queued) return;
@@ -263,8 +267,20 @@
       last = Date.now();
       still();
       retheme();
-      post({ t: 'layout', height: height(), title: document.title });
+      const h = height();
+      if (h !== lastHeight || hasMarks) {
+        lastHeight = h;
+        post({ t: 'layout', height: h, title: document.title });
+      }
     }, Math.max(60, 260 - (Date.now() - last)));
+  }
+  function onScroll() {
+    if (!hasMarks || scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      post({ t: 'layout', height: height(), title: document.title });
+    });
   }
 
   addEventListener('message', (e) => {
@@ -318,11 +334,15 @@
       const el = nodes[m.i];
       if (el && ownText(el)) editText(el);
     } else if (m.t === 'rects') {
+      hasMarks = m.list.length > 0;
       const rects = {};
       for (const { id, anchor } of m.list) {
         const el = find(anchor);
         rects[id] = el ? rectOf(el) : null;
       }
+      const sig = JSON.stringify(rects);
+      if (sig === lastRects) return;
+      lastRects = sig;
       post({ t: 'rects', rects });
     } else if (m.t === 'theme') {
       theme(m.scope);
@@ -357,24 +377,55 @@
     }
     return false;
   }
+  // Safari / Mac app trackpad pinch inside previewed screens.
+  let gesturing = false;
+  let gestureScale = 1;
+  let gx = 0;
+  let gy = 0;
+  const endGesture = () => {
+    gesturing = false;
+    gestureScale = 1;
+  };
+  addEventListener('gesturestart', (e) => {
+    e.preventDefault();
+    gesturing = true;
+    gestureScale = Number.isFinite(e.scale) && e.scale > 0 ? e.scale : 1;
+    gx = e.clientX || innerWidth / 2;
+    gy = e.clientY || innerHeight / 2;
+  });
+  addEventListener('gesturechange', (e) => {
+    e.preventDefault();
+    if (!Number.isFinite(e.scale) || e.scale <= 0 || !Number.isFinite(gestureScale) || gestureScale <= 0) return;
+    if (e.clientX || e.clientY) {
+      gx = e.clientX;
+      gy = e.clientY;
+    }
+    post({ t: 'gesture', factor: e.scale / gestureScale, x: gx, y: gy });
+    gestureScale = e.scale;
+  });
+  addEventListener('gestureend', endGesture);
+  addEventListener('gesturecancel', endGesture);
   // In preview, what the page cannot use goes back to the canvas: a pinch or
   // ⌘-scroll zooms it, and a scroll the page has no room for moves it.
   addEventListener(
     'wheel',
     (e) => {
       const zoom = e.ctrlKey || e.metaKey;
-      if (zoom) e.preventDefault();
-      else if (room(e.target, e.deltaX, e.deltaY)) return;
-      post({ t: 'wheel', zoom, x: e.clientX, y: e.clientY, dx: e.deltaX, dy: e.deltaY });
+      if (zoom) {
+        e.preventDefault();
+        if (gesturing && e.ctrlKey && !e.metaKey) return;
+      } else if (room(e.target, e.deltaX, e.deltaY)) return;
+      post({ t: 'wheel', zoom, x: e.clientX, y: e.clientY, dx: e.deltaX, dy: e.deltaY, deltaMode: e.deltaMode });
     },
     { passive: false },
   );
   addEventListener('resize', layout);
-  addEventListener('scroll', layout, true);
+  addEventListener('scroll', onScroll, true);
 
   function start() {
     still();
-    post({ t: 'ready', height: height(), title: document.title });
+    lastHeight = height();
+    post({ t: 'ready', height: lastHeight, title: document.title });
     new MutationObserver(layout).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
     addEventListener('load', layout);

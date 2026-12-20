@@ -36,22 +36,34 @@ export function createEl(it) {
 }
 
 export function place(el, it) {
-  el.style.left = `${it.x}px`;
-  el.style.top = `${it.y}px`;
-  el.style.width = `${it.w}px`;
-  el.style.height = `${it.h}px`;
-  el.style.zIndex = it.z || 0;
-  el.style.setProperty('--w', it.w);
+  const prev = el._box;
+  if (!prev || prev.x !== it.x || prev.y !== it.y) el.style.transform = `translate3d(${it.x}px, ${it.y}px, 0)`;
+  if (!prev || prev.w !== it.w) {
+    el.style.width = `${it.w}px`;
+    el.style.setProperty('--w', it.w);
+  }
+  if (!prev || prev.h !== it.h) el.style.height = `${it.h}px`;
+  const z = it.z || 0;
+  if (!prev || prev.z !== z) el.style.zIndex = z;
+  el._box = { x: it.x, y: it.y, w: it.w, h: it.h, z };
 }
 
 export function updateEl(el, it) {
   place(el, it);
-  if (!el._label.querySelector('input')) el._name.textContent = it.title;
+  if (!el._label.querySelector('input') && el._name.textContent !== it.title) el._name.textContent = it.title;
   if (isFrame(it)) {
-    el._meta.replaceChildren(String(it.w), it.kind === 'live' ? ' live' : '', it.variantOf ? ' variant' : '', it.changed ? h('span.is-changed', {}, ' changed') : '');
+    const metaKey = `${it.w}|${it.kind}|${it.variantOf ? 1 : 0}|${it.changed ? 1 : 0}`;
+    if (el._metaKey !== metaKey) {
+      el._metaKey = metaKey;
+      el._meta.replaceChildren(String(it.w), it.kind === 'live' ? ' live' : '', it.variantOf ? ' variant' : '', it.changed ? h('span.is-changed', {}, ' changed') : '');
+    }
   }
   if (it.kind === 'note') {
-    el.style.setProperty('--note', NOTE_COLORS[it.color] || NOTE_COLORS.yellow);
+    const color = NOTE_COLORS[it.color] || NOTE_COLORS.yellow;
+    if (el._noteColor !== color) {
+      el._noteColor = color;
+      el.style.setProperty('--note', color);
+    }
     if (!el._text.isContentEditable && el._text.textContent !== it.text) el._text.textContent = it.text;
   }
   if (it.kind === 'image' && el._img.getAttribute('src') !== it.src) el._img.src = it.src;

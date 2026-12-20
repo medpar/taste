@@ -100,12 +100,12 @@ function pageMenu(e, p) {
 let dragging = null;
 
 /** Rows of pages, with a separator above a page that asks for one, except at the top of its list. */
-const pageRows = (list, label, live) =>
-  h('div.rows', { role: 'list', 'aria-label': label }, list.map((p, i) => [p.divider && i > 0 ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p, live)]));
+const pageRows = (list, label, live, openCounts) =>
+  h('div.rows', { role: 'list', 'aria-label': label }, list.map((p, i) => [p.divider && i > 0 ? h('div.side-divider', { role: 'separator' }) : null, pageRow(p, live, openCounts)]));
 
-function pageRow(p, live = false) {
+function pageRow(p, live = false, openCounts = null) {
   if (renaming === p.slug) return pageInput(p);
-  const open = S.comments.filter((c) => c.status === 'open' && c.item.startsWith(p.slug + '/')).length;
+  const open = openCounts ? openCounts.get(p.slug) || 0 : S.comments.filter((c) => c.status === 'open' && c.item.startsWith(p.slug + '/')).length;
   return h(
     'button.row',
     {
@@ -173,6 +173,15 @@ function render() {
     return;
   }
   // Designs first; pages of live screens, which show the running app, in a section of their own.
+  const openCounts = new Map();
+  for (const c of S.comments) {
+    if (c.status !== 'open' || !c.item) continue;
+    const slash = c.item.indexOf('/');
+    if (slash > 0) {
+      const slug = c.item.slice(0, slash);
+      openCounts.set(slug, (openCounts.get(slug) || 0) + 1);
+    }
+  }
   const live = S.pages.filter(isLivePage);
   const designs = S.pages.filter((p) => !live.includes(p));
   const syncBtn = h('button.icon-btn', { title: 'Sync live screens  ⇧S', 'aria-label': 'Sync live screens', onclick: () => sync() }, icon('rotate'));
@@ -180,11 +189,11 @@ function render() {
     left,
     sideTabs(),
     sectionHead('pages', 'Pages', render, canEdit() && h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
-    !isFolded('pages') ? pageRows(designs, 'Pages', false) : null,
+    !isFolded('pages') ? pageRows(designs, 'Pages', false, openCounts) : null,
     adding ? pageInput(null) : null,
     live.length ? h('div.side-rule') : null,
     live.length ? sectionHead('live', 'Live app', render, syncBtn) : null,
-    live.length && !isFolded('live') ? pageRows(live, 'Live app', true) : null,
+    live.length && !isFolded('live') ? pageRows(live, 'Live app', true, openCounts) : null,
     h('div.side-rule'),
     ...screensSection(render),
   );

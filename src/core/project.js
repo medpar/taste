@@ -77,11 +77,56 @@ export function itemPath(project, id) {
   return path.join(pagesDir(project), page, file);
 }
 
+const itemCache = new Map(); // abs -> {mtimeMs, size, item}
+const textCache = new Map(); // abs -> {mtimeMs, size, value}
+const jsonCache = new Map(); // abs -> {mtimeMs, size, value}
+
+function statOf(abs) {
+  try {
+    return fs.statSync(abs);
+  } catch {
+    return null;
+  }
+}
+
+const fresh = (hit, st) => !!hit && st.ino > 0 && hit.ino === st.ino && hit.mtimeMs === st.mtimeMs && hit.size === st.size;
+
+function readJsonCached(abs, fallback = {}) {
+  const st = statOf(abs);
+  if (!st?.isFile()) return fallback;
+  const hit = jsonCache.get(abs);
+  if (fresh(hit, st)) return hit.value;
+  const value = readJSON(abs, fallback);
+  if (jsonCache.size > 2000) jsonCache.clear();
+  jsonCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  return value;
+}
+
+function readBriefCached(abs) {
+  const st = statOf(abs);
+  if (!st?.isFile()) return null;
+  const hit = textCache.get(abs);
+  if (fresh(hit, st)) return hit.value;
+  let value = null;
+  try {
+    value = fs.readFileSync(abs, 'utf8').trim() || null;
+  } catch {}
+  if (textCache.size > 1000) textCache.clear();
+  textCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, value });
+  return value;
+}
+
 function readItem(project, page, file) {
   const kind = kindOf(file);
   if (!kind) return null;
   const abs = path.join(pagesDir(project), page, file);
-  const item = { id: `${page}/${file}`, page, file, kind, title: titleFromFile(file), path: path.relative(project.repo, abs), mtime: mtime(abs) };
+  const st = statOf(abs);
+  if (!st?.isFile()) return null;
+  const hit = itemCache.get(abs);
+  if (fresh(hit, st) && hit.repo === project.repo) {
+    return { ...hit.item };
+  }
+  const item = { id: `${page}/${file}`, page, file, kind, title: titleFromFile(file), path: path.relative(project.repo, abs), mtime: Math.floor(st.mtimeMs) };
   if (kind === 'live') {
     const live = readJSON(abs, {});
     Object.assign(item, { source: live.source, route: live.path || '/', url: live.url, fullPage: !!live.fullPage, wait: live.wait });
@@ -100,7 +145,9 @@ function readItem(project, page, file) {
       if (!meta.title && meta.label) item.title = meta.label;
     }
   }
-  return item;
+  if (itemCache.size > 4000) itemCache.clear();
+  itemCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size, repo: project.repo, item });
+  return { ...item };
 }
 
 /** Lists pages and their items. Layout is merged in by `layout.js`. */
@@ -110,17 +157,15 @@ export function scan(project) {
   const pages = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!d.isDirectory() || d.name.startsWith('.')) continue;
-    const meta = readJSON(path.join(dir, d.name, 'page.json'), {});
+    const pdir = path.join(dir, d.name);
+    const meta = readJsonCached(path.join(pdir, 'page.json'), {});
     const items = fs
-      .readdirSync(path.join(dir, d.name), { withFileTypes: true })
+      .readdirSync(pdir, { withFileTypes: true })
       .filter((f) => f.isFile() && !f.name.startsWith('.') && !f.name.includes('.tmp-'))
       .map((f) => readItem(project, d.name, f.name))
       .filter(Boolean)
       .sort((a, b) => a.file.localeCompare(b.file, undefined, { numeric: true }));
-    let brief = null;
-    try {
-      brief = fs.readFileSync(path.join(dir, d.name, 'brief.md'), 'utf8').trim() || null;
-    } catch {}
+    const brief = readBriefCached(path.join(pdir, 'brief.md'));
     pages.push({ slug: d.name, title: meta.title || titleFromFile(d.name), order: meta.order ?? 1000, icon: meta.icon || null, divider: !!meta.divider, brief, items });
   }
   return pages.sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
@@ -128,7 +173,6 @@ export function scan(project) {
 
 export function findItem(project, id) {
   const { page, file } = splitId(id);
-  if (!exists(path.join(pagesDir(project), page, file))) return null;
   return readItem(project, page, file);
 }
 

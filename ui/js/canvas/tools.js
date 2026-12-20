@@ -3,10 +3,10 @@ import { attempt, h, isTyping, toast } from '../dom.js';
 import { record } from '../history.js';
 import { S, describe, isFrame, item, on, select, setPanel, setTool } from '../store.js';
 import { newScreen, recordCreated } from './actions.js';
-import { cam, toWorld } from './camera.js';
+import { cam, stageBox, toWorld } from './camera.js';
 import { pasteText } from './commands.js';
 import * as frames from './frames.js';
-import { toolDown } from './pointer.js';
+import { toolDown, track } from './pointer.js';
 import { keepLive, setHover, stageEl } from './stage.js';
 import { center, editNote, setHint } from './view.js';
 import { autoSend, sendComments } from '../panels/handoff.js';
@@ -29,18 +29,33 @@ export function initTools() {
     else setHint();
   });
 
+  let busy = false;
+  let queued = null;
+  const probe = () => {
+    if (!queued) return;
+    const { it, x, y } = queued;
+    queued = null;
+    busy = true;
+    const turn = ++pending;
+    frames.hit(it.id, x, y).then((r) => {
+      busy = false;
+      if (turn === pending && !composer && S.tool === 'comment') setHover(r ? { item: it.id, rect: r.rect } : null);
+      if (queued) probe();
+    });
+  };
   stage.addEventListener('pointermove', (e) => {
     if (S.tool !== 'comment' || composer || e.buttons) return;
     const el = e.target.closest?.('.item');
     const it = el ? item(el.dataset.id) : null;
-    if (!it || !isFrame(it)) return setHover(null);
+    if (!it || !isFrame(it)) {
+      queued = null;
+      pending++;
+      return setHover(null);
+    }
     keepLive(it.id);
     const p = toWorld(e.clientX, e.clientY);
-    const turn = ++pending;
-    frames.hit(it.id, p.x - it.x, p.y - it.y).then((r) => {
-      if (turn !== pending || composer || S.tool !== 'comment') return;
-      setHover(r ? { item: it.id, rect: r.rect } : null);
-    });
+    queued = { it, x: p.x - it.x, y: p.y - it.y };
+    if (!busy) probe();
   });
   stage.addEventListener('pointerleave', () => !composer && setHover(null));
 
@@ -67,26 +82,25 @@ export function initTools() {
   // The frame tool: a click drops a screen of the project's size, a drag draws one.
   toolDown.frame = (e) => {
     const a = toWorld(e.clientX, e.clientY);
-    const r0 = stage.getBoundingClientRect();
+    const r0 = stageBox();
     let box = null;
-    stage.setPointerCapture(e.pointerId);
-    const move = (ev) => {
-      const b = toWorld(ev.clientX, ev.clientY);
-      if (!box && Math.hypot(b.x - a.x, b.y - a.y) * cam.z < 6) return;
-      if (!box) stage.append((box = h('div.marquee.is-frame')));
-      Object.assign(box.style, { left: `${Math.min(e.clientX, ev.clientX) - r0.left}px`, top: `${Math.min(e.clientY, ev.clientY) - r0.top}px`, width: `${Math.abs(ev.clientX - e.clientX)}px`, height: `${Math.abs(ev.clientY - e.clientY)}px` });
-      box.dataset.size = `${Math.round(Math.abs(b.x - a.x))} × ${Math.round(Math.abs(b.y - a.y))}`;
-    };
-    const up = (ev) => {
-      stage.removeEventListener('pointermove', move);
-      stage.removeEventListener('pointerup', up);
-      const b = toWorld(ev.clientX, ev.clientY);
-      box?.remove();
-      setTool('select');
-      newScreen(box ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) } : { x: a.x, y: a.y });
-    };
-    stage.addEventListener('pointermove', move);
-    stage.addEventListener('pointerup', up);
+    track(e, {
+      move(ev) {
+        const b = toWorld(ev.clientX, ev.clientY);
+        if (!box && Math.hypot(b.x - a.x, b.y - a.y) * cam.z < 6) return;
+        if (!box) stage.append((box = h('div.marquee.is-frame')));
+        box.style.transform = `translate3d(${Math.min(e.clientX, ev.clientX) - r0.left}px, ${Math.min(e.clientY, ev.clientY) - r0.top}px, 0)`;
+        box.style.width = `${Math.abs(ev.clientX - e.clientX)}px`;
+        box.style.height = `${Math.abs(ev.clientY - e.clientY)}px`;
+        box.dataset.size = `${Math.round(Math.abs(b.x - a.x))} × ${Math.round(Math.abs(b.y - a.y))}`;
+      },
+      up(ev) {
+        const b = toWorld(ev.clientX, ev.clientY);
+        box?.remove();
+        setTool('select');
+        newScreen(box ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) } : { x: a.x, y: a.y });
+      },
+    });
   };
 
   addEventListener('paste', (e) => {

@@ -8,6 +8,7 @@ import { withLayout } from '../core/layout.js';
 import { isFrame, itemPath, scan } from '../core/project.js';
 import { listSets, tokensVersion } from '../core/tokens/store.js';
 import { readJSON } from '../core/util.js';
+import { workingList } from './api-nodes.js';
 
 export const syncFile = (project) => path.join(project.root, '.cache', 'sync.json');
 
@@ -51,7 +52,7 @@ export function buildState(ctx) {
     tokens: { sets: listSets(project), version: tokensVersion(project) },
     chrome: !!findChrome(),
     syncedAt: sync.$run || null,
-    working: [...(ctx.working?.keys() || [])],
+    working: workingList(ctx),
     agent: agentState(project),
     components: listComponents(project).map((c) => ({ name: c.name, file: c.file, about: c.about, link: c.link, uses: c.uses.reduce((n, u) => n + u.count, 0), screens: c.uses.map((u) => u.item) })),
   };

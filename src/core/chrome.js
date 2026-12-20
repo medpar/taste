@@ -30,9 +30,16 @@ const CANDIDATES = [
   '/usr/bin/chromium-browser',
 ];
 
+let cachedChromeKey = null;
+let cachedChromePath = null;
+
 export function findChrome() {
-  if (process.env.TASTE_CHROME) return exists(process.env.TASTE_CHROME) ? process.env.TASTE_CHROME : null;
-  return CANDIDATES.concat(CANDIDATES.slice(0, 5).map((p) => path.join(os.homedir(), p))).find(exists) || null;
+  const env = process.env.TASTE_CHROME || '';
+  if (cachedChromeKey === env) return cachedChromePath;
+  cachedChromeKey = env;
+  if (env) cachedChromePath = exists(env) ? env : null;
+  else cachedChromePath = CANDIDATES.concat(CANDIDATES.slice(0, 5).map((p) => path.join(os.homedir(), p))).find(exists) || null;
+  return cachedChromePath;
 }
 
 /** Every Chrome this process started and that still runs. None outlives it, however the process ends. */
@@ -62,13 +69,19 @@ function start(bin, dir, headless) {
   proc.once('exit', () => started.delete(proc));
   const ready = new Promise((resolve, reject) => {
     let buf = '';
+    let matched = false;
     const timer = setTimeout(() => reject(new TasteError('Chrome did not start within 15 seconds.')), 15000);
     proc.stderr.on('data', (d) => {
+      if (matched) return;
       buf += d;
       const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf);
       if (m) {
+        matched = true;
+        buf = '';
         clearTimeout(timer);
         resolve(m[1]);
+      } else if (buf.length > 65536) {
+        buf = buf.slice(-16384);
       }
     });
     proc.on('exit', () => {

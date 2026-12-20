@@ -1,6 +1,18 @@
 import AppKit
 import WebKit
 
+/// Prevents WKUserContentController from strongly retaining MainWindow.
+private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(controller, didReceive: message)
+    }
+}
+
+private let localHosts: Set<String> = ["127.0.0.1", "localhost", "::1", "[::1]"]
+private let externalSchemes: Set<String> = ["http", "https", "mailto"]
+
 /// The one Taste window: your designs, or a project's canvas, in one web view under a transparent title bar.
 /// The page's tab row moves between projects; the app finds or starts each project's canvas and shows it here.
 final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
@@ -29,7 +41,6 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
         config.userContentController.addUserScript(WKUserScript(source: "document.documentElement.classList.add('native')", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         web = WKWebView(frame: .zero, configuration: config)
-        web.setValue(false, forKey: "drawsBackground")
         web.allowsMagnification = false
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -47,7 +58,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
         window.toolbarStyle = .unifiedCompact
         super.init()
 
-        config.userContentController.add(self, name: "taste")
+        config.userContentController.add(WeakScriptHandler(self), name: "taste")
         web.uiDelegate = self
         web.navigationDelegate = self
         window.delegate = self
@@ -122,9 +133,10 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
                 self.status.stringValue = "Opening \(name)\n\nIf macOS asks whether Taste may access this folder, choose Allow."
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: slow)
-            self.canvases[dir.path]?.stop()
+            let key = dir.resolvingSymlinksInPath().path
+            self.canvases[key]?.stop()
             let server = Server()
-            self.canvases[dir.path] = server
+            self.canvases[key] = server
             server.start(project: dir) { [weak self] result in
                 slow.cancel()
                 guard let self, mine == self.ticket else { return }
@@ -198,7 +210,8 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
         if window.styleMask.contains(.fullScreen) { web.evaluateJavaScript("document.documentElement.classList.add('fullscreen')") }
         if let path = ProcessInfo.processInfo.environment["TASTE_SNAPSHOT"], loads < 8 {
             loads += 1
-            snapshot(to: path.replacingOccurrences(of: ".png", with: "-\(loads).png"), step: loads)
+            let out = path.hasSuffix(".png") ? String(path.dropLast(4)) + "-\(loads).png" : "\(path)-\(loads).png"
+            snapshot(to: out, step: loads)
         }
     }
 
@@ -245,6 +258,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
 
     /// The page asks to move or zoom the window, to show your designs, or to open a project.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, localHosts.contains(message.frameInfo.securityOrigin.host) else { return }
         if let what = message.body as? String {
             switch what {
             case "drag": if let event = NSApp.currentEvent, event.type == .leftMouseDown { window.performDrag(with: event) }
@@ -276,15 +290,17 @@ final class MainWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKUI
 
     /// Links that leave Taste open in the default browser.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if action.targetFrame?.isMainFrame == true, let url = action.request.url, let host = url.host, host != "127.0.0.1", host != "localhost" {
-            NSWorkspace.shared.open(url)
+        if action.targetFrame?.isMainFrame == true, let url = action.request.url, let host = url.host, !localHosts.contains(host) {
+            if let scheme = url.scheme?.lowercased(), externalSchemes.contains(scheme) { NSWorkspace.shared.open(url) }
             return decisionHandler(.cancel)
         }
         decisionHandler(.allow)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url { NSWorkspace.shared.open(url) }
+        if let url = action.request.url, let scheme = url.scheme?.lowercased(), externalSchemes.contains(scheme) {
+            NSWorkspace.shared.open(url)
+        }
         return nil
     }
 

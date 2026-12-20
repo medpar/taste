@@ -9,6 +9,8 @@ import { cam } from './camera.js';
 const NEAR = 6; // screen pixels
 
 let layer = null;
+let vGuide = null;
+let hGuide = null;
 
 const xs = (b) => [b.x, b.x + b.w / 2, b.x + b.w];
 const ys = (b) => [b.y, b.y + b.h / 2, b.y + b.h];
@@ -21,16 +23,21 @@ const ys = (b) => [b.y, b.y + b.h / 2, b.y + b.h];
 export function snap(box, others, world) {
   const limit = NEAR / cam.z;
   let best = { x: null, y: null };
+  const mineX = xs(box);
+  const mineY = ys(box);
   for (const o of others) {
-    for (const [axis, mine, theirs] of [
-      ['x', xs(box), xs(o)],
-      ['y', ys(box), ys(o)],
-    ]) {
-      for (const a of mine) {
-        for (const b of theirs) {
-          const d = b - a;
-          if (Math.abs(d) <= limit && (!best[axis] || Math.abs(d) < Math.abs(best[axis].d))) best[axis] = { d, at: b, o };
-        }
+    const theirsX = xs(o);
+    for (const a of mineX) {
+      for (const b of theirsX) {
+        const d = b - a;
+        if (Math.abs(d) <= limit && (!best.x || Math.abs(d) < Math.abs(best.x.d))) best.x = { d, at: b, o };
+      }
+    }
+    const theirsY = ys(o);
+    for (const a of mineY) {
+      for (const b of theirsY) {
+        const d = b - a;
+        if (Math.abs(d) <= limit && (!best.y || Math.abs(d) < Math.abs(best.y.d))) best.y = { d, at: b, o };
       }
     }
   }
@@ -40,25 +47,40 @@ export function snap(box, others, world) {
   return { dx, dy };
 }
 
+function ensureLayer(world) {
+  if (layer && layer.parentElement === world) return;
+  vGuide = h('div.guide', { style: { left: '0', top: '0', width: 'calc(1px * var(--iz))', display: 'none' } });
+  hGuide = h('div.guide', { style: { left: '0', top: '0', height: 'calc(1px * var(--iz))', display: 'none' } });
+  layer = h('div.guides', {}, vGuide, hGuide);
+  world.append(layer);
+}
+
 function draw(world, box, best) {
-  clear();
-  const lines = [];
+  if (!best.x && !best.y) return clear();
+  ensureLayer(world);
   if (best.x) {
     const o = best.x.o;
     const y0 = Math.min(box.y, o.y);
     const y1 = Math.max(box.y + box.h, o.y + o.h);
-    lines.push(h('div.guide', { style: { left: `${best.x.at}px`, top: `${y0}px`, width: 'calc(1px * var(--iz))', height: `${y1 - y0}px` } }));
+    vGuide.style.display = '';
+    vGuide.style.transform = `translate3d(${best.x.at}px, ${y0}px, 0)`;
+    vGuide.style.height = `${y1 - y0}px`;
+  } else {
+    vGuide.style.display = 'none';
   }
   if (best.y) {
     const o = best.y.o;
     const x0 = Math.min(box.x, o.x);
     const x1 = Math.max(box.x + box.w, o.x + o.w);
-    lines.push(h('div.guide', { style: { top: `${best.y.at}px`, left: `${x0}px`, height: 'calc(1px * var(--iz))', width: `${x1 - x0}px` } }));
+    hGuide.style.display = '';
+    hGuide.style.transform = `translate3d(${x0}px, ${best.y.at}px, 0)`;
+    hGuide.style.width = `${x1 - x0}px`;
+  } else {
+    hGuide.style.display = 'none';
   }
-  if (lines.length) world.append((layer = h('div.guides', {}, lines)));
 }
 
 export function clear() {
-  layer?.remove();
-  layer = null;
+  if (vGuide) vGuide.style.display = 'none';
+  if (hGuide) hGuide.style.display = 'none';
 }

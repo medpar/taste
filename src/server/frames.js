@@ -7,9 +7,10 @@ import { tokensVersion } from '../core/tokens/store.js';
 import { versionOf } from '../core/source.js';
 import { readVersion } from '../core/versions.js';
 import { isInside, mtime, parseMeta, sha1 } from '../core/util.js';
-import { html, notFound, sendFile, text } from './respond.js';
+import { html, notFound, send, sendFile, text } from './respond.js';
 
 const JS = 'text/javascript; charset=utf-8';
+const htmlFrameCache = new Map(); // abs -> {key, body, etag}
 
 /** Stylesheet URLs for a draft. A `styles=` in the screen's meta comment replaces the project list. */
 function stylesFor(project, meta) {
@@ -35,8 +36,45 @@ export async function serveFrame(ctx, req, res, rest, v) {
   }
   const abs = itemPath(project, item.id);
   const read = () => (v ? readVersion(project, item.id, v) : fs.readFileSync(abs, 'utf8'));
-  const base = { title: item.title, head: project.config.head || '', tokensVersion: tokensVersion(project) };
+  const tVer = tokensVersion(project);
+  const base = { title: item.title, head: project.config.head || '', tokensVersion: tVer };
   if (item.kind === 'html') {
+    if (!v) {
+      let st;
+      try {
+        st = fs.statSync(abs);
+      } catch {
+        return notFound(res);
+      }
+      const useCache = st.ino > 0;
+      const stylesSig = (list) => list.map((s) => (/^https?:/.test(s) ? s : `${s}:${mtime(path.resolve(project.root, s))}`)).join(',');
+      const baseStylesKey = stylesSig(project.config.styles || []);
+      const baseKey = `${st.ino}:${st.mtimeMs}:${st.size}:${tVer}:${item.title}:${base.head}:${baseStylesKey}`;
+      let entry = useCache ? htmlFrameCache.get(abs) : null;
+      const metaOk = !entry?.metaList || stylesSig(entry.metaList) === entry.metaKey;
+      if (!entry || entry.baseKey !== baseKey || !metaOk) {
+        const src = fs.readFileSync(abs, 'utf8');
+        let metaList = null;
+        let metaKey = '';
+        const body = isFullDocument(src)
+          ? injectAgent(annotateLines(src), versionOf(src))
+          : (() => {
+              const meta = parseMeta(src.slice(0, 2048));
+              if (meta.styles) {
+                metaList = meta.styles.split(',').map((s) => `styles/${s.trim()}.css`);
+                metaKey = stylesSig(metaList);
+              }
+              return wrapFragment({ ...base, body: annotateLines(src), styles: stylesFor(project, meta), htmlAttrs: meta.html || '', bodyAttrs: meta.body || '', version: versionOf(src) });
+            })();
+        entry = { baseKey, metaList, metaKey, body, etag: `"${sha1(body).slice(0, 12)}"` };
+        if (useCache) {
+          if (htmlFrameCache.size > 500) htmlFrameCache.clear();
+          htmlFrameCache.set(abs, entry);
+        }
+      }
+      if (req.headers['if-none-match'] === entry.etag) return send(res, 304, '', { etag: entry.etag });
+      return send(res, 200, entry.body, { 'content-type': 'text/html; charset=utf-8', etag: entry.etag });
+    }
     const src = read();
     if (isFullDocument(src)) return html(res, injectAgent(annotateLines(src), versionOf(src)));
     const meta = parseMeta(src.slice(0, 2048));
@@ -56,7 +94,7 @@ export async function serveFrame(ctx, req, res, rest, v) {
 }
 
 /** GET /frame-js/<page>/<file>.js|.css: the bundle of a JSX screen; `?of=` names an earlier version. */
-export async function serveBundle(ctx, req, res, rest, v) {
+export async function serveBundle(ctx, req, res, rest, v, headers = {}) {
   const isCss = rest.endsWith('.css');
   const id = rest.replace(/\.(js|css)$/, '');
   let item = null;
@@ -65,7 +103,7 @@ export async function serveBundle(ctx, req, res, rest, v) {
   } catch {}
   if (!item || item.kind !== 'jsx') return notFound(res);
   const b = await bundleScreen(ctx.project, itemPath(ctx.project, item.id), v ? readVersion(ctx.project, item.id, v) : undefined);
-  return text(res, isCss ? b.css : b.js, isCss ? 'text/css; charset=utf-8' : JS);
+  return text(res, isCss ? b.css : b.js, isCss ? 'text/css; charset=utf-8' : JS, headers);
 }
 
 /** GET /vendor/<file>: React, built once from the project's own copy. */

@@ -1,9 +1,11 @@
 import { copy, h, menu } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, comment, on, select } from '../store.js';
+import { S, comment, item, on, select } from '../store.js';
 import { askedAt, messages, num, patch, removeComments, where } from '../threads.js';
+import { cam, stageBox } from './camera.js';
 import { openCompare } from './compare.js';
-import { stageEl } from './stage.js';
+import { pinPoint } from './items.js';
+import { rectsOf, stageEl } from './stage.js';
 import { sendComments } from '../panels/handoff.js';
 import { decideCurrent, reviewing, reviewStep, stopReview } from '../panels/review.js';
 
@@ -18,6 +20,8 @@ let card = null;
 let shown = null; // {id, updated, reopen} on screen
 let draft = '';
 let reopen = false; // the reply box reopens the comment (R in a review)
+let cardSize = { w: 300, h: 160 };
+let pinWidth = 22;
 
 /** Puts the cursor in the reply box; `reopening` makes Enter send the reply and reopen the comment. */
 export function focusReply(reopening = false) {
@@ -112,33 +116,50 @@ function build(c) {
   return el;
 }
 
+function measureCard() {
+  if (!card || !shown) return;
+  cardSize = { w: card.offsetWidth || 300, h: card.offsetHeight || 160 };
+  const pin = document.querySelector(`.pin[data-comment="${CSS.escape(shown.id)}"]`);
+  if (pin?.offsetWidth) pinWidth = pin.offsetWidth;
+}
+
 /**
  * Keeps the card beside its pin, out of sight while the pin is. It goes to the
  * right of the pin; with no room there, to the left of the element the comment
  * is about, so the card never covers it; then below it.
+ * Computed directly from camera and item coordinates so panning never forces layout.
  */
 export function placeThread() {
-  if (!card) return;
-  const pin = document.querySelector(`.pin[data-comment="${CSS.escape(shown.id)}"]`);
-  const stage = stageEl().getBoundingClientRect();
-  const r = pin?.getBoundingClientRect();
-  if (!r || !r.width) return void (card.style.visibility = 'hidden');
+  if (!card || !shown) return;
+  const c = comment(shown.id);
+  const it = c && item(c.item);
+  if (!c || !it || cam.z < 0.07) return void (card.style.visibility = 'hidden');
   card.style.visibility = '';
-  const about = pin.parentElement.querySelector('.outline.is-comment')?.getBoundingClientRect() || r;
-  const w = card.offsetWidth;
-  const hgt = card.offsetHeight;
+  const stage = stageBox();
+  const rect = rectsOf(it.id)?.[c.id] || c.anchor?.rect;
+  const [px, py] = pinPoint(c, it, rectsOf(it.id)?.[c.id]);
+  const pr = S.element?.item === it.id ? S.element.rect : null;
+  const clear = pr && Math.abs(pr[0] + pr[2] - px) < 2 && Math.abs(pr[1] - py) < 2;
+  const pinLeft = (it.x + px) * cam.z + cam.x + (clear ? 5 : 0);
+  const pinBottom = (it.y + py) * cam.z + cam.y - (clear ? 5 : 0);
+  const pinTop = pinBottom - 20;
+  const pinRight = pinLeft + pinWidth;
+  const aboutLeft = rect ? (it.x + rect[0]) * cam.z + cam.x : pinLeft;
+  const aboutBottom = rect ? (it.y + rect[1] + rect[3]) * cam.z + cam.y : pinBottom;
+  const w = cardSize.w;
+  const hgt = cardSize.h;
   const room = (x) => x >= 12 && x + w <= stage.width - 12;
-  let x = r.right - stage.left + 8;
-  let y = r.top - stage.top - 2;
+  let x = pinRight + 8;
+  let y = pinTop - 2;
   if (!room(x)) {
-    x = Math.min(about.left, r.left) - stage.left - w - 10;
+    x = Math.min(aboutLeft, pinLeft) - w - 10;
     if (!room(x)) {
-      x = Math.min(Math.max(12, r.left - stage.left - w + r.width), stage.width - w - 12);
-      y = Math.max(about.bottom, r.bottom) - stage.top + 10;
+      x = Math.min(Math.max(12, pinLeft - w + pinWidth), stage.width - w - 12);
+      y = Math.max(aboutBottom, pinBottom) + 10;
     }
   }
   y = Math.max(12, Math.min(y, stage.height - hgt - 12));
-  card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  card.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
 }
 
 function sync() {
@@ -154,9 +175,17 @@ function sync() {
   card = next;
   shown = { id: c.id, updated: c.updated, review: !!S.review };
   if (typing) card.querySelector('textarea')?.focus();
+  measureCard();
   placeThread();
-  // The pin moves into place once the canvas has brought the comment into view.
-  setTimeout(placeThread, 260);
+  // Re-measure once the reply textarea auto-grows and frame rects settle.
+  requestAnimationFrame(() => {
+    measureCard();
+    placeThread();
+  });
+  setTimeout(() => {
+    measureCard();
+    placeThread();
+  }, 260);
 }
 
 export function initThread() {

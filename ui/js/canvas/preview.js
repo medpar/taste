@@ -1,7 +1,7 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, emit, isFrame, item, items, on, select } from '../store.js';
-import { cam, fit, moveTo, panBy, viewRect, zoomAt, zoomBy } from './camera.js';
+import { cam, fit, moveTo, panBy, stageBox, viewRect, wheelDelta, wheelZoomFactor, zoomAt, zoomBy } from './camera.js';
 import * as frames from './frames.js';
 import { contentHeight, elOf, lod, paint, stageEl } from './stage.js';
 import { setHint } from './view.js';
@@ -164,15 +164,23 @@ const PAD = 40;
  */
 function fromFrame(m) {
   if (m.id !== S.interact) return;
-  const iframe = elOf(m.id)?.querySelector('iframe');
-  if (!iframe) return;
+  const it = item(m.id);
+  if (!it) return;
+  const s = stageBox();
+  const left = s.left + it.x * cam.z + cam.x;
+  const top = s.top + it.y * cam.z + cam.y;
+  const right = left + it.w * cam.z;
+  const bottom = top + it.h * cam.z;
   if (m.t === 'key') return m.key === '0' ? frame('actual') : zoomBy(m.key === '-' ? 0.8 : 1.25);
-  const r = iframe.getBoundingClientRect();
-  if (m.zoom) return zoomAt(r.left + m.x * cam.z, r.top + m.y * cam.z, Math.exp(-Math.max(-30, Math.min(30, m.dy)) * 0.01));
-  const s = stageEl().getBoundingClientRect();
+  if (m.t === 'gesture') {
+    if (!Number.isFinite(m.factor) || m.factor <= 0) return;
+    return zoomAt(left + (m.x || 0) * cam.z, top + (m.y || 0) * cam.z, m.factor);
+  }
+  const { dx: rawX, dy: rawY } = wheelDelta({ deltaX: m.dx, deltaY: m.dy, deltaMode: m.deltaMode });
+  if (m.zoom) return zoomAt(left + (m.x || 0) * cam.z, top + (m.y || 0) * cam.z, wheelZoomFactor(rawY, m.deltaMode || 0));
   const toward = (d, before, after) => (d > 0 ? Math.min(d, Math.max(0, after)) : -Math.min(-d, Math.max(0, before)));
-  const dx = toward(m.dx, s.left + PAD - r.left, r.right - (s.right - PAD));
-  const dy = toward(m.dy, s.top + PAD + 20 - r.top, r.bottom - (s.bottom - PAD));
+  const dx = toward(rawX, s.left + PAD - left, right - (s.right - PAD));
+  const dy = toward(rawY, s.top + PAD + 20 - top, bottom - (s.bottom - PAD));
   if (dx || dy) panBy(dx, dy);
 }
 

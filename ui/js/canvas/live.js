@@ -79,7 +79,7 @@ export function reloadFrame(id) {
   if (!el?._frame) return;
   el._next?.remove();
   el._next = h('iframe.is-next', { name: id, src: el._src, title: el._frame.title, tabIndex: -1 });
-  frames.register(id, el._next);
+  frames.registerPending(id, el._next);
   el._body.append(el._next);
 }
 
@@ -93,24 +93,30 @@ export function swapFrame(el) {
 /** Decides which artboards are live. Only those on screen and large enough to read; the rest show a thumbnail. */
 export function lod() {
   const v = viewRect();
-  const near = (it) => it.x < v.x + v.w * 1.2 && it.x + it.w > v.x - v.w * 0.2 && it.y < v.y + v.h * 1.2 && it.y + it.h > v.y - v.h * 0.2;
+  const x0 = v.x - v.w * 0.2;
+  const x1 = v.x + v.w * 1.2;
+  const y0 = v.y - v.h * 0.2;
+  const y1 = v.y + v.h * 1.2;
   const cx = v.x + v.w / 2;
   const cy = v.y + v.h / 2;
-  const far = (it) => Math.hypot(it.x + it.w / 2 - cx, Math.min(Math.abs(it.y - cy), Math.abs(it.y + it.h / 2 - cy)));
   const list = items().filter(isFrame);
-  const want = new Set(
-    list
-      .filter((it) => {
-        if (!it.src) return false;
-        if (S.interact === it.id || forced.has(it.id)) return true;
-        if (!near(it)) return false;
-        const live = !!els.get(it.id)?._frame;
-        return it.w * cam.z >= (live ? UNMOUNT_AT : MOUNT_AT) || !it.shot;
-      })
-      .sort((a, b) => far(a) - far(b))
-      .slice(0, MAX_LIVE)
-      .map((it) => it.id),
-  );
+  const candidates = [];
+  for (const it of list) {
+    if (!it.src) continue;
+    if (S.interact === it.id || forced.has(it.id)) {
+      candidates.push(it);
+      continue;
+    }
+    if (!(it.x < x1 && it.x + it.w > x0 && it.y < y1 && it.y + it.h > y0)) continue;
+    const live = !!els.get(it.id)?._frame;
+    if (it.w * cam.z >= (live ? UNMOUNT_AT : MOUNT_AT) || !it.shot) candidates.push(it);
+  }
+  if (candidates.length > MAX_LIVE) {
+    const far = (it) => Math.hypot(it.x + it.w / 2 - cx, Math.min(Math.abs(it.y - cy), Math.abs(it.y + it.h / 2 - cy)));
+    candidates.sort((a, b) => far(a) - far(b));
+    candidates.length = MAX_LIVE;
+  }
+  const want = new Set(candidates.map((it) => it.id));
   for (const it of list) {
     const el = els.get(it.id);
     if (!el) continue;

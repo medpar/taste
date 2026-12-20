@@ -25,6 +25,7 @@ const TOOLS = [
 ];
 
 let zoomLabel;
+let lastZoomText = '';
 let syncing = false;
 
 export function toggleSide(which) {
@@ -89,7 +90,9 @@ function render() {
   const bar = document.getElementById('bar');
   const app = document.getElementById('app');
   const k = counts();
-  zoomLabel = h('button.btn.zoom', { onclick: zoomMenu, title: 'Zoom', 'aria-haspopup': 'menu' }, `${Math.round(cam.z * 100)}%`);
+  const zoomText = `${Math.round(cam.z * 100)}%`;
+  lastZoomText = zoomText;
+  zoomLabel = h('button.btn.zoom', { onclick: zoomMenu, title: 'Zoom', 'aria-haspopup': 'menu' }, zoomText);
   mount(
     bar,
     h(
@@ -164,6 +167,13 @@ export function initToolbar() {
     more = hasMore();
     render();
   });
-  on('camera', () => zoomLabel && (zoomLabel.textContent = `${Math.round(cam.z * 100)}%`));
+  on('camera', () => {
+    if (!zoomLabel) return;
+    const text = `${Math.round(cam.z * 100)}%`;
+    if (text !== lastZoomText) {
+      lastZoomText = text;
+      zoomLabel.textContent = text;
+    }
+  });
   render();
 }

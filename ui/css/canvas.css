@@ -36,14 +36,25 @@
   height: 0;
   transform-origin: 0 0;
 }
+/* Promote the world onto a GPU layer while actively panning or zooming, then
+   release on settle so WebKit and Blink re-rasterize crisply at the final scale. */
+.stage.is-moving .world {
+  will-change: transform;
+}
+.stage.is-panning .world {
+  pointer-events: none;
+}
 
 .item {
   position: absolute;
+  left: 0;
+  top: 0;
 }
 .item-body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  contain: layout style;
   background: #fff;
   box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(0, 0, 0, 0.1);
 }
@@ -299,6 +310,8 @@
 
 .marquee {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 5;
   border: 1px solid var(--select);
   background: color-mix(in srgb, var(--select) 10%, transparent);
