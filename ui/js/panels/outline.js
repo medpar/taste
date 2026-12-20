@@ -17,16 +17,27 @@ import { lockItems } from '../canvas/arrange.js';
 
 const GLYPH = { html: 'html', jsx: 'jsx', live: 'live', image: 'image', note: 'note' };
 const KEY = 'taste.side.folded';
-const folded = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+const DEFAULT_FOLDED = new Set(['live']);
+const readPrefs = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (Array.isArray(raw)) return new Map(raw.map((id) => [id, true]));
+    if (raw && typeof raw === 'object') return new Map(Object.entries(raw));
+  } catch {}
+  return new Map();
+};
+const prefs = readPrefs();
 
-export const isFolded = (id) => folded.has(id);
+export const isFolded = (id) => (prefs.has(id) ? !!prefs.get(id) : DEFAULT_FOLDED.has(id));
 
 /** A section head: its name folds the section; `extra` holds its buttons. */
 export function sectionHead(id, label, redraw, ...extra) {
-  const open = !folded.has(id);
+  const open = !isFolded(id);
   const fold = () => {
-    open ? folded.add(id) : folded.delete(id);
-    localStorage.setItem(KEY, JSON.stringify([...folded]));
+    prefs.set(id, open);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(prefs)));
+    } catch {}
     redraw();
   };
   return h(
@@ -122,7 +133,7 @@ export function screensSection(redraw) {
   const tidy = list.filter(isFrame).length > 1 ? h('button.icon-btn', { title: 'Tidy up: lay the screens out in rows', 'aria-label': 'Tidy up screens', onclick: tidyUp }, icon('tidy')) : null;
   return [
     sectionHead('screens', 'On this page', redraw, tidy),
-    folded.has('screens')
+    isFolded('screens')
       ? null
       : h('div.side-scroll', {}, list.length ? h('div.rows', { role: 'list', 'aria-label': 'On this page' }, list.map((it) => screenRow(it, redraw))) : h('div.empty', {}, 'Nothing here yet. Press F to draw a screen, or paste an image.')),
   ];
