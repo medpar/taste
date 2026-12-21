@@ -28,19 +28,24 @@ if (input.includes('ADD')) fs.writeFileSync('taste/pages/app/new.html', '<h1>New
 say({ type: 'result', subtype: 'success', result: '- Done', session_id: 's-1' });
 `;
 
-async function canvas(t) {
+/** Puts the stand-in first on the PATH, so these tests need no agent on the computer. */
+function fakeClaude(t) {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-bin-'));
   fs.writeFileSync(path.join(bin, 'package.json'), '{"type":"module"}');
   fs.writeFileSync(path.join(bin, 'claude'), FAKE, { mode: 0o755 });
   const was = process.env.PATH;
   process.env.PATH = `${bin}${path.delimiter}${was}`;
-  const project = tempProject(t);
-  const ctx = await startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true, runner: true });
-  t.after(async () => {
+  t.after(() => {
     process.env.PATH = was;
-    await ctx.close();
     fs.rmSync(bin, { recursive: true, force: true });
   });
+}
+
+async function canvas(t) {
+  fakeClaude(t);
+  const project = tempProject(t);
+  const ctx = await startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true, runner: true });
+  t.after(() => ctx.close());
   const api = async (method, route, body) => {
     const r = await fetch(ctx.url + route, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
     const data = await r.json();
@@ -162,6 +167,7 @@ test('a project keeps its own recipes, and they win over the built-in ones', (t)
 });
 
 test('Claude Code may write to the taste folder wherever it moves to, and nowhere else', (t) => {
+  fakeClaude(t);
   const project = tempProject(t);
   const { args } = launchOf(project, { id: 't1', agent: 'claude', scope: 'designs', targets: [] });
   const rules = args.filter((a) => /^(?:Edit|Write)\(/.test(a));
