@@ -5,6 +5,7 @@ import { bounds, cam, fit, viewRect } from './camera.js';
 import { setElement } from './edit.js';
 import * as frames from './frames.js';
 import { place } from './items.js';
+import { fitNote, saveGrown } from './notefit.js';
 import { elOf, rectsOf, stageEl } from './stage.js';
 
 /** Modes of the canvas (using a screen, renaming, editing a note) and the commands panels and keys call. */
@@ -57,11 +58,14 @@ export function editNote(it) {
     e.stopPropagation();
     if (e.key === 'Escape') t.blur();
   };
+  const grow = () => fitNote(el, it) && saveGrown(it);
   t.addEventListener('keydown', key);
+  t.addEventListener('input', grow);
   t.addEventListener(
     'blur',
     () => {
       t.removeEventListener('keydown', key);
+      t.removeEventListener('input', grow);
       t.removeAttribute('contenteditable');
       const text = t.innerText.replace(/\n$/, '');
       if (text !== it.text) setNoteText(it, text);

@@ -2,6 +2,7 @@ import { canEdit } from '../cloud.js';
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, commentsOf, isFrame, isLocked } from '../store.js';
+import { fitNote, saveGrown } from './notefit.js';
 import { sizeLabel } from './sizing.js';
 import { dragMarks } from './press.js';
 
@@ -95,6 +96,7 @@ export function updateEl(el, it) {
       el.style.setProperty('--note', color);
     }
     if (!el._text.isContentEditable && el._text.textContent !== it.text) el._text.textContent = it.text;
+    if (fitNote(el, it)) saveGrown(it);
   }
   if (it.kind === 'image' && el._img.getAttribute('src') !== it.src) el._img.src = it.src;
 }

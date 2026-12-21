@@ -2,6 +2,7 @@ import { isTyping, toast } from '../dom.js';
 import { canEdit } from '../cloud.js';
 import { S, isFrame, isLocked, item, items, select, setPanel } from '../store.js';
 import { commitBoxes, copyAt } from './actions.js';
+import { fitNote } from './notefit.js';
 import { bounds, cam, fit, panBy, refreshStageRect, stageBox, toWorld, wheelDelta, wheelZoomFactor, zoomAt } from './camera.js';
 import { LOCKED, editText, setElement, setElements } from './edit.js';
 import { pickUnder, pressScreen } from './press.js';
@@ -285,6 +286,8 @@ function resize(e, it, handle) {
     it.w = Math.max(handle === 'e' ? 240 : 80, Math.round(from.w + p.x - start.x));
     if (handle === 'se') it.h = it.kind === 'image' && !ev.shiftKey ? Math.round(it.w / ratio) : Math.max(60, Math.round(from.h + p.y - start.y));
     updateEl(el, it);
+    // A note cannot be made smaller than its text.
+    if (it.kind === 'note' && fitNote(el, it)) updateEl(el, it);
   };
 
   track(e, {

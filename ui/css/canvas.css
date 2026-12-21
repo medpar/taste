@@ -205,8 +205,7 @@
   box-shadow: 0 0 0 calc(2px * var(--iz-s)) var(--select), 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 .note-text {
-  height: 100%;
-  overflow: hidden;
+  min-height: 1.4em;
   font-size: 15px;
   line-height: 1.4;
   white-space: pre-wrap;
@@ -214,7 +213,6 @@
   outline: none;
 }
 .note-text[contenteditable] {
-  overflow: auto;
   cursor: text;
   -webkit-user-select: text;
   user-select: text;
