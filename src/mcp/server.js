@@ -1,5 +1,6 @@
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { REPLY_STYLE } from '../core/comments.js';
 import { loadProject } from '../core/project.js';
 import { TasteError } from '../core/util.js';
 import { openRoots } from '../server/daemon.js';
@@ -18,7 +19,7 @@ const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small f
 - Start with taste_status, read taste_guide once per session, then taste_comments for the person's feedback.
 - Read a screen with taste_tree: every element has an @line:offset you pass to the node tools (taste_styles, taste_update_styles, taste_set_text, taste_write, taste_move…). Read exact values with taste_styles or taste_code, never from a screenshot.
 - Write one visual group per call, check it with taste_screenshot, and call taste_finish when you are done.
-- After a change asked for in a comment, mark it with taste_comment_update (action "address"). The person closes comments, never you.
+- After a change asked for in a comment, mark it with taste_comment_update (action "address"). ${REPLY_STYLE} The person closes comments, never you.
 - When the person is reviewing on the canvas, call taste_wait to listen: it returns the comments they send with the Send button. Address them, then wait again.
 - Porting a design to the codebase: read it with taste_code and taste_styles, change the app, then run taste_sync to check the live screens.`;
 

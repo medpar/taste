@@ -4,6 +4,7 @@ import { handoff } from './handoff.js';
 import { icon } from '../icons.js';
 import { S, comment, counts, describe, emit, item, pageBySlug, select } from '../store.js';
 import { STATUS, agentSaid, ago, focusComment, num, ordered, patch } from '../threads.js';
+import { setListed } from './comment-keys.js';
 
 /**
  * The inbox: every comment, filtered by status, place and text, grouped by
@@ -64,8 +65,8 @@ function row(c, takenSet) {
       h(
         'div',
         {},
-        h('div.c-body', {}, c.body),
-        h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ' · with your agent' : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
+        h('div.c-body', {}, c.body || (c.files?.length === 1 ? c.files[0].name : `${c.files?.length || 0} files`)),
+        h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', c.files?.length && c.body ? `${c.files.length} file${c.files.length > 1 ? 's' : ''}` : '', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ' · with your agent' : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
       ),
     ),
     quick,
@@ -124,6 +125,9 @@ export function renderComments(el) {
       : [h('div.empty', {}, ...(qq || scope !== 'all' ? [h('b', {}, 'No comment matches'), 'Clear the search or list every page.'] : [h('b', {}, EMPTY[S.filter][0]), EMPTY[S.filter][1]]))];
     for (const n of nodes) frag.append(n);
     scroller.replaceChildren(frag);
+    setListed(now.map((c) => c.id));
+    // Stepping with the arrow keys keeps the open comment in view.
+    requestAnimationFrame(() => scroller.querySelector('.c-row.is-selected')?.scrollIntoView({ block: 'nearest' }));
   };
   let searchTimer = 0;
   const search = h('input.input', {

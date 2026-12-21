@@ -13,6 +13,7 @@ import { previewSomething } from './canvas/preview.js';
 import { closeComposer } from './canvas/tools.js';
 import { setMeasure } from './canvas/stage.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
+import { commentKey } from './panels/comment-keys.js';
 import { compareKey, openCompare } from './canvas/compare.js';
 import { variationsDialog } from './canvas/variants.js';
 import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
@@ -120,6 +121,7 @@ function down(e) {
     return e.code === 'Digit1' ? fitAll() : fitSelection();
   }
   if (reviewKey(e)) return e.preventDefault();
+  if (commentKey(e)) return e.preventDefault();
 
   if (e.key === '?') return showShortcuts();
   if (k === 'p' && !e.shiftKey) return S.interact ? leaveInteract() : previewSomething();

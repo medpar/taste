@@ -2,6 +2,7 @@ import { api, load } from './api.js';
 import { attempt, h } from './dom.js';
 import { S, describe, item, select, setPage } from './store.js';
 import { revealComment } from './canvas/view.js';
+import { files, linkMentions } from './compose/show.js';
 
 /** What the comment views share: the canvas thread card, the inbox, the review. */
 
@@ -61,8 +62,42 @@ export function focusComment(c) {
   if (it) revealComment(c);
 }
 
+const BULLET = /^\s*[-*•]\s+(.*)$/;
+
+/** A line of a message without its bullet, for one-line previews. */
+export const unbullet = (line = '') => line.replace(BULLET, '$1');
+
+/** A message's text. Lines that start with "- ", "* " or "•" become a list; everything else stays as written. */
+export function prose(text = '') {
+  const lines = text.split('\n');
+  if (!lines.some((l) => BULLET.test(l))) return text;
+  const out = [];
+  let list = null;
+  let para = [];
+  const flush = () => {
+    if (para.length) out.push(h('p', {}, para.join('\n')));
+    para = [];
+  };
+  for (const line of lines) {
+    const m = BULLET.exec(line);
+    if (m) {
+      flush();
+      if (!list) out.push((list = h('ul.th-list')));
+      list.append(h('li', {}, m[1]));
+    } else if (list && /^\s+\S/.test(line)) list.lastChild.append(`\n${line.trim()}`);
+    else {
+      list = null;
+      if (line.trim()) para.push(line);
+      else flush();
+    }
+  }
+  flush();
+  return out;
+}
+
 /** The comment and its replies, oldest first. */
 export function messages(c) {
-  const one = (who, at, text, agent) => h('div.th-msg', { class: agent ? 'by-agent' : '' }, h('div.th-who', {}, h('b', {}, who), at ? h('span', { title: new Date(at).toLocaleString() }, ago(at)) : null), h('div.th-text', {}, text));
-  return [one(WHO[c.author] || c.author || 'You', c.created, c.body, c.author === 'agent'), ...c.thread.map((r) => one(WHO[r.by] || r.by, r.at, r.text, r.by === 'agent'))];
+  const one = (who, at, text, agent, m) =>
+    h('div.th-msg', { class: agent ? 'by-agent' : '' }, h('div.th-who', {}, h('b', {}, who), at ? h('span', { title: new Date(at).toLocaleString() }, ago(at)) : null), text ? linkMentions(h('div.th-text', {}, prose(text)), m.refs) : null, files(m.files));
+  return [one(WHO[c.author] || c.author || 'You', c.created, c.body, c.author === 'agent', c), ...c.thread.map((r) => one(WHO[r.by] || r.by, r.at, r.text, r.by === 'agent', r))];
 }

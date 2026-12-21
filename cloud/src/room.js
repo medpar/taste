@@ -9,6 +9,7 @@ import { toCss } from '../../src/core/tokens/export.js';
 import { allTokens, listSets, tokensVersion } from '../../src/core/tokens/store.js';
 import { TasteError, isInside } from '../../src/core/util.js';
 import { routes } from '../../src/server/api.js';
+import { attachmentHeaders, attachmentPath } from '../../src/core/attachments.js';
 import { serveFrame } from '../../src/server/frames.js';
 import { mimeOf } from '../../src/server/respond.js';
 import { announce } from '../../src/server/watch.js';
@@ -301,6 +302,10 @@ export class Room extends DurableObject {
       return isInside(base, abs) ? abs : null;
     };
     if (rest.startsWith('/file/')) return this.bytes(inside(path.join(project.root, 'pages'), rest.slice(6)) || '/none', versioned, request);
+    if (rest.startsWith('/attachment/')) {
+      const name = decodeURIComponent(rest.slice(12));
+      return this.bytes(attachmentPath(project, name) || '/none', attachmentHeaders(name), request);
+    }
     if (rest.startsWith('/shot/')) return this.bytes(inside(t.shooter.dir(), rest.slice(6)) || '/none', versioned, request);
     if (rest.startsWith('/repo/')) {
       const ok = ASSET.test(rest) && !rest.split('/').some((s) => s.startsWith('.'));

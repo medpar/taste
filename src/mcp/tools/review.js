@@ -12,7 +12,7 @@ const each = (ids, fn) => ids.map(fn).join('\n');
 export const REVIEW = [
   {
     name: 'taste_comments',
-    description: 'Review comments from the person, each with its screen, file line and element. Filters: status (default open), page, item, author, participant, search; sort by page or newest; limit and offset page through. authors=true lists who wrote instead.',
+    description: 'The person\'s review comments: screen, line, element, attached files (images shown), @mentions. Filters: status (default open), page, item, author, participant, search; sort by page or newest; limit, offset. authors=true lists who wrote.',
     inputSchema: obj({
       status: { type: 'string', enum: ['open', 'addressed', 'closed', 'all'] },
       page: PAGE,
@@ -25,7 +25,7 @@ export const REVIEW = [
       offset: num('Skip this many.'),
       authors: bool('List the authors instead.'),
     }),
-    run: (p, a) => (a.authors ? review.authors(p) : review.comments(p, a)),
+    run: (p, a) => (a.authors ? review.authors(p) : review.comments(p, { ...a, images: true })),
   },
   {
     name: 'taste_wait',
@@ -66,7 +66,7 @@ export const REVIEW = [
   {
     name: 'taste_comment_update',
     description: 'After changing a screen: action "address" with what changed (the person then reviews and closes it). "reply" asks or answers without changing status; "reopen" puts an addressed comment back to open. Never close comments yourself.',
-    inputSchema: obj({ ids: strs('Comment ids, such as ["c12"].'), action: { type: 'string', enum: ['address', 'reply', 'reopen'] }, text: str('What you changed, or your reply.') }, ['ids', 'action', 'text']),
+    inputSchema: obj({ ids: strs('Comment ids, such as ["c12"].'), action: { type: 'string', enum: ['address', 'reply', 'reopen'] }, text: str('1-3 short bullets, one per line.') }, ['ids', 'action', 'text']),
     run: (p, a) =>
       a.action === 'address' ? review.address(p, a) : a.action === 'reopen' ? review.setStatus(p, { ids: a.ids, status: 'open', text: a.text, by: 'agent' }) : each(a.ids, (id) => review.reply(p, { id, text: a.text })),
   },

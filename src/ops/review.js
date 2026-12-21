@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { counts, createComment, describeAnchor, digest, getComment, listComments, replyComment, updateComment } from '../core/comments.js';
+import { counts, createComment, describeAnchor, digest, getComment, listComments, replyComment, replyHint, updateComment } from '../core/comments.js';
+import { fileLines, imageFiles, refLines } from '../core/attachments.js';
 import { resolveItem } from '../core/project.js';
 import { designChanges } from '../core/changes.js';
 import { allTokens, listSets } from '../core/tokens/store.js';
@@ -36,7 +37,7 @@ export async function status(project) {
  * Comments, filtered: by status, page, screen, author (who started the
  * thread or anyone who wrote in it), text, newest first, and paged.
  */
-export function comments(project, { status: st = 'open', page, item, author, participant, search, sort = 'page', limit, offset = 0, json } = {}) {
+export function comments(project, { status: st = 'open', page, item, author, participant, search, sort = 'page', limit, offset = 0, json, images = false } = {}) {
   const all = listComments(project);
   let list = st === 'todo' ? all.filter((c) => c.status === 'open') : st === 'all' || !st ? all : all.filter((c) => c.status === st);
   if (page) list = list.filter((c) => c.item?.startsWith(page + '/'));
@@ -52,15 +53,17 @@ export function comments(project, { status: st = 'open', page, item, author, par
   if (limit) list = list.slice(offset, offset + limit);
   if (json) return JSON.stringify(list, null, 2);
   const more = total > offset + list.length ? `\n(${total - offset - list.length} more: pass offset ${offset + list.length})` : '';
-  return digest(project, list, { all }) + more;
+  const text = digest(project, list, { all }) + more;
+  // An agent that can see images gets the pasted screenshots with the text.
+  return images ? { text, images: imageFiles(project, list) } : text;
 }
 
 /** One comment with its whole thread. */
 export function thread(project, { id }) {
   const c = getComment(project, id);
   const where = describeAnchor(c.anchor);
-  const lines = [`${c.id}  ${c.status}  on ${c.item}  by ${c.author}  ${c.created}`, ...(where.trim() ? [`  ${where}`] : []), '', c.body];
-  for (const m of c.thread || []) lines.push('', `${m.by}  ${m.at}${m.status ? `  → ${m.status}` : ''}`, m.text);
+  const lines = [`${c.id}  ${c.status}  on ${c.item}  by ${c.author}  ${c.created}`, ...(where.trim() ? [`  ${where}`] : []), '', c.body, ...fileLines(c.files, ''), ...refLines(c.refs, describeAnchor, '')];
+  for (const m of c.thread || []) lines.push('', `${m.by}  ${m.at}${m.status ? `  → ${m.status}` : ''}`, m.text, ...fileLines(m.files, ''), ...refLines(m.refs, describeAnchor, ''));
   return lines.join('\n');
 }
 
@@ -87,14 +90,14 @@ const each = (ids, fn) => {
 
 /** The agent says a comment is done. The person still has to close it. */
 export function address(project, { ids, text }) {
-  if (!text?.trim()) throw new TasteError('Say what you changed: taste address c12 "made the button secondary".');
+  if (!text?.trim()) throw new TasteError('Say what you changed: taste address c12 "- Made the button secondary".');
   const done = each(ids, (id) => replyComment(project, id, { by: 'agent', text, status: 'addressed' }));
-  return `${done.map((c) => c.id).join(', ')} marked as addressed. Waiting for review.`;
+  return `${done.map((c) => c.id).join(', ')} marked as addressed. Waiting for review.${replyHint(text)}`;
 }
 
 export function reply(project, { id, text, by = 'agent' }) {
   if (!text?.trim()) throw new TasteError('A reply needs some text.');
-  return `Replied on ${replyComment(project, id, { by, text }).id}.`;
+  return `Replied on ${replyComment(project, id, { by, text }).id}.${by === 'agent' ? replyHint(text) : ''}`;
 }
 
 export function setStatus(project, { ids, status: st, text, by = 'you' }) {

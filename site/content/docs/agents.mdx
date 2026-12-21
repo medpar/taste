@@ -93,7 +93,7 @@ works too.
 | --- | --- |
 | `taste_comments`, `taste_comment` | Comments with filters, search and paging; one whole thread. |
 | `taste_changes` | What you changed in the designs since a commit, with a diff of each screen. |
-| `taste_comment_update` | Mark comments addressed with what changed, reply or reopen. Never close. |
+| `taste_comment_update` | Mark comments addressed with a few short bullets on what changed, reply or reopen. Never close. |
 | `taste_wait` | Listen: returns the comments you send from the canvas, as soon as you press Send. |
 | `taste_history` | Earlier versions of a screen; read one or put it back. |
 | `taste_brief` | Read or write a page's brief. |
@@ -112,7 +112,8 @@ works too.
 The agent calls `taste_status` and `taste_comments`, opens
 `taste/pages/app/01-departures.html` at the line each comment names, edits
 it, renders the screen with `taste_screenshot` to check, and calls
-`taste_comment_update` with `address` and a sentence on what changed. Then
+`taste_comment_update` with `address` and one to three short bullets on what
+changed. Then
 you press <kbd>⇧R</kbd>.
 
 To start from what you are looking at, select something on the canvas and

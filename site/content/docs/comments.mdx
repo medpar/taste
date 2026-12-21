@@ -18,13 +18,33 @@ status: butter while open, mint once your agent has addressed it and it waits
 for you, grey when closed. Closed comments are hidden unless the list shows
 them. The pin whose thread is open turns blue.
 
+## Files and mentions
+
+Paste a screenshot, a PDF or any file into a comment box with <kbd>⌘V</kbd>,
+drop it on the box, or pick it with the clip button. Files go up as you add
+them and show under the box; take one off with its <kbd>×</kbd>. They are kept
+in `taste/comments/files/` and show in the thread, images as thumbnails, each
+opening in a new tab. A comment can be just a file.
+
+Type <kbd>@</kbd> to point at something by name: an element of the screen you
+are commenting on, another screen, a page, a reference image or note, a
+component of the kit, a token, or another of your designs. The list narrows as
+you type; <kbd>↑</kbd> <kbd>↓</kbd> move through it and <kbd>Enter</kbd> or
+<kbd>Tab</kbd> picks. In the thread a mention is a link: it takes you to the
+screen, page or element, or opens the component or token in the left panel.
+
+Your agent gets both. `taste comments` lists each file's path, so it opens
+them, and each mention with what it points at: the screen file, the element's
+line, the token. Over the MCP, pasted images come along as images.
+
 ## Threads
 
 Click a pin to open its thread in a popup beside it, clear of the element:
 the comment, then the replies from you and your agent. Adding a comment with
 <kbd>Enter</kbd> leaves just its pin, so you can go on to the next. Click the pin again, press <kbd>Esc</kbd> or click anywhere
 outside the thread to fold it back into its pin; with <kbd>C</kbd> on, a click
-on another element folds it and starts the next comment there. Type a reply and press <kbd>Enter</kbd>
+on another element folds it and starts the next comment there. Type a reply, with files and
+mentions like a comment, and press <kbd>Enter</kbd>
 to send it and fold the thread (<kbd>⇧Enter</kbd> for a new line); <kbd>Enter</kbd> with
 nothing typed just folds it. A reply to a closed comment opens it again. When the agent has addressed it, the
 thread asks you to **Close** it, if the change is right, or **Reopen** it,
@@ -41,6 +61,21 @@ without opening it, and a closed one reopens the same way. Closing a comment
 keeps the list on the tab you are on. Under **To review**, **Close all**
 closes every comment listed, when you have already checked the changes;
 <kbd>⌘Z</kbd> reopens them for review.
+
+### Going through them from the keyboard
+
+With a comment open, or the focus in the Comments tab, the keys work on the
+list as it is filtered:
+
+| Do | Key |
+| --- | --- |
+| Next, previous comment | <kbd>↓</kbd> <kbd>↑</kbd> or <kbd>J</kbd> <kbd>K</kbd> |
+| First, last | <kbd>Home</kbd> <kbd>End</kbd> |
+| Reply | <kbd>Enter</kbd> |
+| Reopen with a note | <kbd>R</kbd> |
+| Close it and go to the next | <kbd>E</kbd> |
+| Before and after, once your agent changed it | <kbd>B</kbd> |
+| Find in comments | <kbd>/</kbd> |
 
 ## In a shared project
 
@@ -92,18 +127,26 @@ reply, then the comments still open; click one to jump to it.
 | Close: the change is right | <kbd>Enter</kbd> |
 | Reopen with a note | <kbd>R</kbd>, type, <kbd>Enter</kbd> |
 | See the screen before and after | <kbd>B</kbd> |
-| Next, previous | <kbd>J</kbd> <kbd>K</kbd> or the arrow keys |
+| Next, previous | <kbd>↓</kbd> <kbd>↑</kbd> or <kbd>J</kbd> <kbd>K</kbd> |
 | Leave | <kbd>Esc</kbd> |
 
 **Close all** at the foot accepts everything left at once, when you have
 already looked.
+
+## Agent replies
+
+Taste asks agents to answer a comment in one to three short bullets, a few
+plain words each, about what you will see: no preamble and no file or token
+names unless you ask. Lines that start with `- ` show as a list in the
+thread. When a reply runs long, the agent is told so and keeps the next ones
+short.
 
 ## From the terminal
 
 ```bash
 taste comments                       # open comments with file, line and element
 taste comments --status addressed
-taste address c3 "Used the secondary button style"
+taste address c3 "- Used the secondary button style"
 taste reply c3 "Which one, the ghost or the outline?"
 taste close c3                       # what you would do in review
 taste reopen c3 "Still too loud on mobile"

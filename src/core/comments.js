@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { FILES_DIR, cleanFiles, cleanRefs, fileLines, refLines, removeAttachments } from './attachments.js';
 import { itemPath, kindOf } from './project.js';
 import { TasteError, exists, mkdirp, now, readJSON, writeJSON } from './util.js';
 
@@ -16,6 +17,13 @@ const file = (project, id) => path.join(dir(project), `${id}.json`);
 
 const commentCache = new Map(); // abs -> {mtimeMs, size, value}
 const cloneComment = (c) => ({ ...c, anchor: c.anchor ? { ...c.anchor } : {}, thread: Array.isArray(c.thread) ? c.thread.map((r) => ({ ...r })) : [] });
+
+/** Files and mentions go on a comment or a reply only when there are some. */
+const extras = (files, refs) => {
+  const f = cleanFiles(files);
+  const r = cleanRefs(refs);
+  return { ...(f.length ? { files: f } : {}), ...(r.length ? { refs: r } : {}) };
+};
 
 function readCommentRaw(abs) {
   let st;
@@ -73,8 +81,9 @@ const normalizeId = (id) => {
   return `c${+m[1]}`;
 };
 
-export function createComment(project, { item, anchor = {}, body, author = 'you' }) {
-  if (!body?.trim()) throw new TasteError('A comment needs some text.');
+export function createComment(project, { item, anchor = {}, body = '', author = 'you', files, refs }) {
+  const more = extras(files, refs);
+  if (!body?.trim() && !more.files) throw new TasteError('A comment needs some text.');
   const d = dir(project);
   mkdirp(d);
   let max = 0;
@@ -86,7 +95,7 @@ export function createComment(project, { item, anchor = {}, body, author = 'you'
     }
   }
   const n = max + 1;
-  const c = { id: `c${n}`, n, status: 'open', item, anchor, body: body.trim(), author, created: now(), updated: now(), thread: [] };
+  const c = { id: `c${n}`, n, status: 'open', item, anchor, body: (body || '').trim(), ...more, author, created: now(), updated: now(), thread: [] };
   writeJSON(file(project, c.id), c);
   return c;
 }
@@ -98,10 +107,11 @@ function save(project, c) {
 }
 
 /** Adds a reply. `status` moves the comment at the same time, which is how an agent marks it addressed. */
-export function replyComment(project, id, { by = 'agent', text = '', status } = {}) {
+export function replyComment(project, id, { by = 'agent', text = '', status, files, refs } = {}) {
   const c = getComment(project, id);
   if (status && !STATUSES.includes(status)) throw new TasteError(`Unknown status "${status}". Use one of: ${STATUSES.join(', ')}.`);
-  if (text.trim()) c.thread.push({ by, at: now(), text: text.trim() });
+  const more = extras(files, refs);
+  if (text.trim() || more.files) c.thread.push({ by, at: now(), text: text.trim(), ...more });
   if (status) c.status = status;
   return save(project, c);
 }
@@ -119,8 +129,33 @@ export function updateComment(project, id, patch) {
 
 export function deleteComment(project, id) {
   const abs = file(project, normalizeId(id));
+  const c = readJSON(abs, false);
+  if (c) removeAttachments(project, c);
   commentCache.delete(abs);
   fs.rmSync(abs, { force: true });
+}
+
+/** Removes files pasted into a comment box that was never sent, once they are a day old. */
+export function sweepFiles(project, maxAge = 86400000) {
+  const d = path.join(project.root, FILES_DIR);
+  let names;
+  try {
+    names = fs.readdirSync(d);
+  } catch {
+    return 0;
+  }
+  const used = new Set();
+  for (const c of listComments(project)) for (const f of [...(c.files || []), ...c.thread.flatMap((r) => r.files || [])]) used.add(f.path.split('/').pop());
+  let n = 0;
+  for (const name of names) {
+    if (used.has(name) || name.startsWith('.')) continue;
+    try {
+      if (Date.now() - fs.statSync(path.join(d, name)).mtimeMs < maxAge) continue;
+      fs.rmSync(path.join(d, name), { force: true });
+      n++;
+    } catch {}
+  }
+  return n;
 }
 
 export const counts = (comments) => {
@@ -167,6 +202,21 @@ export function describeAnchor(a = {}) {
   return s;
 }
 
+/**
+ * How an agent words a reply. The person reads it in a small card on the
+ * canvas, between other things, so it is a few short lines, not a report.
+ */
+export const REPLY_STYLE = 'Reply in 1 to 3 short bullets ("- " lines), a few plain words each, about what the person will see. No preamble, no recap of the comment, no file or token names unless asked.';
+
+/** A nudge when a reply is longer than REPLY_STYLE asks, or '' when it is short. */
+export function replyHint(text = '') {
+  const t = text.trim();
+  const words = t ? t.split(/\s+/).length : 0;
+  const lines = t.split('\n').filter((l) => l.trim());
+  if (words <= 40 && lines.length <= 4 && lines.every((l) => l.length <= 100)) return '';
+  return ` That reply is long (${words} words). Keep the next ones to 1 to 3 short bullets, a few words each.`;
+}
+
 /** The compact text an agent reads. One block per comment, nothing it does not need. */
 export function digest(project, comments, { all = [] } = {}) {
   const k = counts(all.length ? all : comments);
@@ -176,10 +226,15 @@ export function digest(project, comments, { all = [] } = {}) {
     const line = currentLine(project, c, lineCache);
     const where = `taste/pages/${c.item}${line ? ':' + line : ''}`;
     lines.push('', `${c.id} [${c.status}] ${where}  ${describeAnchor(c.anchor)}`.trimEnd());
-    lines.push(...c.body.split('\n').map((l) => '  ' + l));
+    if (c.body) lines.push(...c.body.split('\n').map((l) => '  ' + l));
+    lines.push(...fileLines(c.files), ...refLines(c.refs, describeAnchor));
     if (c.anchor?.selector && !c.anchor.line) lines.push(`  selector: ${c.anchor.selector}`);
-    for (const r of c.thread) lines.push(`  > ${r.by}: ${r.text.replace(/\n/g, '\n    ')}`);
+    for (const r of c.thread) {
+      lines.push(`  > ${r.by}: ${r.text.replace(/\n/g, '\n    ')}`.trimEnd());
+      lines.push(...fileLines(r.files, '    '), ...refLines(r.refs, describeAnchor, '    '));
+    }
   }
-  if (comments.length) lines.push('', 'After a change: taste address <id> "what you changed". Only the person closes a comment.');
+  if (comments.some((c) => c.files || c.thread.some((r) => r.files))) lines.push('', 'Files are what the person attached: open each one before you change anything. An @ names a screen, element or token they mean.');
+  if (comments.length) lines.push('', 'After a change: taste address <id> "- what changed", 1 to 3 short bullets. Only the person closes a comment.');
   return lines.join('\n');
 }

@@ -204,11 +204,22 @@ a default export.
   "id": "c12", "n": 12, "status": "open",
   "item": "workspace/01-home.tsx",
   "anchor": { "selector": "#root > div > button", "tag": "button", "text": "New evaluation", "line": 7, "layer": "Label", "component": "Button", "classes": "btn primary", "rect": [1285, 112, 93, 20] },
-  "body": "Make it quieter",
+  "body": "Make it quieter, like @Berth settings",
+  "files": [{ "path": "comments/files/shot-mxx560bub5e4.png", "name": "shot.png", "type": "image/png", "size": 51234 }],
+  "refs": [{ "kind": "screen", "label": "Berth settings", "id": "app/02-berth-settings.html" }],
   "author": "you", "created": "2026-12-19T14:13:49.959Z", "updated": "2026-12-19T14:13:49.959Z",
   "thread": [{ "by": "agent", "text": "Ghost style now", "at": "2026-12-19T15:00:00.000Z" }]
 }
 ```
+
+`files` and `refs` are optional, on the comment and on each reply. A file is
+in `taste/comments/files/`, `path` relative to `taste/`; a comment with a file
+may have an empty `body`. Files of a comment go with it when it is deleted;
+files pasted into a box that was never sent go after a day. A ref is what an
+`@label` in the text points at, by `kind`: `screen` and `reference` (`id` is
+the item), `page` (`id` is its slug), `element` (`item`, and an `anchor` like
+a comment's), `component` (`id` is its name, `file` in `taste/kit/`), `token`
+(`id` is the custom property) or `canvas` (`id` is another design's folder).
 
 `status` moves `open` → `addressed` (set by the agent, with a note in the
 thread) → `closed` (set by the person in review), or back to `open` with a

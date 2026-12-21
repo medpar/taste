@@ -82,6 +82,12 @@ const GROUPS = [
     'Comments and versions',
     [
       ['Review what your agent changed', '⇧R'],
+      ['Next, previous comment', '↓ ↑ J K', 'with a comment open, or in the Comments tab'],
+      ['First, last comment', 'Home End'],
+      ['Reply, reopen with a note', '↵ R'],
+      ['Close and go to the next', 'E'],
+      ['Before and after', 'B', 'once your agent changed it'],
+      ['Find in comments', '/'],
       ['History of a screen', '⇧H'],
       ['Variations of a screen', '⇧V'],
       ['Sync live screens', '⇧S'],

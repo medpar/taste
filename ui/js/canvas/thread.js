@@ -8,6 +8,7 @@ import { pinPoint } from './items.js';
 import { rectsOf, stageEl } from './stage.js';
 import { sendComments } from '../panels/handoff.js';
 import { decideCurrent, reviewing, reviewStep, stopReview } from '../panels/review.js';
+import { composer, keep } from '../compose/index.js';
 
 /**
  * The thread a comment pin opens on the canvas: the comment, the replies from
@@ -19,6 +20,7 @@ import { decideCurrent, reviewing, reviewStep, stopReview } from '../panels/revi
 let card = null;
 let shown = null; // {id, updated, reopen} on screen
 let draft = '';
+let kept = keep(); // the reply's files and mentions, kept while the card redraws
 let reopen = false; // the reply box reopens the comment (R in a review)
 let cardSize = { w: 300, h: 160 };
 let pinWidth = 22;
@@ -32,6 +34,7 @@ export function focusReply(reopening = false) {
 }
 
 export function closeThread() {
+  card?._close?.();
   card?.remove();
   card = null;
   shown = null;
@@ -66,21 +69,24 @@ function verdict(c, send) {
 function build(c) {
   const placeholder = reopen ? 'What is still wrong? ↵ reopens it' : c.status === 'open' ? 'Reply' : c.status === 'closed' ? 'Reply to reopen it' : 'Reply, or say what is still wrong';
   const text = h('textarea.textarea', { rows: 1, placeholder, 'aria-label': 'Reply', value: draft });
+  const cx = composer(text, { screen: () => c.item, kept });
   const grow = () => {
     text.style.height = 'auto';
     text.style.height = `${Math.min(text.scrollHeight, 140)}px`;
   };
-  const send = (status) => {
-    const reply = text.value.trim();
-    if (!reply && !status) return text.focus();
+  const send = async (status) => {
+    if (!text.value.trim() && !cx.hasFiles && !status) return text.focus();
+    const { body: reply, files, refs } = await cx.value();
     draft = '';
     text.value = '';
+    cx.reset();
     reopen = false;
     // A reply to a closed comment means it is not done: it opens again.
     if (!status && c.status === 'closed') status = 'open';
     // In a review a decision moves on to the next comment.
-    if (status && reviewing(c.id)) return decideCurrent(status, reply);
-    return patch([c.id], { ...(reply ? { reply } : {}), ...(status ? { status } : {}) });
+    if (status && reviewing(c.id)) return decideCurrent(status, reply, { files, refs });
+    if (!reply && !files && !status) return;
+    return patch([c.id], { ...(reply ? { reply } : {}), ...(files ? { files } : {}), ...(refs ? { refs } : {}), ...(status ? { status } : {}) });
   };
   text.addEventListener('input', () => ((draft = text.value), grow()));
   text.addEventListener('keydown', (e) => {
@@ -90,7 +96,7 @@ function build(c) {
       e.preventDefault();
       // In a review a reply stays on the card; elsewhere Enter sends what you wrote and closes the card.
       if (reviewing(c.id)) return send(reopen ? 'open' : undefined);
-      if (text.value.trim()) send(reopen ? 'open' : undefined);
+      if (text.value.trim() || cx.hasFiles) send(reopen ? 'open' : undefined);
       close();
     }
     else if (e.key === 'Escape') text.value || reopen ? ((text.value = draft = ''), (reopen = false), (text.placeholder = 'Reply'), grow(), text.blur()) : close();
@@ -115,8 +121,10 @@ function build(c) {
     ),
     body,
     verdict(c, send),
-    h('div.th-reply', {}, text, h('button.icon-btn.th-send', { title: 'Reply  ↵', 'aria-label': 'Send reply', onclick: () => send() }, icon('send'))),
+    h('div.th-reply', {}, h('div.th-box', {}, text, cx.tray), cx.button(), h('button.icon-btn.th-send', { title: 'Reply  ↵', 'aria-label': 'Send reply', onclick: () => send() }, icon('send'))),
   );
+  cx.listen(el);
+  el._close = cx.close;
   requestAnimationFrame(() => {
     body.scrollTop = body.scrollHeight;
     grow();
@@ -176,8 +184,13 @@ function sync() {
   if (shown?.id === c.id && shown.updated === c.updated && shown.review === !!S.review && card) return;
   if (shown?.id && shown.id !== c.id) reopen = false;
   const typing = card?.contains(document.activeElement);
-  if (shown?.id !== c.id) draft = '';
+  if (shown?.id !== c.id) {
+    draft = '';
+    kept.files.reset();
+    kept = keep();
+  }
   const next = build(c);
+  card?._close?.();
   if (card) card.replaceWith(next);
   else stageEl().append(next);
   card = next;
@@ -194,6 +207,8 @@ function sync() {
     measureCard();
     placeThread();
   }, 260);
+  // Attached images grow the card as they load.
+  for (const img of card.querySelectorAll('.th-files img')) if (!img.complete) img.addEventListener('load', () => (measureCard(), placeThread()), { once: true });
 }
 
 export function initThread() {

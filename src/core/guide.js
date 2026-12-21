@@ -33,14 +33,16 @@ cannot do.
 | \`pages/<page>/layout.json\` | Positions on the canvas. The canvas owns it; leave it alone. |
 | \`kit/\` | Shared components for JSX screens. Import them as ${kitImport}. |
 | \`tokens/*.tokens.json\` | Design tokens. Change them with \`taste tokens set\`, not by hand. |
-| \`comments/cN.json\` | Review comments, one file each. |
+| \`comments/cN.json\` | Review comments, one file each. Files attached to them are in \`comments/files/\`. |
 | \`styles/*.css\` | CSS captured from the app. Generated and large: never open it. |
 ${design}
 
 ## The loop
 
 1. \`taste comments\` lists the open comments. Each gives the screen file, the
-   line, and the element it is attached to.
+   line, and the element it is attached to. A \`file:\` line is something the
+   person attached (a screenshot, a spec): open it. An \`@Name →\` line says
+   what a mention in the text points at.
 2. Read the screen. \`taste tool tree '{"items":["<item>"]}'\` prints its layer
    tree; every element of the file carries an \`@line:offset\` that names it
    for the node tools. Elements without one are drawn by a kit component.
@@ -53,7 +55,12 @@ ${design}
    moving on. \`taste shot <item> --selector "@12:340"\` shoots one element, and
    \`taste_styles\` gives an element's computed styles with the tokens its
    values match.
-5. \`taste address <id> "what you changed"\` marks the comment for review.
+5. \`taste address <id> "- what changed"\` marks the comment for review.
+   The person reads your reply in a small card, so keep it to 1 to 3 short
+   bullets, one per line, a few plain words each, about what they will see:
+   no preamble, no recap of the comment, no file or token names unless they
+   ask. Example: "- Pages sit in a narrower column" and "- Removed the
+   descriptions under titles", on two lines.
    Never close a comment yourself. The person closes it in review, or reopens
    it with a note that you will find in \`taste comments\`.
 6. Listen for more: run \`taste wait\` in the background (or call
@@ -134,7 +141,7 @@ ${sourceLines}
 taste status                      pages, screens, comment counts
 taste comments [--status all]     the comment digest
 taste changes [--since ref]       design edits since a commit, with diffs
-taste address <id> "note"         mark a comment as done, with what changed
+taste address <id> "- note"       mark a comment as done: 1 to 3 short bullets
 taste wait                        listen: returns the comments the person sends
 taste reply <id> "text"           ask or answer without changing the status
 taste comment <item> "text"       leave a question for the person on a screen
@@ -160,7 +167,7 @@ guide is written again.
 }
 
 export function agentPrompt(project) {
-  return `Read taste/AGENTS.md, then run \`taste comments\` and address every open comment on the ${project.name} canvas. Check each change with \`taste shot\` before you mark it with \`taste address <id> "what changed"\`. Then run \`taste wait\` in the background: it returns the next comments I send from the canvas. Address those the same way and wait again.`;
+  return `Read taste/AGENTS.md, then run \`taste comments\` and address every open comment on the ${project.name} canvas. Check each change with \`taste shot\` before you mark it with \`taste address <id> "- what changed"\`, in 1 to 3 short bullets. Then run \`taste wait\` in the background: it returns the next comments I send from the canvas. Address those the same way and wait again.`;
 }
 
 export const ROOT_POINTER = `

@@ -124,6 +124,14 @@ export async function upload(file, { page: slug, x, y, w, h }) {
   return data;
 }
 
+/** Stores a file pasted or dropped on a comment; the comment then carries the record this returns. */
+export async function attachFile(file) {
+  const r = await fetch(`/api/comments/files?${new URLSearchParams({ name: file.name || '' })}`, { method: 'POST', headers: { ...who(), 'content-type': file.type || 'application/octet-stream' }, body: file });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'The file did not upload.');
+  return data;
+}
+
 let selTimer = null;
 /** Tells the server what is selected, so `taste selection` can answer an agent. */
 export function publishSelection() {

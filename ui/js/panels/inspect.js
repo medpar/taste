@@ -16,6 +16,7 @@ import { interact } from '../canvas/view.js';
 import { styleBlock } from './style.js';
 import { alignElements, distributeElements, group, lockItems, toggleHidden, toggleLock } from '../canvas/arrange.js';
 import { removePicked } from '../canvas/structure.js';
+import { composer } from '../compose/index.js';
 
 /** What is selected: its file, its size, what can be done with it, and the element picked inside it. */
 
@@ -184,15 +185,18 @@ export function focusComment() {
 function elementBlock(it, el) {
   const a = el.anchor;
   const where = `taste/pages/${it.id}${a.line ? ':' + a.line : ''}`;
-  const text = h('textarea.textarea.i-comment', { rows: 2, placeholder: 'Comment on this element', 'aria-label': 'Comment on this element' });
+  const text = h('textarea.textarea.i-comment', { rows: 2, placeholder: 'Comment on this element. @ to mention', 'aria-label': 'Comment on this element' });
+  const cx = composer(text, { screen: () => it.id });
   const send = async () => {
-    const body = text.value.trim();
-    if (!body) return text.focus();
+    if (!text.value.trim() && !cx.hasFiles) return text.focus();
+    const extra = await cx.value();
     const anchor = { ...a, rect: el.rect };
-    const c = await attempt(() => api('POST', '/api/comments', { item: it.id, anchor, body }));
+    const post = () => api('POST', '/api/comments', { item: it.id, anchor, ...extra });
+    const c = await attempt(post);
     if (!c) return;
-    record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: () => api('POST', '/api/comments', { item: it.id, anchor, body }) });
+    record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: post });
     text.value = '';
+    cx.reset();
     text.blur();
     await load().catch(() => {});
     // Enter adds the comment and that is all: no thread card opens.
@@ -217,10 +221,12 @@ function elementBlock(it, el) {
       h('button.i-path.mono', { title: 'Copy location', onclick: () => copy(where, 'Location copied') }, where),
       a.component ? line('Component', a.component) : null,
       text,
+      cx.tray,
       h(
         'div.i-actions',
         {},
         h('button.btn.btn-solid', { onclick: send }, 'Add comment'),
+        cx.button(),
         editableText && !isLocked(it) ? h('button.btn.btn-line', { onclick: editPickedText, title: 'Retype it on the canvas  ↵' }, 'Edit text') : null,
         h(
           'button.btn.btn-line',

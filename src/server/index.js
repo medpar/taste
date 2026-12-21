@@ -11,6 +11,8 @@ import { handleApi, handleEvents } from './api.js';
 import { ensureSync } from './background.js';
 import { register, unregister } from './daemon.js';
 import { remember } from '../core/home.js';
+import { attachmentHeaders, attachmentPath } from '../core/attachments.js';
+import { sweepFiles } from '../core/comments.js';
 import { handleHome, isHomePath } from './home.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
 import { notFound, send, sendBody, sendFile, sendFiles } from './respond.js';
@@ -98,6 +100,10 @@ async function handle(ctx, req, res) {
     const abs = path.join(ctx.project.root, 'pages', p.slice(6));
     return isInside(path.join(ctx.project.root, 'pages'), abs) ? sendFile(req, res, abs, versioned) : notFound(res);
   }
+  if (p.startsWith('/attachment/')) {
+    const abs = attachmentPath(ctx.project, p.slice(12));
+    return abs ? sendFile(req, res, abs, attachmentHeaders(abs)) : notFound(res);
+  }
   if (p.startsWith('/shot/')) {
     const abs = path.join(ctx.shooter.dir(), p.slice(6));
     return isInside(ctx.shooter.dir(), abs) ? sendFile(req, res, abs, versioned) : notFound(res);
@@ -125,6 +131,8 @@ async function handle(ctx, req, res) {
  */
 export async function startServer(opts) {
   const ctx = { project: opts.project, opts, clients: new Set(), selection: null, port: 0, sseBeat: null };
+  // Files pasted into comment boxes that were never sent go after a day.
+  setTimeout(() => sweepFiles(ctx.project), 5000).unref?.();
   ctx.emit = (evt) => {
     if (!ctx.clients.size) return;
     const line = `data: ${JSON.stringify(evt)}\n\n`;

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
+import { saveAttachment } from '../core/attachments.js';
 import { sendToAgent } from '../core/handoff.js';
 import { listVersions, restoreVersion } from '../core/versions.js';
 import { keepVariant, makeVariants } from '../core/variants.js';
@@ -14,12 +15,12 @@ import { lockPage, orderPages, removePage, renamePage, restorePage } from '../co
 import { duplicateElement, insertElement, moveElements, removeElement, removeElements, swapElements, unwrapElement, wrapElements } from '../core/elements.js';
 import { editElement, editElements, restoreFile } from '../core/source.js';
 import { patchLayout, readLayout, tidy } from '../core/layout.js';
-import { isFrame, itemPath, kindOf, liveTarget, resolveItem } from '../core/project.js';
+import { CONFIG, DIR, HOME, isFrame, itemPath, kindOf, liveTarget, resolveItem } from '../core/project.js';
 import { FORMATS, exportTokens } from '../core/tokens/export.js';
 import { lintTokens } from '../core/tokens/lint.js';
 import { allTokens, importTokens, listSets, removeToken, setToken, tokensVersion } from '../core/tokens/store.js';
 import { renameToken, tokenUses } from '../core/tokens/rename.js';
-import { TasteError, writeFile } from '../core/util.js';
+import { TasteError, exists, readJSON, writeFile } from '../core/util.js';
 import { nodeRoutes } from './api-nodes.js';
 import { shareRoutes } from './share-routes.js';
 import { readBody, readJson, sendJson, text } from './respond.js';
@@ -90,12 +91,20 @@ export const routes = {
 
   'POST /api/comments': async (ctx, req) => createComment(ctx.project, await readJson(req)),
   'PATCH /api/comments': async (ctx, req) => {
-    const { ids = [], status, reply, body, by = 'you' } = await readJson(req);
+    const { ids = [], status, reply, body, by = 'you', files, refs } = await readJson(req);
     return ids.map((id) => {
-      if (reply) return replyComment(ctx.project, id, { by, text: reply, status });
+      if (reply || files?.length) return replyComment(ctx.project, id, { by, text: reply || '', status, files, refs });
       return updateComment(ctx.project, id, { status, body });
     });
   },
+  // A file pasted or dropped on a comment: stored first, then named by the comment that carries it.
+  'POST /api/comments/files': async (ctx, req, url) => saveAttachment(ctx.project, { name: url.searchParams.get('name') || '', type: req.headers['content-type'], data: await readBody(req) }),
+  // Other designs on this computer, for @mentions in a comment.
+  'GET /api/canvases': (ctx) => ({
+    canvases: Object.keys(readJSON(path.join(HOME, 'projects.json'), {}) || {})
+      .filter((repo) => repo !== ctx.project.repo && exists(path.join(repo, DIR, CONFIG)))
+      .map((repo) => ({ id: repo, name: readJSON(path.join(repo, DIR, CONFIG), {})?.name || path.basename(repo) })),
+  }),
   'POST /api/variants': async (ctx, req) => {
     const b = await readJson(req);
     return { made: makeVariants(ctx.project, resolveItem(ctx.project, b.item || '').id, { labels: b.labels || [], count: b.count }) };

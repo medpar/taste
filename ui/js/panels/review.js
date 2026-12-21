@@ -1,6 +1,6 @@
 import { h, toast } from '../dom.js';
 import { S, comment, emit, select } from '../store.js';
-import { agentSaid, askedAt, focusComment, num, patch } from '../threads.js';
+import { agentSaid, askedAt, focusComment, num, patch, unbullet } from '../threads.js';
 import { openCompare } from '../canvas/compare.js';
 import { focusReply } from '../canvas/thread.js';
 
@@ -76,9 +76,9 @@ export function reviewTo(id) {
 }
 
 /** A decision from the thread on the canvas: close, or reopen with a note. Then on to the next. */
-export function decideCurrent(status, note = '') {
+export function decideCurrent(status, note = '', { files, refs } = {}) {
   const text = note.trim();
-  return decide([current().id], { status, ...(text ? { reply: text } : {}) });
+  return decide([current().id], { status, ...(text ? { reply: text } : {}), ...(files ? { files } : {}), ...(refs ? { refs } : {}) });
 }
 
 /** Keys while a review is running. Returns true when the key was used. */
@@ -99,7 +99,7 @@ const STATE = { closed: 'Closed', open: 'Reopened' };
 
 function row(q, i, r) {
   const said = agentSaid(q);
-  const first = (t) => t.split('\n')[0];
+  const first = (t) => unbullet(t.split('\n').find((l) => l.trim()) || '');
   return h(
     'button.q-row',
     { class: i === r.i ? 'is-current' : '', 'aria-current': i === r.i ? 'true' : null, onclick: () => go(i) },
@@ -123,6 +123,8 @@ export function renderReview() {
   const toReview = rows.filter(([q]) => r.first.has(q.id));
   const open = rows.filter(([q]) => !r.first.has(q.id));
   const section = (title, list) => (list.length ? [h('div.c-group-head', {}, h('span', {}, title), h('small', {}, String(list.length))), list.map(([q, i]) => row(q, i, r))] : null);
+  // Stepping keeps the current comment in view in the list.
+  requestAnimationFrame(() => document.querySelector('.review .q-row.is-current')?.scrollIntoView({ block: 'nearest' }));
   return h(
     'div.review',
     {},
@@ -143,7 +145,7 @@ export function renderReview() {
           [['↵'], 'Close'],
           [['R'], 'Reopen with a note'],
           [['B'], 'Before and after'],
-          [['J', 'K'], 'Next, previous'],
+          [['↓', '↑'], 'Next, previous (J K)'],
         ].map(([keys, what]) => [h('dt', {}, keys.map((k) => h('kbd', {}, k))), h('dd', {}, what)]),
       ),
       waiting.length > 1 ? h('button.btn.btn-line', { onclick: () => decide(waiting.map(([q]) => q.id), { status: 'closed' }) }, `Close all ${waiting.length}`) : null,

@@ -233,6 +233,20 @@
   -webkit-user-select: text;
   user-select: text;
 }
+/* An agent's reply is a few bullets: a short list, not a report. */
+.th-text p,
+.th-list {
+  margin: 0;
+}
+.th-text > * + * {
+  margin-top: 4px;
+}
+.th-list {
+  padding-left: 16px;
+}
+.th-list li + li {
+  margin-top: 2px;
+}
 /* What the comment asks of you: the agent's change to accept or reopen. */
 .th-verdict {
   display: grid;

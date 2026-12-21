@@ -23,6 +23,8 @@ const MIME = {
   '.otf': 'font/otf',
   '.md': 'text/markdown; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.pdf': 'application/pdf',
 };
 
 const COMPRESSIBLE = /^(?:text\/|application\/json|image\/svg\+xml)/;

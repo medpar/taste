@@ -11,6 +11,7 @@ import { keepLive, setHover, stageEl } from './stage.js';
 import { center, editNote, setHint } from './view.js';
 import { autoSend, sendComments } from '../panels/handoff.js';
 import { stopReview } from '../panels/review.js';
+import { composer as wireComposer } from '../compose/index.js';
 
 /** The tools that add things: comments on elements, sticky notes, pasted and dropped reference images. */
 
@@ -136,6 +137,7 @@ export function initTools() {
 
 export function closeComposer() {
   if (!composer) return false;
+  composer._close?.();
   composer.remove();
   composer = null;
   setHover(null);
@@ -145,16 +147,24 @@ export function closeComposer() {
 function openComposer(e, it, target) {
   const stage = stageEl();
   const box = stage.getBoundingClientRect();
-  const text = h('textarea.textarea', { rows: 3, placeholder: 'What should change?', 'aria-label': 'Comment' });
+  const text = h('textarea.textarea', { rows: 3, placeholder: 'What should change? @ to mention', 'aria-label': 'Comment' });
   const label = h('div.composer-target', {}, it.title);
-  const mine = (composer = h('div.composer', {}, label, text));
+  const cx = wireComposer(text, { screen: () => it.id });
+  const mine = (composer = h('div.composer', {}, label, text, cx.tray));
+  cx.listen(mine);
+  mine._close = cx.close;
+  let sending = false;
   const send = async () => {
-    const body = text.value.trim();
-    if (!body) return text.focus();
+    if (sending) return;
+    if (!text.value.trim() && !cx.hasFiles) return text.focus();
+    sending = true;
+    const extra = await cx.value().finally(() => (sending = false));
+    if (!extra.body && !extra.files) return text.focus();
     await target.ready;
-    const c = await attempt(() => api('POST', '/api/comments', { item: it.id, anchor: target.anchor, body }));
+    const post = () => api('POST', '/api/comments', { item: it.id, anchor: target.anchor, ...extra });
+    const c = await attempt(post);
     if (!c) return;
-    record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: () => api('POST', '/api/comments', { item: it.id, anchor: target.anchor, body }) });
+    record({ label: 'comment', undo: () => api('DELETE', '/api/comments', { ids: [c.id] }), redo: post });
     if (composer === mine) closeComposer();
     if (autoSend()) sendComments([c.id]);
     await load().catch(() => {});
@@ -170,7 +180,7 @@ function openComposer(e, it, target) {
       send();
     } else if (ev.key === 'Escape') closeComposer();
   });
-  mine.append(h('div.composer-foot', {}, h('span', {}, 'Enter to add'), h('button.btn.btn-solid', { onclick: send }, 'Add comment')));
+  mine.append(h('div.composer-foot', {}, h('span', {}, 'Enter to add'), h('div.composer-act', {}, cx.button(), h('button.btn.btn-solid', { onclick: send }, 'Add comment'))));
   stage.append(mine);
   const x = Math.min(e.clientX - box.left + 14, box.width - mine.offsetWidth - 12);
   const y = Math.min(e.clientY - box.top + 14, box.height - mine.offsetHeight - 12);

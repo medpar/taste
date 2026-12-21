@@ -6,7 +6,7 @@
  */
 
 const ON_THE_OWNERS_COMPUTER = new Set(['POST /api/shot', 'POST /api/inspect', 'POST /api/export', 'POST /api/sync', 'POST /api/fork', 'POST /api/reveal', 'POST /api/variants']);
-const COMMENTING = new Set(['POST /api/comments', 'PATCH /api/comments', 'DELETE /api/comments', 'PUT /api/selection', 'POST /api/handoff']);
+const COMMENTING = new Set(['POST /api/comments', 'POST /api/comments/files', 'PATCH /api/comments', 'DELETE /api/comments', 'PUT /api/selection', 'POST /api/handoff']);
 
 /** Why `role` may not call `route`, or null when it may. */
 export function denied(role, route) {

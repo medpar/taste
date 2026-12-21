@@ -94,6 +94,9 @@ rectangles and text; duplicate, reorder and delete; undo anything.
   searchable list, switch every screen between light and dark, and rename a
   token everywhere it is used. Export CSS, Tailwind v4, DTCG and a
   `DESIGN.md`. Check contrast and drift.
+- **Comments that carry context.** Paste a screenshot or drop a file into a
+  comment, and `@` a screen, element, page, component or token so your agent
+  knows exactly what you mean.
 - **Moodboards.** Paste images and notes next to the screens they are about;
   your agent reads them with `taste refs`.
 - **Your designs.** The Mac app opens on every project you worked on, with
@@ -181,7 +184,7 @@ The CLI and the MCP server cover what a file cannot do.
 
 ```
 taste comments                 open comments with file, line and element
-taste address c3 "what changed"
+taste address c3 "- what changed"
 taste changes [--since ref]    design edits since a commit, with a diff of each screen
 taste history <item>           earlier versions of a screen; print or restore one
 taste variant <item> "label"   variations of a screen, one per direction, below it

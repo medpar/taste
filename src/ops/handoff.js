@@ -1,4 +1,5 @@
-import { digest, listComments } from '../core/comments.js';
+import { imageFiles } from '../core/attachments.js';
+import { REPLY_STYLE, digest, listComments } from '../core/comments.js';
 import { sendToAgent, waitForHandoff } from '../core/handoff.js';
 import { TasteError } from '../core/util.js';
 import { readBrief } from '../core/briefs.js';
@@ -17,8 +18,10 @@ function report(project, h, { mcp }) {
   }
   // The digest ends with its own reminder; the one below says the same and how to keep listening.
   if (sent.length) lines.push('', digest(project, sent, { all }).replace(/\n\nAfter a change:[^\n]*$/, ''));
-  lines.push('', mcp ? 'Make the changes, check each with taste_screenshot, mark it with taste_comment_update (action "address"), then call taste_wait again for the next ones.' : 'Make the changes, check each with `taste shot`, mark it with `taste address <id> "what changed"`, then run `taste wait` again for the next ones.');
-  return lines.join('\n');
+  lines.push('', mcp ? 'Make the changes, check each with taste_screenshot, mark it with taste_comment_update (action "address"), then call taste_wait again for the next ones.' : 'Make the changes, check each with `taste shot`, mark it with `taste address <id> "- what changed"`, then run `taste wait` again for the next ones.', REPLY_STYLE);
+  // Through the MCP, pasted screenshots come along as images.
+  const images = mcp ? imageFiles(project, sent) : [];
+  return images.length ? { text: lines.join('\n'), images } : lines.join('\n');
 }
 
 /** `taste wait`: listens for the person to press Send on the canvas, prints what they sent, and exits. */
