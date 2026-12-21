@@ -6,6 +6,8 @@
  * person sees the project under Shared with you.
  */
 
+import { sendInvite } from './invite.js';
+
 const ROLES = new Set(['edit', 'comment']);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,19 +42,35 @@ export async function accessView(room) {
   return { mode: a.mode, members: emails.map((email) => ({ email, role: a.members[email], ...(known[email] || {}) })) };
 }
 
-/** PUT /sync/access from the owner's Taste: `{mode, add: [{email, role}], remove: [email]}`. */
-export async function setAccess(room, b = {}) {
+/**
+ * PUT /sync/access from the owner's Taste: `{mode, add: [{email, role}], remove: [email]}`.
+ * Each email that was not on the list gets the invitation by mail; the answer
+ * says in `mail` how that went: `[{email, ok, reason?}]`.
+ */
+export async function setAccess(room, b = {}, origin = '') {
   const a = accessOf(room);
+  const fresh = [];
   if (b.mode === 'link' || b.mode === 'invited') a.mode = b.mode;
   for (const m of Array.isArray(b.add) ? b.add.slice(0, 100) : []) {
     const email = String(m?.email || '').trim().toLowerCase();
     if (!EMAIL.test(email) || email.length > 200) throw Object.assign(new Error(`"${email}" is not an email address.`), { status: 400 });
+    if (!a.members[email]) fresh.push(email);
     a.members[email] = ROLES.has(m.role) ? m.role : 'comment';
   }
   for (const e of Array.isArray(b.remove) ? b.remove : []) delete a.members[String(e).toLowerCase()];
   room.setMeta('access', a);
   await index(room);
-  return accessView(room);
+  const view = await accessView(room);
+  const about = room.meta('about') || {};
+  const keys = room.meta('keys') || {};
+  if (origin && a.mode === 'invited' && fresh.length && about.room) {
+    view.mail = await Promise.all(fresh.map(async (email) => {
+      const role = a.members[email];
+      const r = await sendInvite(room.env, { to: email, role, project: about.name, owner: about.owner, link: `/s/${about.room}${keys[role]}/`, origin });
+      return { email, ...r };
+    }));
+  }
+  return view;
 }
 
 /** Tells the accounts index who may open this room, and with which link. */

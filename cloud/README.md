@@ -37,6 +37,20 @@ npx wrangler secret put ACCESS_AUD    # the application's Audience tag
 The steps, with the dashboard's names:
 [Sign in with one-time codes](https://medpar.github.io/taste/docs/sharing/#sign-in-with-one-time-codes).
 
+### Invitation emails
+
+Inviting someone emails them the link, through Cloudflare Email Sending (the
+`EMAIL` binding in `wrangler.toml`). In the dashboard, under Compute › Email
+Service, onboard your domain, then set the sender:
+
+```bash
+npx wrangler secret put MAIL_FROM   # e.g. taste@example.com, on that domain
+```
+
+The free plan only sends to addresses verified in your account; Workers Paid
+sends to anyone. When an email fails, the invite still saves and the Share
+dialog says why.
+
 ### Locking it down
 
 ```bash

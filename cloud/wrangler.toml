@@ -30,6 +30,12 @@ class_name = "Room"
 name = "ACCOUNTS"
 class_name = "Accounts"
 
+# Sends the invitation emails (Cloudflare Email Sending). Without it, or
+# before the domain is onboarded, invites still save and the Share dialog
+# says the email was not sent.
+[[send_email]]
+name = "EMAIL"
+
 # Requests a minute from one address: signing in and sharing, then the rest.
 # A canvas loads about a hundred files when it opens.
 [[ratelimits]]

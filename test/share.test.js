@@ -103,3 +103,23 @@ test('cloud memfs tracks monotonic inodes, indexed directories, and clean rename
   assert.equal(memfs.existsSync(`${prefix}/taste/pages/app`), false);
   assert.deepEqual(memfs.readdirSync(`${prefix}/taste/pages`), []);
 });
+
+test('inviting someone emails them the link once, and says when the email fails', async () => {
+  const { setAccess } = await import('../cloud/src/members.js');
+  const sent = [];
+  const meta = { about: { room: 'r1', name: 'Shop', owner: 'Mario' }, keys: { edit: 'EEE', comment: 'CCC' }, access: { mode: 'invited', members: {} } };
+  const room = {
+    meta: (k) => meta[k],
+    setMeta: (k, v) => (meta[k] = v),
+    env: { ACCOUNTS: { idFromName: () => 'a', get: () => ({ names: async () => ({}), index: async () => {} }) }, EMAIL: { send: async (m) => (m.to === 'bad@x.com' ? Promise.reject(Object.assign(new Error('no'), { code: 'E_RECIPIENT_PLAN_RESTRICTED' })) : sent.push(m)) } },
+  };
+  const out = await setAccess(room, { add: [{ email: 'Alonso@X.com', role: 'edit' }, { email: 'bad@x.com', role: 'comment' }] }, 'https://relay.test');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'alonso@x.com');
+  assert.match(sent[0].text, /https:\/\/relay\.test\/s\/r1EEE\//);
+  assert.deepEqual(out.mail.map((m) => [m.email, m.ok]), [['alonso@x.com', true], ['bad@x.com', false]]);
+  assert.match(out.mail[1].reason, /verified/);
+  // Changing a role is not a new invite: no second email.
+  assert.equal((await setAccess(room, { add: [{ email: 'alonso@x.com', role: 'comment' }] }, 'https://relay.test')).mail, undefined);
+  assert.equal(sent.length, 1);
+});

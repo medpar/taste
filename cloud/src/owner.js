@@ -92,7 +92,7 @@ export async function ownerHttp(room, request, rest, url) {
     else if (rest === '/sync/done') return json(uploadDone(room));
     else if (rest === '/sync/keys') return json(await rotate(room, await request.json()));
     else if (rest === '/sync/access' && request.method === 'GET') return json(await accessView(room));
-    else if (rest === '/sync/access' && request.method === 'PUT') return json(await setAccess(room, await request.json()));
+    else if (rest === '/sync/access' && request.method === 'PUT') return json(await setAccess(room, await request.json(), url.origin));
     else if (rest === '/sync/room' && request.method === 'DELETE') return json(await destroy(room));
     else return text('Not found', 404);
   } catch (e) {

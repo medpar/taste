@@ -20,10 +20,11 @@ export function accessBox(signedIn) {
   const box = h('div.access', {}, h('p.access-note', {}, 'Loading who can open the links…'));
   let state = null;
   let more = false; // after an invite, the email field is ready for the next one
+  let note = null; // how the invitation emails went, until the next change
 
   const save = async (patch) => {
     const r = await attempt(() => api('PUT', '/api/share/access', patch));
-    if (r) (state = r), draw();
+    if (r) (note = r.mail?.length ? r.mail : null), (state = r), draw();
   };
 
   function draw() {
@@ -64,6 +65,7 @@ export function accessBox(signedIn) {
       invited
         ? [
             h('p.access-note', {}, 'People sign in with the email you invite to open the project, whichever link they use. It shows under Shared with you in their Taste.'),
+            note ? h('div.access-mail', { role: 'status' }, note.map((m) => h('p.access-note', {}, m.ok ? `Invitation sent to ${m.email}.` : `Invited ${m.email}, but the email was not sent: ${m.reason} Send them the link yourself.`))) : null,
             h('div.access-invite', {}, email, roleSelect(role, (r) => (role = r), 'What they may do'), h('button.btn.btn-solid', { onclick: invite }, 'Invite')),
             people.length ? h('div.access-people', {}, people) : null,
           ]

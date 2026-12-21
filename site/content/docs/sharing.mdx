@@ -57,6 +57,13 @@ Under the links, **Who can open the links** has two choices:
   what you chose for them. Others see that the project is not shared with
   them.
 
+Each new invite also sends the person an email with the link. If it cannot be
+sent, the person is still invited and the dialog says why, so you can send them
+the link yourself. On your own relay the email goes through Cloudflare Email
+Sending: onboard your domain in the Cloudflare dashboard, set `MAIL_FROM` to an
+address on it, and note that the free plan only sends to addresses you verified
+in your account (Workers Paid sends to anyone).
+
 Inviting needs you to be [signed in](#accounts). You can change someone's
 role or remove them at any time; removing them closes the project for them at
 once.
