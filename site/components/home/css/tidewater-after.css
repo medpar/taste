@@ -1,0 +1,25 @@
+/* What the agents change on the wall. Each edit is transform and opacity, so a board repaints in one frame. */
+.tw-box :is(.tw-row, .tw-prow em, .tw-crew div, .tw-slip) { transition: transform 700ms var(--ease-move), opacity 400ms ease; }
+.tw-old, .tw-new { transition: opacity 380ms ease; }
+.tw-line { transition: stroke-dashoffset 1200ms var(--ease-move) 150ms; }
+
+/* Departures: the late boat goes first and says so */
+[data-after] .tw-row[data-boat='late'] { transform: translateY(-5.4em); color: var(--tw-warn); font-weight: 640; }
+[data-after] .tw-table .tw-row:nth-child(2):not([data-boat]),
+[data-after] .tw-table .tw-row:nth-child(3):not([data-boat]) { transform: translateY(2.7em); }
+[data-after] .tw-old .tw-row { transform: none !important; }
+
+/* Berths and tides: a table becomes a picture */
+[data-after] .tw-old { opacity: 0; }
+[data-after] .tw-new { opacity: 1; }
+.tw-slip { transform: translateY(1.4em); }
+[data-after] .tw-slip { transform: none; transition-delay: calc(var(--i) * 45ms); }
+[data-after] .tw-line { stroke-dashoffset: 0; }
+
+/* Crews: who is free */
+[data-after] .tw-crew div:not([data-free]) { opacity: .34; }
+[data-after] .tw-crew div[data-free] { transform: translateY(-.35em); border-color: var(--tw-ok); }
+[data-after] .tw-crew div[data-free] span { color: var(--tw-ok); font-weight: 600; }
+
+/* Phone: times you can read from the quay */
+[data-after] .tw-prow em { transform: scale(1.85); font-weight: 640; letter-spacing: -.02em; }

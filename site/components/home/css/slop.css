@@ -1,0 +1,63 @@
+/* The generated page. Everything it is made of is what the review removes. */
+.slop { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 2.8cqh, 26px); padding: 20px; text-align: center; color: #fff; font-family: Inter, var(--ui); container-type: size; pointer-events: none; }
+.slop > * { position: relative; opacity: 0; }
+.slop > [data-on='true'] { opacity: 1; }
+.slop-pill { padding: 7px 16px; border-radius: 99px; background: rgb(255 255 255 / .18); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); font-size: 14px; font-weight: 500; }
+.slop-title { display: grid; max-width: 13em; font-size: min(7cqw, 13cqh, 88px); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
+.slop-title > span { grid-area: 1 / 1; background: linear-gradient(90deg, #fff 20%, #fbc2eb 60%, #a6e3ff); background-clip: text; -webkit-text-fill-color: transparent; transition: opacity 600ms ease; }
+.slop-title .slop-violet { background-image: linear-gradient(90deg, #667eea, #a855f7 50%, #ec4899); opacity: 0; }
+.slop-text { max-width: 38em; font-size: clamp(15px, 1.75cqw, 21px); line-height: 1.55; }
+.slop-text, .slop-pill, .slop-buttons, .slop-cards { transition: color 600ms ease; }
+.slop-buttons { display: flex; gap: 14px; }
+.slop-buttons span { padding: 14px 30px; border-radius: 99px; font-weight: 600; font-size: 16px; background: linear-gradient(90deg, #ff6ec4, #7873f5); box-shadow: 0 12px 34px -8px rgb(120 60 220 / .7); color: #fff; }
+.slop-buttons span + span { background: rgb(255 255 255 / .16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5); color: inherit; }
+.slop-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: min(100%, 940px); margin-top: 1cqh; }
+.slop-cards div { display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: 20px; background: rgb(255 255 255 / .16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28), 0 20px 40px -20px rgb(60 20 120 / .5); text-align: left; font-size: 14px; line-height: 1.5; }
+.slop-cards b { font-size: 26px; line-height: 1; }
+.slop-cards strong { font-size: 17px; }
+
+/* The gradient is gone and the rest of it is still here */
+.slop[data-plain] { color: #4c3d78; }
+.dark .slop[data-plain] { color: #cfc3f5; }
+.slop[data-plain] .slop-white { opacity: 0; }
+.slop[data-plain] .slop-violet { opacity: 1; }
+.slop[data-plain] .slop-pill { background: #f1e9ff; color: #7c3aed; }
+.slop[data-plain] .slop-buttons span + span { box-shadow: inset 0 0 0 1px #c4b5fd; }
+.slop[data-plain] .slop-cards div { background: #f8f5ff; color: #4c3d78; box-shadow: inset 0 0 0 1px #e6dbff, 0 20px 40px -20px rgb(60 20 120 / .35); }
+
+/* How each part leaves */
+.slop-pick { position: absolute; inset: -2px -8px; background: color-mix(in srgb, var(--select) 34%, transparent); opacity: 0; transform: scaleX(0); transform-origin: 0 50%; }
+[data-slop][data-on='false'] .slop-pick { opacity: 1; transform: none; transition: transform 240ms var(--ease-out); }
+.slop-title, .slop-text { transition: opacity 60ms linear, color 600ms ease; }
+.slop-title[data-on='false'], .slop-text[data-on='false'] { transition-delay: 250ms, 0s; }
+.slop-pill, .slop-buttons { transition: opacity 220ms ease, transform 320ms var(--ease-out), filter 220ms ease, color 600ms ease; }
+.slop-pill[data-on='false'] { transform: translateY(-14px) scale(.9); filter: blur(3px); }
+.slop-buttons[data-on='false'] { transform: translateX(-26cqw) scale(.94); filter: blur(4px); }
+.slop > .slop-cards { opacity: 1; }
+.slop-cards div { transition: opacity 320ms ease, transform 560ms cubic-bezier(.5, 0, .75, .3), color 600ms ease, background-color 600ms ease; }
+.slop-cards[data-on='false'] div { opacity: 0; transform: translateY(40cqh) rotate(7deg); }
+.slop-cards[data-on='false'] div:nth-child(2) { transform: translateY(46cqh) rotate(-5deg); transition-delay: 60ms; }
+.slop-cards[data-on='false'] div:nth-child(3) { transform: translateY(38cqh) rotate(11deg); transition-delay: 120ms; }
+
+/* Before the script runs, the server's finished markup has to look like the start of the review */
+html[data-hero='slop'] .board-main .slop, html[data-hero='slop'] .board-main .slop * { transition: none !important; }
+html[data-hero='slop'] .board-main .slop { color: #fff; }
+html[data-hero='slop'] .board-main .slop > *, html[data-hero='slop'] .board-main .slop-cards div { opacity: 1; transform: none; filter: none; }
+html[data-hero='slop'] .board-main .slop-white { opacity: 1; }
+html[data-hero='slop'] .board-main :is(.slop-violet, .slop-pick) { opacity: 0; }
+html[data-hero='slop'] .board-main .slop-pill { background: rgb(255 255 255 / .18); color: #fff; }
+html[data-hero='slop'] .board-main .slop-cards div { background: rgb(255 255 255 / .16); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28), 0 20px 40px -20px rgb(60 20 120 / .5); }
+
+/* The copy on the canvas keeps its gradient */
+.at-slop .sheet { background: linear-gradient(135deg, #667eea, #764ba2 55%, #c084fc); }
+
+@media (max-width: 899px) {
+  .slop-title { font-size: min(11cqw, 8cqh); }
+  .slop-text { font-size: 15px; }
+  .slop-buttons span { padding: 12px 20px; font-size: 14px; }
+  .slop-cards { gap: 10px; }
+  .slop-cards div { padding: 14px; border-radius: 16px; font-size: 12px; }
+  .slop-cards strong { font-size: 13px; line-height: 1.25; }
+  .slop-cards span { display: none; }
+  .slop-pill { font-size: 12px; }
+}

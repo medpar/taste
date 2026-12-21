@@ -1,0 +1,76 @@
+/* The home page. The page is a canvas: grey ground, white sheets, quiet chrome, one accent. */
+.home {
+  --ground: #e7e8ea; --sheet: #fff; --chrome: #fbfbfb; --chrome-2: #eff0f2;
+  --ink: #17191c; --ink-2: #555a61; --ink-3: #6b7077; --edge: rgb(20 22 26 / .1); --edge-2: rgb(20 22 26 / .2);
+  --select: #2468f2; --on-select: #fff; --accent: #2468f2; --on-accent: #fff; --sticky: #fff1a8; --sticky-ink: #3a3420;
+  --open: #fcefc7; --open-ink: #6e5312; --done: #d4efde; --done-ink: #1c6640; --add: #e2f5e9; --cut: #fbe6e4; --cut-ink: #9a2f25;
+  --radius: 8px; --type: 1; --space: 1;
+  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-move: cubic-bezier(.77, 0, .175, 1); --ease-panel: cubic-bezier(.32, .72, 0, 1);
+  --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --color-fd-background: var(--ground); --fd-layout-width: 100%;
+  background: var(--ground); color: var(--ink);
+  overflow-x: clip;
+}
+.dark .home {
+  --ground: #19191b; --sheet: #222326; --chrome: #252628; --chrome-2: #303135;
+  --ink: #ececee; --ink-2: #aaaeb4; --ink-3: #8f949b; --edge: rgb(255 255 255 / .1); --edge-2: rgb(255 255 255 / .2);
+  --select: #5a92ff; --on-select: #0b1220; --accent: #5a92ff; --on-accent: #0b1220; --sticky: #e9d987;
+  --open: #4a4026; --open-ink: #f2d892; --done: #213f2d; --done-ink: #a2e0bb; --add: #1d3527; --cut: #41262a; --cut-ink: #f0a8a0;
+}
+body:has(.home) { background: #e7e8ea; }
+.dark body:has(.home) { background: #19191b; }
+.home ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.home :focus-visible { outline: 2px solid var(--select); outline-offset: 3px; border-radius: 4px; }
+
+/* Type. One family, set large and tight; the app's own font only inside the app's own chrome. */
+.home h2 { font-size: calc(clamp(2.1rem, 1.2rem + 3.1vw, 4rem) * var(--type)); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; }
+.home h3 { font-size: calc(1.125rem * var(--type)); line-height: 1.35; letter-spacing: -.012em; font-weight: 650; }
+.home .lead { max-width: 34em; font-size: calc(clamp(1.0625rem, 1rem + .3vw, 1.25rem) * var(--type)); line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.home .part { width: min(100% - 40px, 1320px); margin-inline: auto; padding-block: calc(clamp(72px, 11vw, 150px) * var(--space)); }
+.home .part-head { display: grid; gap: calc(20px * var(--space)); margin-bottom: calc(clamp(32px, 4.5vw, 60px) * var(--space)); }
+@media (min-width: 900px) {
+  .home .part-head { grid-template-columns: 7fr 5fr; align-items: end; column-gap: 48px; }
+}
+
+/* Boards */
+.board { position: relative; }
+.board-label { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; gap: 8px; padding-bottom: 7px; font: 500 12px/1.35 var(--ui); color: var(--ink-2); white-space: nowrap; transform-origin: 0 100%; }
+.board-label span { overflow: hidden; text-overflow: ellipsis; }
+.board-label i { font-style: normal; color: var(--ink-3); }
+.sheet { position: relative; height: 100%; overflow: hidden; background: var(--sheet); border-radius: calc(var(--radius) * .5); box-shadow: 0 0 0 1px var(--edge); }
+
+/* Buttons */
+.home .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px;
+  border-radius: var(--radius); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--edge-2); color: var(--ink);
+  font-size: calc(1rem * var(--type)); font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, opacity 140ms ease;
+}
+.home .btn-main { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.home .btn-small { min-height: 32px; padding: 0 12px; border-radius: 6px; font: 550 13px/1 var(--ui); }
+.home .btn:active { transform: scale(.97); }
+.home .btn:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .home .btn:hover { background: var(--chrome-2); }
+  .home .btn-main:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+}
+
+/* A command to copy */
+.cmd { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; border-radius: var(--radius); background: var(--chrome-2); }
+.cmd code { min-width: 0; padding: 0 4px 0 16px; overflow-x: auto; scrollbar-width: none; font: 500 .875rem/1.5 var(--mono); white-space: nowrap; }
+.cmd button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink-2); cursor: pointer; border-radius: var(--radius); }
+.cmd button:active .cmd-icons { transform: scale(.9); }
+.cmd-icons { display: grid; transition: transform 140ms var(--ease-out); }
+.cmd-icons svg { grid-area: 1 / 1; transition: opacity 160ms ease, transform 160ms var(--ease-out); }
+.cmd-icons svg:last-child, .cmd [data-state='copied'] svg:first-child { opacity: 0; transform: scale(.8); }
+.cmd [data-state='copied'] svg:last-child { opacity: 1; transform: none; color: var(--done-ink); }
+
+/* Comment pins */
+.home .pin { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 12px 12px 12px 3px; background: var(--open); color: var(--open-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--open-ink) 30%, transparent); font: 600 12px/1 var(--ui); }
+.home .pin[data-state='done'] { background: var(--done); color: var(--done-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--done-ink) 30%, transparent); }
+
+/* Less motion, unless the reader turned it on for this page (motion.ts) */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='on']) .home *, html:not([data-motion='on']) .home *::before, html:not([data-motion='on']) .home *::after { animation: none !important; transition: none !important; }
+}

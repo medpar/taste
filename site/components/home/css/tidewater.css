@@ -1,0 +1,66 @@
+/* The Tidewater screens. One em is a share of the container's width, so a screen is the same at any size. */
+.home {
+  --tw-surface: #fff; --tw-surface-2: #f2f4f5; --tw-ink: #14181c; --tw-ink-2: #5c6670; --tw-ink-3: #a3acb5;
+  --tw-line: #e6e9ec; --tw-line-2: #cfd5da; --tw-accent: #0b5f6a; --tw-on: #fff; --tw-ok: #1f8a4c; --tw-warn: #b06c00;
+}
+.dark .home {
+  --tw-surface: #111518; --tw-surface-2: #1b2125; --tw-ink: #e8ecef; --tw-ink-2: #9aa5af; --tw-ink-3: #5f6a74;
+  --tw-line: #252c31; --tw-line-2: #353e45; --tw-accent: #2fa3b0; --tw-on: #06262a; --tw-ok: #3fbf74; --tw-warn: #e5a53a;
+}
+.home .tw-box { container-type: inline-size; overflow: hidden; }
+.home .tw {
+  font: 400 calc(100cqw / var(--tw-cols, 52))/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  color: var(--tw-ink); background: var(--tw-surface); font-variant-numeric: tabular-nums; letter-spacing: 0; text-align: left;
+}
+.tw b, .tw strong { font-weight: 640; }
+.tw i, .tw em { font-style: normal; }
+.tw-shell { display: grid; grid-template-columns: 10em 1fr; height: 100%; min-height: 33em; }
+.tw-nav { display: flex; flex-direction: column; gap: .15em; padding: 1.6em .9em; border-right: .08em solid var(--tw-line); }
+.tw-nav b { padding: 0 .55em 1.2em; font-size: 1.08em; }
+.tw-nav span { padding: .45em .6em; border-radius: .4em; color: var(--tw-ink-2); }
+.tw-nav [data-on] { background: var(--tw-surface-2); color: var(--tw-ink); }
+.tw-main { display: flex; flex-direction: column; gap: 1.7em; padding: 2em 2.4em; min-width: 0; }
+.tw-head { display: flex; justify-content: space-between; align-items: end; gap: 1em; }
+.tw-head strong { display: block; font-size: 1.65em; line-height: 1.25; letter-spacing: -.02em; }
+.tw-head span { color: var(--tw-ink-2); }
+.tw .tw-btn { align-self: end; padding: .5em 1em; border-radius: .42em; background: var(--tw-accent); color: var(--tw-on); font-weight: 560; white-space: nowrap; }
+.tw-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-block: .08em solid var(--tw-line); }
+.tw-stats div { padding: 1em 0; }
+.tw-stats div + div { padding-left: 1.4em; border-left: .08em solid var(--tw-line); }
+.tw-stats b { display: block; font-size: 1.85em; line-height: 1.25; letter-spacing: -.02em; }
+.tw-stats span { color: var(--tw-ink-2); }
+.tw-row { display: grid; grid-template-columns: 1.1fr .9fr 1.1fr 1.7fr .7fr; align-items: center; height: 2.7em; border-bottom: .08em solid var(--tw-line); background: var(--tw-surface); }
+.tw-row-3 { grid-template-columns: 1fr 1.6fr .6fr; }
+.tw-row span { white-space: nowrap; }
+.tw-row > :last-child { text-align: right; }
+.tw-th { color: var(--tw-ink-2); border-color: var(--tw-line-2); height: 2.2em; }
+.tw-state::before { content: ''; display: inline-block; width: .52em; height: .52em; margin-right: .5em; border-radius: 50%; background: var(--tw-ink-3); }
+.tw-state[data-state='ok']::before { background: var(--tw-ok); }
+.tw-state[data-state='late']::before { background: var(--tw-warn); }
+.tw-crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: .9em; }
+.tw-crew div { display: flex; flex-direction: column; padding: .9em; border: .08em solid var(--tw-line); border-radius: .5em; }
+.tw-crew i { display: grid; place-items: center; width: 2.6em; height: 2.6em; margin-bottom: .7em; border-radius: 50%; background: var(--tw-surface-2); color: var(--tw-ink-2); font-weight: 600; }
+.tw-crew b, .tw-crew span { font-size: .92em; white-space: nowrap; }
+.tw-crew span { color: var(--tw-ink-2); }
+.tw-swap { display: grid; flex: 1; }
+.tw-swap > * { grid-area: 1 / 1; min-width: 0; }
+.tw-new { opacity: 0; }
+.tw-map { position: relative; display: flex; align-items: end; justify-content: space-between; height: 19em; padding: 0 1em 2.2em; background: color-mix(in srgb, var(--tw-accent) 9%, var(--tw-surface)); border-radius: .5em; }
+.tw-quay { position: absolute; inset: auto 0 0; height: 1.6em; border-radius: 0 0 .5em .5em; background: var(--tw-line-2); }
+.tw-slip { display: flex; flex-direction: column; align-items: center; gap: .3em; width: 5.2em; font-size: .92em; white-space: nowrap; }
+.tw-slip svg { width: 3.4em; fill: var(--tw-accent); }
+.tw-slip[data-free] svg { fill: none; stroke: var(--tw-ink-3); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.tw-slip span:first-child { color: var(--tw-ink-2); }
+.tw-tide { position: relative; height: 16em; margin-top: 1.5em; }
+.tw-tide svg { position: absolute; inset: 0; width: 100%; height: 88%; overflow: visible; }
+.tw-sea { fill: color-mix(in srgb, var(--tw-accent) 13%, transparent); }
+.tw-line { fill: none; stroke: var(--tw-accent); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.tw-tide span { position: absolute; transform: translateX(-50%); color: var(--tw-ink-2); white-space: nowrap; }
+.tw-tide span b { color: var(--tw-ink); }
+.tw-phone { --tw-cols: 24; display: flex; flex-direction: column; height: 100%; padding: 2.6em 1.3em 1.2em; }
+.tw-phone strong { font-size: 1.7em; line-height: 1.2; letter-spacing: -.02em; }
+.tw-phone > span { margin-bottom: 1.2em; color: var(--tw-ink-2); }
+.tw-prow { display: flex; justify-content: space-between; align-items: center; height: 4.6em; border-bottom: .08em solid var(--tw-line); }
+.tw-prow div { display: flex; flex-direction: column; }
+.tw-prow span { font-size: .88em; color: var(--tw-ink-2); }
+.tw-prow em { transform-origin: 100% 50%; }

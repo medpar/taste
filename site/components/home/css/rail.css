@@ -1,0 +1,49 @@
+/* The app's comment panel. Docked right on a wide screen, a strip along the bottom on a narrow one. */
+.rail { --rail-side: right; position: absolute; right: 0; top: 0; bottom: 0; width: var(--rail-w); display: flex; flex-direction: column; background: var(--chrome); box-shadow: -1px 0 0 var(--edge); font: 400 13px/1.45 var(--ui); }
+.rail header { display: flex; justify-content: space-between; padding: 16px 16px 6px; }
+.rail strong { font-weight: 600; }
+.rail header span, .rail-intro { color: var(--ink-2); }
+.rail-intro { padding: 0 16px 12px; text-wrap: pretty; }
+.rail > ol { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--edge); scrollbar-width: thin; }
+.rail > ol > li { border-bottom: 1px solid var(--edge); transition: opacity 260ms ease, transform 360ms var(--ease-out); }
+.rail > ol > li[data-seen='false'] { opacity: 0; transform: translateY(-8px); visibility: hidden; }
+.rail > ol button { display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; width: 100%; padding: 11px 16px 4px; text-align: left; cursor: pointer; }
+.rail > ol button:focus-visible { outline-offset: -3px; }
+.rail .pin { grid-row: span 2; }
+.rail-say { font-weight: 550; }
+.rail-on { color: var(--ink-3); font-size: 12px; }
+.rail li[data-state='work'] .rail-on { color: var(--select); }
+.rail > ol ul { padding: 0 16px 11px 50px; color: var(--ink-2); opacity: 0; transition: opacity 260ms ease 120ms; }
+.rail > ol ul[data-on='true'] { opacity: 1; }
+.rail > ol ul li { position: relative; }
+.rail > ol ul li::before { content: ''; position: absolute; left: -11px; top: .62em; width: 4px; height: 4px; border-radius: 50%; background: var(--done-ink); }
+.rail footer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--edge); }
+@media (hover: hover) and (pointer: fine) {
+  .rail > ol > li:hover { background: var(--chrome-2); }
+}
+@media (max-height: 800px) and (min-width: 900px) {
+  .rail-intro { display: none; }
+  .rail > ol ul li + li { display: none; }
+}
+
+@media (max-width: 899px) {
+  .rail { --rail-side: bottom; top: auto; left: 0; width: auto; height: var(--strip); display: grid; grid-template: auto 1fr / 1fr auto; box-shadow: 0 -1px 0 var(--edge); }
+  .rail header { grid-area: 1 / 1; padding: 12px 16px 0; justify-content: start; gap: 10px; }
+  .rail-intro { display: none; }
+  .rail footer { grid-area: 1 / 2; padding: 9px 12px 0; border: 0; }
+  .rail > ol { grid-area: 2 / 1 / 3 / 3; position: relative; display: flex; gap: 6px; padding: 10px 16px; border: 0; overflow: visible; }
+  .rail > ol > li { border: 0; }
+  .rail > ol > li:hover { background: none; }
+  .rail > ol button { display: block; width: auto; padding: 0; }
+  .rail > ol button::after { content: ''; position: absolute; width: 44px; height: 44px; margin: -34px 0 0 -10px; }
+  .rail .pin { transition: transform 200ms var(--ease-out); }
+  .rail > ol > li[data-current='true'] .pin { transform: scale(1.18); }
+  /* Only the current comment is written out, under the row of pins */
+  .rail-say, .rail > ol ul { position: absolute; left: 16px; right: 16px; opacity: 0; pointer-events: none; }
+  .rail-say { top: 46px; font-size: 14px; }
+  .rail-on { display: none; }
+  .rail > ol ul { top: 66px; padding: 0; display: flex; gap: 0 14px; white-space: nowrap; overflow: hidden; }
+  .rail > ol > li[data-current='false'] ul { visibility: hidden; }
+  .rail > ol ul li::before { display: none; }
+  .rail > ol > li[data-current='true'] .rail-say, .rail > ol > li[data-current='true'] ul[data-on='true'] { opacity: 1; }
+}
