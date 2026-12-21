@@ -62,6 +62,38 @@ test('the dashboard server answers only this machine and its own pages', async (
   assert.equal((await fetch(`${ctx.url}/home/cover?repo=${encodeURIComponent(a.repo)}&id=../../taste.json`)).status, 404);
 });
 
+test('archives, forgets and deletes several designs at once', async (t) => {
+  const a = tempProject(t);
+  const b = tempProject(t);
+  const c = tempProject(t);
+  for (const p of [a, b, c]) home.remember(p.repo);
+  const ctx = await startHome({ port: 0 });
+  t.after(() => ctx.close());
+  const call = (method, body) => fetch(`${ctx.url}/api/home/designs`, { method, headers: { 'content-type': 'application/json', origin: ctx.url }, body: JSON.stringify(body) });
+  const listed = () => home.designs().map((d) => d.repo);
+
+  assert.equal((await call('PATCH', { repos: [a.repo, b.repo], archived: true })).status, 200);
+  const archived = new Set(home.designs().filter((d) => d.archived).map((d) => d.repo));
+  assert.deepEqual([a, b, c].map((p) => archived.has(p.repo)), [true, true, false]);
+
+  // One unknown folder stops the whole request before anything changes.
+  assert.equal((await call('DELETE', { repos: [a.repo, '/nowhere'], trash: true })).status, 400);
+  assert.ok(fs.existsSync(a.root));
+  assert.ok(listed().includes(a.repo));
+
+  // A folder already gone only leaves the list.
+  fs.rmSync(b.root, { recursive: true });
+  const res = await (await call('DELETE', { repos: [a.repo, b.repo], trash: true })).json();
+  assert.equal(res.trash.length, 2);
+  assert.ok(fs.existsSync(path.join(res.trash[0], 'taste.json')));
+  assert.equal(res.trash[1], null);
+  assert.ok(!fs.existsSync(a.root));
+
+  assert.equal((await call('DELETE', { repos: [c.repo] })).status, 200);
+  assert.ok(fs.existsSync(c.root));
+  for (const p of [a, b, c]) assert.ok(!listed().includes(p.repo));
+});
+
 test('keeps one row of tabs for every canvas, across projects', async (t) => {
   const tabs = await import('../src/core/tabs.js');
   const a = tempProject(t);

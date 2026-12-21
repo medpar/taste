@@ -1,7 +1,10 @@
 import { attempt, dialog, h, mount, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { initTips } from '../tips.js';
-import { api, cards, openDesign, rows } from './designs.js';
+import { api } from './api.js';
+import { cards, openDesign, rows } from './designs.js';
+import { chosen, pickBar, removePicked } from './bulk.js';
+import { initPick, picking, showing } from './select.js';
 import { isNative, post } from './native.js';
 import { settings } from './settings.js';
 import { accountButton, refreshShared, sharedView } from './account.js';
@@ -111,15 +114,28 @@ function empty(archive) {
   );
 }
 
+let shown = []; // the designs on screen, which the picking bar acts on
+
+/** The list's header, or the picking bar in its place while designs are picked. */
+function listHead() {
+  const archive = view() === 'archive';
+  return picking() ? pickBar(shown, load, archive) : head(archive ? 'Archive' : 'Recents', archive ? 'view' : true);
+}
+
 function renderMain() {
   const main = document.getElementById('main');
   const v = view();
+  shown = [];
+  if (v === 'settings' || v === 'shared') showing(shown);
+  main.classList.toggle('is-picking', false);
   if (v === 'settings') return mount(main, head('Settings', false), h('div.home-body', {}, settings(state, render)));
   if (v === 'shared') return mount(main, head('Shared with you', false), h('div.home-body', {}, sharedView(render)));
   const q = state.query.trim().toLowerCase();
-  const list = state.designs.filter((d) => !!d.archived === (v === 'archive') && (!q || `${d.name} ${d.repo}`.toLowerCase().includes(q)));
-  const body = !state.loaded ? null : list.length ? (layout === 'list' ? rows(list, load) : cards(list, load)) : empty(v === 'archive');
-  mount(main, head(v === 'archive' ? 'Archive' : 'Recents', v === 'archive' ? 'view' : true), h('div.home-body', {}, body));
+  shown = state.designs.filter((d) => !!d.archived === (v === 'archive') && (!q || `${d.name} ${d.repo}`.toLowerCase().includes(q)));
+  showing(shown);
+  main.classList.toggle('is-picking', picking());
+  const body = !state.loaded ? null : shown.length ? (layout === 'list' ? rows(shown, load) : cards(shown, load)) : empty(v === 'archive');
+  mount(main, listHead(), h('div.home-body', {}, body));
 }
 
 function render() {
@@ -129,6 +145,7 @@ function render() {
 
 addEventListener('hashchange', () => (view() === 'shared' && refreshShared(), render()));
 addEventListener('taste-home-reload', load);
+initPick({ change: () => document.querySelector('#main > .home-head')?.replaceWith(listHead()), remove: () => removePicked(chosen(shown), load) });
 // Coming back to the window (from a canvas, say) shows what changed meanwhile, throttled to avoid redundant scans.
 addEventListener('focus', () => state.loaded && Date.now() - lastLoad > 3000 && (load(), loadTabs().then(renderTabs)));
 initTabBar(document.getElementById('tabs'), { here: () => null });

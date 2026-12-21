@@ -19,7 +19,8 @@ html.native .home-shell {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  padding: 10px 8px;
+  /* The brand lines up with the title of the header beside it. */
+  padding: 23px 8px 10px;
   border-right: 1px solid var(--line);
   background: var(--chrome);
 }
@@ -165,11 +166,13 @@ html.native .home-shell {
   position: sticky;
   top: 0;
   z-index: 2;
+  /* The list scrolls under it: without this, a long list squeezes the header. */
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 52px;
-  padding: 0 24px;
+  height: 64px;
+  padding: 12px 24px 0;
   background: var(--field);
 }
 .home-head h1 {
@@ -179,7 +182,7 @@ html.native .home-shell {
   font-weight: 600;
 }
 .home-body {
-  padding: 4px 24px 32px;
+  padding: 8px 24px 32px;
 }
 
 /* Designs as cards. */
@@ -281,6 +284,9 @@ html.native .home-shell {
   font-size: 12px;
   font-weight: 400;
 }
+.is-missing .card-cover {
+  opacity: 0.6;
+}
 
 /* Designs as a list. */
 .list {
@@ -289,7 +295,7 @@ html.native .home-shell {
 }
 .list-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1.4fr) minmax(0, 1fr) 110px 28px;
+  grid-template-columns: 14px 64px minmax(0, 1.4fr) minmax(0, 1fr) 110px 28px;
   align-items: center;
   gap: 14px;
   min-height: 52px;
@@ -329,6 +335,62 @@ html.native .home-shell {
 }
 .list-head:hover {
   background: none;
+}
+
+/* Picking several: a box on each design, and a bar in the header's place. */
+.pick {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--select);
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+}
+.pick:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.card:hover .pick,
+.list-row:hover .pick,
+.pick:focus-visible,
+.pick:checked,
+.is-picking .pick {
+  opacity: 1;
+}
+.card .pick {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+}
+/* A shift-click picks a range; it must not select the text in between. */
+.cards,
+.list {
+  user-select: none;
+}
+.card.is-picked .card-cover,
+.card.is-picked:hover .card-cover {
+  box-shadow: 0 0 0 2px var(--select);
+}
+.list-row.is-picked,
+.list-row.is-picked:hover {
+  background: color-mix(in srgb, var(--select) 14%, transparent);
+}
+.home-head.is-picking h1 {
+  font-variant-numeric: tabular-nums;
+}
+.home-head.is-picking .icon-btn {
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+}
+.bulk-names {
+  margin: 0;
+  padding: 0 0 0 18px;
+  line-height: 1.6;
+  color: var(--ink-2);
 }
 
 /* An empty list is an invitation. */
@@ -452,7 +514,7 @@ html.native .home-shell {
     padding-right: 16px;
   }
   .list-row {
-    grid-template-columns: 56px minmax(0, 1fr) 28px;
+    grid-template-columns: 14px 56px minmax(0, 1fr) 28px;
   }
   .list-path,
   .list-when,

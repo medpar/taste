@@ -2,10 +2,11 @@ import { attempt, dialog, h, menu, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { isNative, post } from './native.js';
 import { openProject } from '../tabbar.js';
+import { api, tilde as home } from './api.js';
+import { pickedMenu } from './bulk.js';
+import { isPicked, pick, pickBox, pickClick, pickedRepos } from './select.js';
 
 /** The designs as cards or rows, and what can be done to one. */
-
-const home = (p) => p.replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, '~');
 
 export function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
@@ -16,13 +17,6 @@ export function ago(iso) {
   if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
-
-export const api = (method, url, body) =>
-  fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => {
-    const out = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(out.error || `${r.status}`);
-    return out;
-  });
 
 /** Opens a design on its tab, in this window. */
 export async function openDesign(d) {
@@ -64,9 +58,10 @@ export function designMenu(anchor, d, reload) {
   );
 }
 
-function cover(d) {
+/** The thumbnail; a row is too narrow for the words, and says them beside it. */
+function cover(d, small = false) {
   if (d.cover) return h('div.card-cover', {}, h('img', { src: `/home/cover?repo=${encodeURIComponent(d.repo)}&id=${encodeURIComponent(d.cover.id)}&v=${d.cover.v}`, alt: '', loading: 'lazy', decoding: 'async', draggable: false }));
-  return h('div.card-cover', {}, h('div.card-blank', {}, d.missing ? 'Folder not found' : (d.name[0] || '?').toUpperCase()));
+  return h('div.card-cover', {}, h('div.card-blank', {}, d.missing ? (small ? '' : 'Folder not found') : (d.name[0] || '?').toUpperCase()));
 }
 
 function meta(d) {
@@ -79,7 +74,15 @@ function meta(d) {
 }
 
 const more = (d, reload) => h('button.icon-btn.card-more', { title: 'More', 'aria-label': `More for ${d.name}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => (e.stopPropagation(), designMenu(e.currentTarget, d, reload)) }, icon('more'));
-const context = (d, reload) => (e) => (e.preventDefault(), designMenu({ x: e.clientX, y: e.clientY }, d, reload));
+// A right-click on one of several picked designs acts on all of them.
+const context = (d, list, reload) => (e) => {
+  e.preventDefault();
+  const at = { x: e.clientX, y: e.clientY };
+  if (isPicked(d) && pickedRepos().length > 1) pickedMenu(at, list, reload);
+  else designMenu(at, d, reload);
+};
+const open = (d) => (e) => pickClick(e, d) || openDesign(d);
+const marks = (d) => [d.missing ? 'is-missing' : '', isPicked(d) ? 'is-picked' : ''].join(' ').trim();
 
 export function cards(list, reload) {
   return h(
@@ -88,8 +91,9 @@ export function cards(list, reload) {
     list.map((d) =>
       h(
         'div.card',
-        { role: 'listitem', class: d.missing ? 'is-missing' : '', oncontextmenu: context(d, reload) },
-        h('button.card-open', { title: home(d.repo), onclick: () => openDesign(d) }, cover(d), h('div.card-text', {}, h('div.card-name', {}, d.name), h('div.card-meta', {}, meta(d)))),
+        { role: 'listitem', class: marks(d), 'data-repo': d.repo, oncontextmenu: context(d, list, reload) },
+        h('button.card-open', { title: home(d.repo), onclick: open(d) }, cover(d), h('div.card-text', {}, h('div.card-name', {}, d.name), h('div.card-meta', {}, meta(d)))),
+        pickBox(d),
         more(d, reload),
       ),
     ),
@@ -100,12 +104,22 @@ export function rows(list, reload) {
   return h(
     'div.list',
     { role: 'list' },
-    h('div.list-row.list-head', { 'aria-hidden': 'true' }, h('span'), h('span', {}, 'Name'), h('span', {}, 'Folder'), h('span', {}, 'Edited'), h('span')),
+    h('div.list-row.list-head', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span', {}, 'Name'), h('span', {}, 'Folder'), h('span', {}, 'Edited'), h('span')),
     list.map((d) =>
       h(
         'div.list-row',
-        { role: 'listitem', tabIndex: 0, onclick: () => openDesign(d), onkeydown: (e) => e.key === 'Enter' && openDesign(d), oncontextmenu: context(d, reload) },
-        cover(d),
+        {
+          role: 'listitem',
+          tabIndex: 0,
+          class: marks(d),
+          'data-repo': d.repo,
+          onclick: open(d),
+          // Enter opens the design, Space picks it.
+          onkeydown: (e) => e.target === e.currentTarget && (e.key === 'Enter' ? openDesign(d) : e.key === ' ' && (e.preventDefault(), pick(d, { range: e.shiftKey }))),
+          oncontextmenu: context(d, list, reload),
+        },
+        pickBox(d),
+        cover(d, true),
         h('div', {}, h('div.card-name', {}, d.name), h('div.card-meta', {}, d.missing ? 'Folder not found' : meta(d).replace(/^Edited [^·]*· ?/, ''))),
         h('span.list-path', { title: d.repo }, home(d.repo)),
         h('span.list-when', {}, d.edited ? ago(d.edited) : ''),

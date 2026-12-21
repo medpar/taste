@@ -162,26 +162,32 @@ export const knows = (repo) => !!read()[repoOf(repo)];
 /** The folders of every known design, without reading them. */
 export const knownRepos = () => Object.keys(read());
 
-function known(repo) {
+const many = (repos) => (Array.isArray(repos) ? repos : [repos]);
+
+/** The list, after checking it has every one of `repos`: one folder or several. */
+function known(repos) {
   const all = { ...read() };
-  if (!all[repo]) throw new TasteError(`Taste does not know ${repo}.`);
+  for (const repo of many(repos)) if (!all[repo]) throw new TasteError(`Taste does not know ${repo}.`);
   return all;
 }
 
-/** Hides a design from the list, or brings it back. Its files are not touched. */
-export function archive(repo, on = true) {
-  const all = known(repo);
-  const next = { ...all[repo] };
-  if (on) next.archived = now();
-  else delete next.archived;
-  all[repo] = next;
+/** Hides designs from the list, or brings them back: one folder or several. Their files are not touched. */
+export function archive(repos, on = true) {
+  const all = known(repos);
+  const at = now();
+  for (const repo of many(repos)) {
+    const next = { ...all[repo] };
+    if (on) next.archived = at;
+    else delete next.archived;
+    all[repo] = next;
+  }
   write(all);
 }
 
-/** Forgets a design: it leaves the list, its files stay where they are. */
-export function forget(repo) {
-  const all = known(repo);
-  delete all[repo];
+/** Forgets designs, one folder or several: they leave the list, their files stay where they are. */
+export function forget(repos) {
+  const all = known(repos);
+  for (const repo of many(repos)) delete all[repo];
   write(all);
 }
 
@@ -193,8 +199,18 @@ function trashDir() {
   return path.join(HOME, 'trash');
 }
 
-/** Moves a design's taste/ folder to the Trash and forgets it. The rest of the project is left alone. */
-export function trash(repo) {
+/**
+ * Moves a design's taste/ folder to the Trash and forgets it, and returns
+ * where it went. The rest of the project is left alone. Given several, it
+ * checks that it knows them all first, then returns one place for each
+ * (null for a design whose folder was already gone).
+ */
+export function trash(repos) {
+  if (Array.isArray(repos)) {
+    known(repos);
+    return repos.map((repo) => trash(repo));
+  }
+  const repo = repos;
   known(repo);
   const from = path.join(repo, DIR);
   if (!hasTaste(repo)) {

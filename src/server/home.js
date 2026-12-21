@@ -32,8 +32,10 @@ async function api(req, url) {
   }
   if (p === '/api/home/designs') {
     if (req.method === 'POST') return { repo: home.add(body.path, { create: !!body.create, name: body.name }) };
-    if (req.method === 'PATCH') return home.archive(body.repo, !!body.archived), { ok: true };
-    if (req.method === 'DELETE') return body.trash ? { trash: home.trash(body.repo) } : (home.forget(body.repo), { ok: true });
+    // One design is `repo`; several picked at once are `repos`.
+    const repos = Array.isArray(body.repos) ? body.repos.map(String) : body.repo;
+    if (req.method === 'PATCH') return home.archive(repos, !!body.archived), { ok: true };
+    if (req.method === 'DELETE') return body.trash ? { trash: home.trash(repos) } : (home.forget(repos), { ok: true });
   }
   if (p === '/api/home/open' && req.method === 'POST') {
     const project = loadProject(path.join(home.repoOf(body.repo), 'taste'));

@@ -2,7 +2,7 @@ import { attempt, dialog, h, menu, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { COLORS } from '../cloud.js';
 import { A, face, loadAccount, removePicture, saveProfile, setPicture, signIn, signOut, stopWaiting } from '../account.js';
-import { api } from './designs.js';
+import { api } from './api.js';
 
 /** The account in the dashboard: its section in Settings, the button above the list, and Shared with you. */
 

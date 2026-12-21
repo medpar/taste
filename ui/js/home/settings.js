@@ -1,5 +1,5 @@
 import { attempt, h, toast } from '../dom.js';
-import { api } from './designs.js';
+import { api } from './api.js';
 import { accountSection } from './account.js';
 
 /** Settings: your account, the agents that can use Taste, the command line, and where things live. */
