@@ -122,8 +122,34 @@ export function updateComment(project, id, patch) {
     if (!STATUSES.includes(patch.status)) throw new TasteError(`Unknown status "${patch.status}".`);
     c.status = patch.status;
   }
-  if (typeof patch.body === 'string' && patch.body.trim()) c.body = patch.body.trim();
+  if (typeof patch.body === 'string' && (patch.body.trim() || c.files?.length) && patch.body.trim() !== c.body) {
+    c.body = patch.body.trim();
+    c.edited = now();
+    retag(c, patch.refs);
+  }
   if (patch.anchor) c.anchor = { ...c.anchor, ...patch.anchor };
+  return save(project, c);
+}
+
+/** After an edit, the mentions still written in the text, with any new ones. */
+function retag(m, refs) {
+  const text = m.body ?? m.text;
+  const all = [...(m.refs || []), ...cleanRefs(refs)];
+  const kept = all.filter((r, i) => text.includes(`@${r.label}`) && all.findIndex((x) => x.label === r.label) === i);
+  if (kept.length) m.refs = kept;
+  else delete m.refs;
+}
+
+/** Rewrites one reply, found by when it was written. Its files stay. */
+export function editReply(project, id, at, { text = '', refs } = {}) {
+  const c = getComment(project, id);
+  const r = c.thread.find((x) => x.at === at);
+  if (!r) throw new TasteError(`No reply from ${at} on ${c.id}.`);
+  if (!text.trim() && !r.files?.length) throw new TasteError('A reply needs some text.');
+  if (text.trim() === r.text) return c;
+  r.text = text.trim();
+  r.edited = now();
+  retag(r, refs);
   return save(project, c);
 }
 

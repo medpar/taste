@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { createComment, deleteComment, replyComment, updateComment } from '../core/comments.js';
+import { createComment, deleteComment, editReply, replyComment, updateComment } from '../core/comments.js';
 import { saveAttachment } from '../core/attachments.js';
 import { sendToAgent } from '../core/handoff.js';
 import { listVersions, restoreVersion } from '../core/versions.js';
@@ -91,10 +91,12 @@ export const routes = {
 
   'POST /api/comments': async (ctx, req) => createComment(ctx.project, await readJson(req)),
   'PATCH /api/comments': async (ctx, req) => {
-    const { ids = [], status, reply, body, by = 'you', files, refs } = await readJson(req);
+    const { ids = [], status, reply, body, by = 'you', files, refs, edit } = await readJson(req);
     return ids.map((id) => {
+      // A message rewritten by whoever wrote it: the comment itself, or a reply by when it was written.
+      if (edit) return editReply(ctx.project, id, edit.at, { text: edit.text, refs: edit.refs });
       if (reply || files?.length) return replyComment(ctx.project, id, { by, text: reply || '', status, files, refs });
-      return updateComment(ctx.project, id, { status, body });
+      return updateComment(ctx.project, id, { status, body, refs });
     });
   },
   // A file pasted or dropped on a comment: stored first, then named by the comment that carries it.

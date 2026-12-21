@@ -9,6 +9,8 @@ import { rectsOf, stageEl } from './stage.js';
 import { sendComments } from '../panels/handoff.js';
 import { decideCurrent, reviewing, reviewStep, stopReview } from '../panels/review.js';
 import { composer, keep } from '../compose/index.js';
+import { mentions } from '../compose/mention.js';
+import { CLOUD, me } from '../cloud.js';
 
 /**
  * The thread a comment pin opens on the canvas: the comment, the replies from
@@ -21,6 +23,61 @@ let card = null;
 let shown = null; // {id, updated, reopen} on screen
 let draft = '';
 let kept = keep(); // the reply's files and mentions, kept while the card redraws
+let editing = null; // {id, key}: the message being rewritten, 'body' or a reply's time
+
+/** Whether a comment or reply was written here: by you on this computer, by your name in a shared copy. */
+const mine = (who) => (CLOUD ? !!who && who === me().name : who === 'you');
+
+/** Draws the card again, on the same comment. */
+const redraw = () => {
+  if (shown) shown = { ...shown, updated: null };
+  sync();
+};
+
+/** Opens the editor on one of your messages. */
+export function editMessage(id, key = 'body') {
+  editing = { id, key };
+  redraw();
+  const box = card?.querySelector('.th-editing textarea');
+  box?.focus();
+  box?.setSelectionRange(box.value.length, box.value.length);
+  box?.scrollIntoView({ block: 'nearest' });
+}
+
+/** The editor that takes a message's place while you rewrite it. */
+function editor(c, key) {
+  if (editing?.id !== c.id || editing.key !== key) return null;
+  const m = key === 'body' ? c : c.thread.find((r) => r.at === key);
+  if (!m) return null;
+  const text = h('textarea.textarea', { rows: 2, value: key === 'body' ? c.body : m.text, 'aria-label': 'Edit your message' });
+  const refs = mentions(text, { screen: () => c.item, kept: { refs: [...(m.refs || [])], pending: [] } });
+  const grow = () => {
+    text.style.height = 'auto';
+    text.style.height = `${Math.min(text.scrollHeight, 160)}px`;
+  };
+  const stop = () => {
+    refs.close();
+    editing = null;
+    redraw();
+  };
+  const save = async () => {
+    const value = text.value.trim();
+    if (!value && !m.files?.length) return text.focus();
+    const r = await refs.refs(value);
+    refs.close();
+    editing = null;
+    await patch([c.id], key === 'body' ? { body: value, refs: r } : { edit: { at: key, text: value, refs: r } });
+    redraw();
+  };
+  text.addEventListener('input', grow);
+  text.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) e.preventDefault(), save();
+    else if (e.key === 'Escape') e.preventDefault(), stop();
+  });
+  requestAnimationFrame(grow);
+  return h('div.th-editing', {}, text, h('div.th-edit-foot', {}, h('span', {}, '↵ saves, Esc cancels'), h('button.btn.btn-line', { onclick: stop }, 'Cancel'), h('button.btn.btn-solid', { onclick: save }, 'Save')));
+}
 let reopen = false; // the reply box reopens the comment (R in a review)
 let cardSize = { w: 300, h: 160 };
 let pinWidth = 22;
@@ -43,6 +100,7 @@ export function closeThread() {
 function more(e, c) {
   menu(e.currentTarget, [
     c.status === 'open' ? { label: 'Send to your agent', run: () => sendComments([c.id]) } : null,
+    mine(c.author) ? { label: 'Edit comment', run: () => editMessage(c.id) } : null,
     { label: 'Copy for your agent', run: () => copy(`${c.id} in taste/pages/${c.item}: ${c.body}`, 'Copied') },
     c.status !== 'open' ? { label: 'Reopen', run: () => patch([c.id], { status: 'open' }) } : null,
     c.status !== 'closed' ? { label: 'Close', run: () => patch([c.id], { status: 'closed' }) } : null,
@@ -104,7 +162,7 @@ function build(c) {
   // In a review the card steps through its queue; otherwise a pin or the inbox picks the next comment.
   const steps = reviewing(c.id) && S.review.queue.length > 1;
   const close = () => (reviewing(c.id) ? stopReview() : select(S.sel));
-  const body = h('div.th-body', {}, messages(c));
+  const body = h('div.th-body', {}, messages(c, { mine, start: (key) => editMessage(c.id, key), box: (key) => editor(c, key) }));
   const el = h(
     'div.thread',
     { role: 'dialog', 'aria-label': `Comment ${c.n}`, onpointerdown: (e) => e.stopPropagation(), onwheel: (e) => e.stopPropagation() },
@@ -186,6 +244,7 @@ function sync() {
   const typing = card?.contains(document.activeElement);
   if (shown?.id !== c.id) {
     draft = '';
+    editing = null;
     kept.files.reset();
     kept = keep();
   }

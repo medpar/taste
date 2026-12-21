@@ -217,3 +217,46 @@ button.mention:focus-visible {
     animation: none;
   }
 }
+
+/* Rewriting what you wrote: Edit beside your name, then the text becomes a box. */
+.th-edit {
+  margin-left: auto;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 140ms var(--ease), color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.th-msg:hover .th-edit,
+.th-edit:focus-visible {
+  opacity: 1;
+}
+.th-edit:hover {
+  background: var(--chrome-2);
+  color: var(--ink);
+}
+.th-edit:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+}
+.th-editing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.th-edit-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.th-edit-foot span {
+  flex: 1;
+}
+@media (hover: none) {
+  .th-edit {
+    opacity: 1;
+  }
+}

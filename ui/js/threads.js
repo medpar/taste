@@ -95,9 +95,29 @@ export function prose(text = '') {
   return out;
 }
 
-/** The comment and its replies, oldest first. */
-export function messages(c) {
-  const one = (who, at, text, agent, m) =>
-    h('div.th-msg', { class: agent ? 'by-agent' : '' }, h('div.th-who', {}, h('b', {}, who), at ? h('span', { title: new Date(at).toLocaleString() }, ago(at)) : null), text ? linkMentions(h('div.th-text', {}, prose(text)), m.refs) : null, files(m.files));
-  return [one(WHO[c.author] || c.author || 'You', c.created, c.body, c.author === 'agent', c), ...c.thread.map((r) => one(WHO[r.by] || r.by, r.at, r.text, r.by === 'agent', r))];
+/**
+ * The comment and its replies, oldest first. With `edit`, your own messages
+ * offer Edit: `edit.mine(who)` says which are yours, `edit.start(key)` opens
+ * one ('body' for the comment, a reply's time for a reply) and `edit.box(key)`
+ * returns the open editor in place of the text.
+ */
+export function messages(c, edit = null) {
+  const one = (who, by, at, text, m, key) => {
+    const box = edit?.box(key);
+    return h(
+      'div.th-msg',
+      { class: by === 'agent' ? 'by-agent' : '' },
+      h(
+        'div.th-who',
+        {},
+        h('b', {}, who),
+        at ? h('span', { title: new Date(at).toLocaleString() }, ago(at)) : null,
+        m.edited ? h('span', { title: `Edited ${new Date(m.edited).toLocaleString()}` }, 'edited') : null,
+        edit && !box && edit.mine(by) ? h('button.th-edit', { type: 'button', title: 'Edit what you wrote', onclick: () => edit.start(key) }, 'Edit') : null,
+      ),
+      box || (text ? linkMentions(h('div.th-text', {}, prose(text)), m.refs) : null),
+      files(m.files),
+    );
+  };
+  return [one(WHO[c.author] || c.author || 'You', c.author, c.created, c.body, c, 'body'), ...c.thread.map((r) => one(WHO[r.by] || r.by, r.by, r.at, r.text, r, r.at))];
 }

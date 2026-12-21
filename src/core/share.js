@@ -128,13 +128,14 @@ export function mergeComment(a, b) {
   if (!a || !b) return a || b;
   if (a.created && b.created && a.created !== b.created) return null;
   const [older, newer] = (a.updated || '') <= (b.updated || '') ? [a, b] : [b, a];
-  const seen = new Set();
-  const thread = [...(older.thread || []), ...(newer.thread || [])]
-    .filter((r) => {
-      const k = `${r.at}\n${r.by}\n${r.text}`;
-      return !seen.has(k) && seen.add(k);
-    })
-    .sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  // A reply is who wrote it and when; an edited one keeps its latest words.
+  const byKey = new Map();
+  for (const r of [...(older.thread || []), ...(newer.thread || [])]) {
+    const k = `${r.at}\n${r.by}`;
+    const had = byKey.get(k);
+    if (!had || (r.edited || '') >= (had.edited || '')) byKey.set(k, r);
+  }
+  const thread = [...byKey.values()].sort((x, y) => String(x.at).localeCompare(String(y.at)));
   return { ...older, ...newer, thread };
 }
 

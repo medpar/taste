@@ -238,6 +238,14 @@ export class Room extends DurableObject {
     const b = JSON.parse(body.toString('utf8'));
     if (key === 'POST /api/comments') b.author = name;
     if (key === 'PATCH /api/comments' && b.reply) b.by = name;
+    // Words stay their writer's: only who wrote a comment or a reply rewrites it.
+    if (key === 'PATCH /api/comments' && (b.edit || typeof b.body === 'string')) {
+      for (const id of b.ids || []) {
+        const c = listComments(t.project).find((x) => x.id === id);
+        const by = b.edit ? c?.thread.find((r) => r.at === b.edit.at)?.by : c?.author;
+        if (by !== name) throw Object.assign(new TasteError('You can edit only what you wrote.'), { status: 403 });
+      }
+    }
     if (key === 'DELETE /api/comments' && role === 'comment') {
       const mine = new Set(listComments(t.project).filter((c) => c.author === name).map((c) => c.id));
       if ((b.ids || []).some((id) => !mine.has(id))) throw Object.assign(new TasteError('This link can delete only your own comments.'), { status: 403 });

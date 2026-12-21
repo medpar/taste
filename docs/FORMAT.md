@@ -212,7 +212,8 @@ a default export.
 }
 ```
 
-`files` and `refs` are optional, on the comment and on each reply. A file is
+`files`, `refs` and `edited` (when its writer last rewrote it) are optional,
+on the comment and on each reply. A file is
 in `taste/comments/files/`, `path` relative to `taste/`; a comment with a file
 may have an empty `body`. Files of a comment go with it when it is deleted;
 files pasted into a box that was never sent go after a day. A ref is what an

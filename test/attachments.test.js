@@ -107,3 +107,24 @@ test('the canvas stores a pasted file, serves it back, and a reply carries it', 
   assert.equal(saved.files[0].path, f.path);
   assert.deepEqual(saved.thread[0].refs, [{ kind: 'page', label: 'App', id: 'app' }]);
 });
+
+test('you can rewrite a comment or a reply; mentions follow the new text', async (t) => {
+  const { editReply, updateComment } = await import('../src/core/comments.js');
+  const { mergeComment } = await import('../src/core/share.js');
+  const project = tempProject(t);
+  const c = createComment(project, { item: 'app/home.html', body: 'Like @Home', refs: [{ kind: 'screen', label: 'Home', id: 'app/home.html' }] });
+  const r = replyComment(project, c.id, { by: 'you', text: 'Also the header' }).thread[0];
+  const edited = updateComment(project, c.id, { body: 'Like @Settings', refs: [{ kind: 'screen', label: 'Settings', id: 'app/settings.html' }] });
+  assert.equal(edited.body, 'Like @Settings');
+  assert.deepEqual(edited.refs.map((x) => x.label), ['Settings']);
+  assert.ok(edited.edited);
+  const after = editReply(project, c.id, r.at, { text: 'Also the @Home header', refs: [{ kind: 'screen', label: 'Home', id: 'app/home.html' }] });
+  assert.equal(after.thread[0].text, 'Also the @Home header');
+  assert.ok(after.thread[0].edited);
+  assert.throws(() => editReply(project, c.id, 'nope', { text: 'x' }), /No reply/);
+  // In a shared project the edited copy wins, with no second copy of the reply.
+  const theirs = { ...c, updated: '2000-01-01', thread: [r] };
+  const merged = mergeComment(theirs, getComment(project, c.id));
+  assert.equal(merged.thread.length, 1);
+  assert.equal(merged.thread[0].text, 'Also the @Home header');
+});
