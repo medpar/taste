@@ -177,12 +177,13 @@ export function setPage(slug) {
   emit('sel');
 }
 
-export function setPanel(panel) {
+/** Switches the right panel's tab and opens the panel if it is collapsed; `reveal: false` leaves a collapsed panel closed. */
+export function setPanel(panel, { reveal = true } = {}) {
   const app = document.getElementById('app');
   const closed = app?.classList.contains('no-right');
-  if (S.panel === panel && !closed) return;
+  if (S.panel === panel && (!closed || !reveal)) return;
   S.panel = panel;
-  app?.classList.remove('no-right');
+  if (reveal) app?.classList.remove('no-right');
   emit('panel');
 }
 

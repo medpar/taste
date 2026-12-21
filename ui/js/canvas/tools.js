@@ -171,7 +171,7 @@ function openComposer(e, it, target) {
     // Enter adds the comment and closes the composer; it does not open the comment's thread.
     select([it.id]);
     S.filter = 'open';
-    setPanel('comments');
+    setPanel('comments', { reveal: false });
   };
   text.addEventListener('keydown', (ev) => {
     ev.stopPropagation();

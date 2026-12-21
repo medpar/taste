@@ -201,7 +201,7 @@ function elementBlock(it, el) {
     await load().catch(() => {});
     // Enter adds the comment and that is all: no thread card opens.
     select([it.id]);
-    setPanel('comments');
+    setPanel('comments', { reveal: false });
   };
   text.addEventListener('keydown', (e) => {
     e.stopPropagation();
