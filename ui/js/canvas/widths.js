@@ -55,6 +55,8 @@ export function openWidths(id = S.sel.length === 1 ? S.sel[0] : items().find(isF
   // Keys go on working over it; Esc closes it (keys.js).
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
   el.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+  // Under the bar, wherever it ends: a shared copy and a pane have no tab row, and the Mac app's is taller.
+  el.style.top = `${document.getElementById('bar')?.getBoundingClientRect().bottom || 0}px`;
   document.body.append(el);
   scale();
   el.focus({ preventScroll: true });
