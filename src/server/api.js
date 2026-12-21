@@ -95,7 +95,11 @@ export const routes = {
     return ids.map((id) => {
       // A message rewritten by whoever wrote it: the comment itself, or a reply by when it was written.
       if (edit) return editReply(ctx.project, id, edit.at, { text: edit.text, refs: edit.refs });
-      if (reply || files?.length) return replyComment(ctx.project, id, { by, text: reply || '', status, files, refs });
+      if (reply || files?.length) {
+        // A follow-up from a person means it is not done: a comment waiting for review or closed opens again.
+        const st = status || (by === 'agent' ? undefined : 'open');
+        return replyComment(ctx.project, id, { by, text: reply || '', status: st, files, refs });
+      }
       return updateComment(ctx.project, id, { status, body, refs });
     });
   },

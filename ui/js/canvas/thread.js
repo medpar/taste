@@ -141,6 +141,8 @@ function build(c) {
     reopen = false;
     // A reply to a closed comment means it is not done: it opens again.
     if (!status && c.status === 'closed') status = 'open';
+    // A follow-up on one waiting for review is the same: still wrong, so open (a review's Enter keeps the card).
+    if (!status && c.status === 'addressed' && !reviewing(c.id)) status = 'open';
     // In a review a decision moves on to the next comment.
     if (status && reviewing(c.id)) return decideCurrent(status, reply, { files, refs });
     if (!reply && !files && !status) return;

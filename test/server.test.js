@@ -46,6 +46,21 @@ test('serves the state, a line-marked frame and takes a comment', async (t) => {
   assert.match(await f2.text(), /Fresh/);
 });
 
+test('a follow-up from a person reopens a comment, an agent reply does not', async (t) => {
+  const project = tempProject(t);
+  const ctx = await startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true });
+  t.after(() => ctx.close());
+  const send = async (method, body) => (await fetch(`${ctx.url}/api/comments`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const c = await send('POST', { item: 'app/home.html', body: 'Shorter' });
+  for (const status of ['addressed', 'closed']) {
+    await send('PATCH', { ids: [c.id], status });
+    const [agent] = await send('PATCH', { ids: [c.id], reply: 'Done', by: 'agent' });
+    assert.equal(agent.status, status);
+    const [you] = await send('PATCH', { ids: [c.id], reply: 'Still wrong' });
+    assert.equal(you.status, 'open');
+  }
+});
+
 test('speaks MCP over stdio', async (t) => {
   const project = tempProject(t);
   const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/taste.js', import.meta.url)), 'mcp', '--project', project.repo], { stdio: ['pipe', 'pipe', 'inherit'] });

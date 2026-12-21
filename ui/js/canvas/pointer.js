@@ -45,7 +45,7 @@ export function initPointer(stageEl) {
     if (b) itemAction(b.dataset.act, b.closest('.item')?.dataset.id);
   });
   stage.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    if (e.target.closest('input, textarea, [contenteditable]')) return;
     e.preventDefault();
     if (canEdit()) openMenu(e);
   });
@@ -117,7 +117,7 @@ export function track(e, { move, up }) {
 }
 
 function down(e) {
-  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .item-act, .stage-help, input, [contenteditable="true"]')) return;
+  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .item-act, .stage-help, input, [contenteditable]')) return;
   refreshStageRect();
   const active = document.activeElement;
   // A click on the canvas ends typing anywhere, in the panels too.
@@ -160,7 +160,7 @@ function pan(e) {
 }
 
 function wheel(e) {
-  if (e.target.closest('.composer, .thread, .menu, .dialog, [contenteditable="true"]')) return;
+  if (e.target.closest('.composer, .thread, .menu, .dialog, [contenteditable]')) return;
   e.preventDefault();
   const now = e.timeStamp || performance.now();
   // Refresh the cached stage rect once at the start of a new wheel gesture.
