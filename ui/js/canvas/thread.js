@@ -64,7 +64,7 @@ function verdict(c, send) {
 }
 
 function build(c) {
-  const placeholder = reopen ? 'What is still wrong? ↵ reopens it' : c.status === 'open' ? 'Reply' : 'Reply, or say what is still wrong';
+  const placeholder = reopen ? 'What is still wrong? ↵ reopens it' : c.status === 'open' ? 'Reply' : c.status === 'closed' ? 'Reply to reopen it' : 'Reply, or say what is still wrong';
   const text = h('textarea.textarea', { rows: 1, placeholder, 'aria-label': 'Reply', value: draft });
   const grow = () => {
     text.style.height = 'auto';
@@ -76,6 +76,8 @@ function build(c) {
     draft = '';
     text.value = '';
     reopen = false;
+    // A reply to a closed comment means it is not done: it opens again.
+    if (!status && c.status === 'closed') status = 'open';
     // In a review a decision moves on to the next comment.
     if (status && reviewing(c.id)) return decideCurrent(status, reply);
     return patch([c.id], { ...(reply ? { reply } : {}), ...(status ? { status } : {}) });
