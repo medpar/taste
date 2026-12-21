@@ -506,3 +506,8 @@
   line-height: 1.5;
   background: none;
 }
+/* A file or a value named in `backticks`. */
+:is(.th-text, .tk-said) code {
+  font: 0.92em var(--mono);
+  overflow-wrap: anywhere;
+}

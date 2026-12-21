@@ -1,0 +1,280 @@
+/* Asking an agent for something: the bar at the foot of the canvas, and the Tasks tab. */
+
+.composer.ask {
+  right: 0;
+  bottom: 16px;
+  left: 0;
+  gap: 6px;
+  width: min(560px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 10px;
+  border-radius: 12px;
+  animation: ask-in 180ms var(--ease);
+  transition: opacity 120ms var(--ease), transform 120ms var(--ease);
+}
+.composer.ask.is-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+.composer.ask.is-sending {
+  opacity: 0.7;
+  pointer-events: none;
+}
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.ask-about {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+}
+.ask-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--chrome-2);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.ask-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-chip svg {
+  flex: none;
+}
+.icon-btn.ask-clear {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.ask-text {
+  display: block;
+  width: 100%;
+  min-height: 22px;
+  padding: 2px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+  background: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ask-text::placeholder {
+  color: var(--ink-3);
+}
+.ask-recipes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ask-recipes[hidden] {
+  display: none;
+}
+.ask-recipe {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  color: var(--ink-2);
+  font-size: 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+.ask-recipe:hover,
+.ask-recipe.is-first {
+  background: var(--chrome-2);
+  color: var(--ink);
+}
+.ask-recipe:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 0;
+}
+.ask-foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 0 0 -4px;
+}
+.ask-gap {
+  flex: 1;
+}
+.btn.ask-drop {
+  gap: 4px;
+  min-width: 0;
+  padding: 0 7px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.btn.ask-drop:hover {
+  color: var(--ink);
+}
+.ask-none {
+  padding: 0 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.stage:has(.ask) .hint {
+  display: none;
+}
+
+/* The Tasks tab. */
+.tk-list {
+  padding-bottom: 12px;
+}
+.tk {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tk-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.tk-head .icon-btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: -2px -4px -2px 0;
+}
+.tk-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--closed);
+}
+.tk.is-done .tk-dot {
+  background: var(--addressed);
+}
+.tk.is-failed .tk-dot {
+  background: var(--danger);
+}
+.tk.is-queued .tk-dot {
+  background: var(--open);
+}
+.tk.is-running .tk-dot {
+  background: var(--select);
+  animation: busy 900ms ease-in-out infinite alternate;
+}
+.tk-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tk-title:focus-visible,
+.tk-now:focus-visible,
+.tk .link:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.tk.is-undone .tk-title {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.tk-meta {
+  margin: 2px 0 0 14px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tk-now {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 14px);
+  margin: 6px 0 0 14px;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: left;
+}
+.tk-now span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-now:hover {
+  color: var(--ink);
+}
+.tk-now svg {
+  flex: none;
+  transition: transform 140ms var(--ease);
+}
+.tk-now[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.tk-steps {
+  max-height: 220px;
+  margin: 8px 0 0 14px;
+  padding: 0 0 0 10px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line-2);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.6;
+  list-style: none;
+}
+.tk-steps .is-said {
+  color: var(--ink-2);
+}
+.tk-said {
+  margin: 8px 0 0 14px;
+  color: var(--ink-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.tk-said .th-list {
+  margin: 0;
+  padding-left: 14px;
+}
+.tk-error {
+  margin: 6px 0 0 14px;
+  color: var(--danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0 0 14px;
+}
+.tk-changed {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.tk-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0 14px;
+}
+.tk-reply .btn {
+  align-self: flex-end;
+}

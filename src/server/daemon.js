@@ -23,10 +23,10 @@ function read() {
   return all;
 }
 
-export function register(root, port) {
+export function register(root, port, drafts) {
   const all = read();
   // `syncs`: this canvas keeps its project's cloud copy, so the background sync leaves it alone.
-  all[root] = { port, pid: process.pid, syncs: true };
+  all[root] = { port, drafts, pid: process.pid, syncs: true };
   writeJSON(file(), all);
 }
 
@@ -41,6 +41,9 @@ export const openRoots = () => Object.keys(read());
 
 /** Those whose canvas keeps the cloud copy itself (older ones did not). */
 export const syncingRoots = () => Object.entries(read()).filter(([, e]) => e.syncs).map(([root]) => root);
+
+/** The ports the drafts of every canvas load from (origins.js). */
+export const canvasDrafts = () => Object.values(read()).map((e) => e.drafts).filter(Boolean);
 
 /** The URL of the canvas already serving `root`, or null. */
 export async function running(root) {

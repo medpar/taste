@@ -28,7 +28,7 @@ async function step(from, to, dir) {
   try {
     await entry[dir]();
     to.push(entry);
-    toast(`${dir === 'undo' ? 'Undid' : 'Redid'} ${entry.label}`);
+    toast(entry.said?.[dir] || `${dir === 'undo' ? 'Undid' : 'Redid'} ${entry.label}`);
   } catch (e) {
     toast(`Could not ${dir} ${entry.label}: ${e.message}`, { error: true });
   } finally {

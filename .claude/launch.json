@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["bin/taste.js", "serve", "--project", "examples/demo", "--port", "4600", "--strict-port"],
       "port": 4600
+    },
+    {
+      "name": "Taste site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "site", "run", "dev"],
+      "port": 3000
     }
   ]
 }

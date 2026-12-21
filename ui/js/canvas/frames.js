@@ -93,6 +93,12 @@ export const many = (id, list) => ask(id, { t: 'many', list }, 1200, true);
  */
 export const pickNode = (id, { i, at, anchor, parent = false, rel }) => ask(id, { t: 'pick', i, at, anchor, parent, rel }, 1200);
 
+/** The layers under a point, front to back: `{stack: [{i, n}]}`. */
+export const stack = (id, x, y) => ask(id, { t: 'stack', x, y }, 600, true);
+
+/** The elements built like element `i`, itself among them: `{many}`. */
+export const matching = (id, i) => ask(id, { t: 'matching', i }, 1200, true);
+
 /** The colours used inside element `i`, with the tokens that hold them: `{colors: [{value, count, tokens}]}`. */
 export const colors = (id, i, tokens) => ask(id, { t: 'colors', i, tokens }, 800);
 

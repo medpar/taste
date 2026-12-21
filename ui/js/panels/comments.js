@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { S, comment, counts, describe, emit, item, pageBySlug, select } from '../store.js';
 import { STATUS, agentSaid, ago, focusComment, num, ordered, patch } from '../threads.js';
 import { setListed } from './comment-keys.js';
+import { liveTasks } from '../agent/tasks.js';
 
 /**
  * The inbox: every comment, filtered by status, place and text, grouped by
@@ -113,7 +114,8 @@ export function renderComments(el) {
   // reopening the one already selected leaves the filter alone, so it drops out of the list.
   if (sel && sel.id !== followed && sel.status !== S.filter) S.filter = sel.status;
   followed = sel ? sel.id : null;
-  const takenRecent = S.agent?.taken && Date.now() - Date.parse(S.agent.taken.at) < 3600e3 ? new Set(S.agent.taken.ids) : null;
+  const taken = S.agent?.taken && Date.now() - Date.parse(S.agent.taken.at) < 3600e3 ? S.agent.taken.ids : [];
+  const takenRecent = new Set([...taken, ...liveTasks().flatMap((t) => t.comments || [])]);
   const sortedPlaced = ordered(placed);
   const scroller = h('div.side-scroll', {});
   const draw = () => {

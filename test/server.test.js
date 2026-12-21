@@ -13,7 +13,19 @@ test('serves the state, a line-marked frame and takes a comment', async (t) => {
   const ctx = await startServer({ project, port: 0, quiet: true, noShots: true, noWatch: true, ephemeral: true });
   t.after(() => ctx.close());
   const state = await (await fetch(`${ctx.url}/api/state`)).json();
-  assert.equal(state.pages[0].items[0].src, '/frame/app/home.html');
+  // Drafts load from another port, so a script in one cannot call the canvas.
+  const drafts = `http://127.0.0.1:${ctx.draftsPort}`;
+  assert.notEqual(ctx.draftsPort, ctx.port);
+  assert.equal(state.pages[0].items[0].src, `${drafts}/frame/app/home.html`);
+  assert.equal((await fetch(`${drafts}/api/state`)).status, 403);
+  assert.equal((await fetch(`${ctx.url}/frame/app/home.html`, { redirect: 'manual' })).headers.get('location'), `${drafts}/frame/app/home.html`);
+  assert.equal((await fetch(`${drafts}/`, { redirect: 'manual' })).headers.get('location'), `${ctx.url}/`);
+  assert.equal((await fetch(`${ctx.url}/file/app/home.html`)).headers.get('content-security-policy'), 'sandbox');
+  // The canvas opens in a canvas or the dashboard, never in a draft or in a page that hides what it is.
+  const ancestors = async (referer) => (await fetch(`${ctx.url}/`, { headers: referer ? { referer } : {} })).headers.get('content-security-policy');
+  assert.equal(await ancestors(`${ctx.url}/split`), 'frame-ancestors http://127.0.0.1:*');
+  assert.equal(await ancestors(`${drafts}/`), "frame-ancestors 'none'");
+  assert.equal(await ancestors(), "frame-ancestors 'none'");
 
   const frame = await (await fetch(`${ctx.url}/frame/app/home.html`)).text();
   assert.match(frame, /<button[^>]*data-tl="4:\d+"/);
@@ -24,6 +36,7 @@ test('serves the state, a line-marked frame and takes a comment', async (t) => {
   // Another site open in the browser must not be able to write to the canvas.
   assert.equal((await post('https://example.com')).status, 403);
   assert.equal((await post('null')).status, 403);
+  assert.equal((await post(drafts)).status, 403);
   assert.equal((await fetch(`${ctx.url}/repo/taste/taste.json`)).status, 404);
   assert.equal((await fetch(`${ctx.url}/%E0%A4%A`)).status, 400);
 
@@ -93,7 +106,7 @@ test('speaks MCP over stdio', async (t) => {
 test('a canvas started for a window lists itself, then leaves once no window shows it', async (t) => {
   const project = tempProject(t);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-home-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 })); // Chrome may still be putting its profile away
   const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/taste.js', import.meta.url)), 'serve', '--project', project.repo, '--port', '0', '--exit-when-idle'], {
     stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, TASTE_HOME: home, TASTE_IDLE_MS: '400' },

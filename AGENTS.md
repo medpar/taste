@@ -29,21 +29,23 @@ decide most questions:
 | Path | What it is |
 | --- | --- |
 | `CLAUDE.md`, `GEMINI.md` | One line each: they import this file, so every agent reads the same instructions. Edit `AGENTS.md`, never those. |
-| `.claude/launch.json` | The preview server of the Claude desktop app: the demo project on port 4600. |
+| `.claude/launch.json` | The preview servers of the Claude desktop app: the demo project on port 4600, the website on port 3000. |
 | `bin/taste.js` | CLI entry point. |
 | `src/cli/` | Argument parsing and the `serve` and `open` commands. Thin: logic lives in `core` and `ops`. |
-| `src/ops/` | What a command does, written once: review, canvas, tokens. The CLI and the MCP both call these. `remote.js` talks to a running canvas. |
-| `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens, sharing (`share.js`: what syncs and how two copies merge; `relay.js`: the relay's client; `account.js`: your account on the relay, in `~/.taste/account.json`). No HTTP server in here. |
+| `src/ops/` | What a command does, written once: review, canvas, tokens, and asking agents (`tasks.js`). The CLI and the MCP both call these. `remote.js` talks to a running canvas. |
+| `src/core/` | The model. Project scan, layout, comments, HTML and JSX rendering, Chrome (CDP), screenshots, sync, fork, tokens, sharing (`share.js`: what syncs and how two copies merge; `relay.js`: the relay's client; `account.js`: your account on the relay, in `~/.taste/account.json`), tasks given to agents (`tasks.js`) and recipes (`recipes.js`). No HTTP server in here. |
 | `src/core/tokens/` | Token store, CSS and JSON import, exports (CSS, Tailwind v4, DTCG, DESIGN.md), checks. |
-| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. `share.js` keeps a shared project's cloud copy in step and `share-routes.js` answers the Share dialog; `uploads.js` sends what the cloud cannot make; `account.js` signs you in. `channel.js` is the socket files travel on; `sync.js` the background process that keeps the cloud copy of every project no canvas has open, started by `background.js`. |
-| `src/mcp/` | The stdio MCP server. Tools call the same `core` functions as the CLI. |
-| `src/agents/` | Registers the MCP with Claude Code, Codex, Gemini, Antigravity and Cursor. |
+| `src/server/` | The local HTTP server: UI, JSON API, frames, live-source proxy, file watcher, server-sent events. `share.js` keeps a shared project's cloud copy in step and `share-routes.js` answers the Share dialog; `uploads.js` sends what the cloud cannot make; `account.js` signs you in. `channel.js` is the socket files travel on; `sync.js` the background process that keeps the cloud copy of every project no canvas has open, started by `background.js`. `runner.js` runs the agents the canvas starts and `origins.js` keeps drafts on a port of their own, away from the API. |
+| `src/mcp/` | The stdio MCP server. Tools call the same `core` functions as the CLI. `args.js` reads what agents send, also when its shape is a little off. |
+| `src/agents/` | Registers the MCP with Claude Code, Codex, Gemini, Antigravity and Cursor (`install.js`). `run.js` is how the canvas starts Claude Code and Codex by itself, `steps.js` what their steps read like. |
 | `ui/` | The canvas. Plain ES modules and CSS, served as they are. |
 | `ui/js/collab/` | Sharing: the Share dialog and avatars (`share.js`), who can open the links (`access.js`), and pointers, selections and following (`presence.js`). `ui/js/cloud.js` says whether the canvas is a cloud copy and what its link may do; `ui/js/account.js` is your account, for the dashboard and the canvas. |
+| `ui/js/agent/` | Giving work to agents: the Ask bar (`ask.js`), the tasks (`tasks.js`), what a screen's label says meanwhile (`live.js`) and saving recipes. |
+| `ui/js/commands.js`, `ui/js/palette.js`, `ui/js/menu.js` | Every command by name, the quick actions (⌘K) that find them, and the menus. |
 | `ui/js/split/` | Tabs side by side: the row as data (`model.js`), dragging a tab (`drag.js`), the `/split` page that holds the panes (`host.js`, `resize.js`, `ui/split.html`), and a canvas's side when it is a pane (`pane.js`). |
-| `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), presses inside a screen (`press.js`), boxes (`marquee.js`), element corners (`handles.js`), align, lock, group and the other commands on picked elements (`arrange.js`), modes and commands (`view.js`), preview (`preview.js`), the comment and note tools. |
+| `ui/js/canvas/` | The stage: camera, items, live frames and thumbnails (`stage.js`), pointer input (`pointer.js`), presses inside a screen (`press.js`), boxes (`marquee.js`), element corners (`handles.js`), align, lock, group and the other commands on picked elements (`arrange.js`), modes and commands (`view.js`), preview (`preview.js`), the comment and note tools, shapes and zoom (`shapes.js`), screenshots (`capture.js`), every width (`widths.js`), the minimap and the layout grid. |
 | `ui/js/panels/design/` | The design panel's sections; `fill.js`, `gradient.js` and `shader.js` are fills, gradients and shader fills. |
-| `ui/js/panels/` | Toolbar, sidebar, and the right panel's tabs: comments, review, tokens, inspect. |
+| `ui/js/panels/` | Toolbar, sidebar, and the right panel's tabs: comments, tasks, review, tokens, inspect. |
 | `ui/home.html`, `ui/js/home/` | Your designs: the dashboard the Mac app opens on and `taste home` serves. Its list is `~/.taste/projects.json` (`src/core/home.js`), its server `src/server/home.js`. |
 | `ui/js/frame/` | The scripts injected into every artboard iframe as `/frame-agent.js`, listed in `scripts.js`: `look.js` (motion and themes), `shaders.js` (the WebGL runtime that draws `data-shader` fills), `place.js` (which element a click picks, where a drag lands), `rules.js` and `play.js` (in the preview: what a click means, which screen a name opens, hotspots, errors) and `agent.js` (hit-testing, anchors, size). |
 | `ui/play.html`, `ui/js/play/` | The preview, served at `/play`: a screen at real size in a browser-like window (`viewport.js`), its bar (`bar.js`) and the history, loading and live reload (`main.js`). The canvas opens it over itself (`ui/js/canvas/preview.js`). |
@@ -51,7 +53,7 @@ decide most questions:
 | `cloud/` | The relay for sharing: a Cloudflare Worker with one Durable Object per shared project, which runs Taste's own `core` and `server` code over a file system kept in the object's SQLite (`memfs.js`, swapped in for `node:fs` by wrangler's `alias`). Accounts sign in through Cloudflare Access (`auth.js`, `access.js`) and live in one more Durable Object (`accounts.js`); `members.js` is who may open a room. Its own `package.json` (wrangler); nothing in Taste depends on it. |
 | `examples/demo/` | A sample project used by `npm run demo` and the tests. |
 | `test/` | `node --test` suites: tokens, canvas files, the server and the MCP. |
-| `site/` | The website and docs (Fumadocs on Next.js, a static export). Its own `package.json`; nothing in Taste depends on it. `content/docs/` holds the pages; `format.md` is generated from `docs/FORMAT.md`. `npm run shots` and `npm run diagrams` redraw the images the README uses too. |
+| `site/` | The website and docs (Fumadocs on Next.js, a static export). Its own `package.json`; nothing in Taste depends on it. `content/docs/` holds the docs, `components/home/` the home page, one folder per section; `format.md` is generated from `docs/FORMAT.md`. `npm run shots` and `npm run diagrams` redraw the images the README uses too. |
 | `.github/workflows/site.yml` | Builds `site/` and publishes it to GitHub Pages on every push to `main`. |
 | `.github/workflows/release.yml` | A `v*` tag that matches `package.json` builds the Mac app and publishes a GitHub release: `Taste.dmg`, the update archive and the signed `appcast.xml` the installed apps read. |
 

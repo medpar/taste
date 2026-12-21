@@ -67,15 +67,18 @@ const BULLET = /^\s*[-*•]\s+(.*)$/;
 /** A line of a message without its bullet, for one-line previews. */
 export const unbullet = (line = '') => line.replace(BULLET, '$1');
 
+/** Text with the parts in `backticks` set as code. */
+const inline = (text) => text.split(/(`[^`\n]+`)/).map((s) => (/^`.+`$/.test(s) ? h('code', {}, s.slice(1, -1)) : s)).filter(Boolean);
+
 /** A message's text. Lines that start with "- ", "* " or "•" become a list; everything else stays as written. */
 export function prose(text = '') {
   const lines = text.split('\n');
-  if (!lines.some((l) => BULLET.test(l))) return text;
+  if (!lines.some((l) => BULLET.test(l))) return inline(text);
   const out = [];
   let list = null;
   let para = [];
   const flush = () => {
-    if (para.length) out.push(h('p', {}, para.join('\n')));
+    if (para.length) out.push(h('p', {}, inline(para.join('\n'))));
     para = [];
   };
   for (const line of lines) {
@@ -83,8 +86,8 @@ export function prose(text = '') {
     if (m) {
       flush();
       if (!list) out.push((list = h('ul.th-list')));
-      list.append(h('li', {}, m[1]));
-    } else if (list && /^\s+\S/.test(line)) list.lastChild.append(`\n${line.trim()}`);
+      list.append(h('li', {}, inline(m[1])));
+    } else if (list && /^\s+\S/.test(line)) list.lastChild.append('\n', ...inline(line.trim()));
     else {
       list = null;
       if (line.trim()) para.push(line);

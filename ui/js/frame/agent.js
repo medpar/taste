@@ -292,6 +292,7 @@
   let last = 0;
   let queued = false;
   let lastHeight = -1;
+  let lastWidth = -1;
   let hasMarks = false;
   let lastRects = '';
   let scrollQueued = false;
@@ -305,9 +306,11 @@
       still();
       retheme();
       const h = height();
-      if (h !== lastHeight || hasMarks) {
+      const w = document.documentElement.scrollWidth;
+      if (h !== lastHeight || w !== lastWidth || hasMarks) {
         lastHeight = h;
-        post({ t: 'layout', height: h, title: document.title });
+        lastWidth = w;
+        post({ t: 'layout', height: h, width: w, title: document.title });
       }
     }, Math.max(60, 260 - (Date.now() - last)));
   }
@@ -353,6 +356,16 @@
       if (el && m.rel) el = step(el, m.rel);
       if (el && (el === document.documentElement || el === document.body)) el = null;
       post(el ? { t: 'hit', rid: m.rid, ...describe(el, true) } : { t: 'hit', rid: m.rid, anchor: null });
+    } else if (m.t === 'stack') {
+      // Every layer under a point, front to back, for the list a right-click offers.
+      const all = document.elementsFromPoint(m.x, m.y).filter((el) => el !== document.documentElement && el !== document.body && !SKIP_TAGS.test(el.tagName) && !/^taste-(frame-agent|marks)$/.test(el.id) && !el.hasAttribute('data-taste-paint'));
+      post({ t: 'hit', rid: m.rid, stack: all.slice(0, 14).map((el) => ({ i: idOf(el), n: el.getAttribute('data-layer') || el.getAttribute('layer-name') || (ownText(el) ? clean(el.textContent).slice(0, 32) : '') || (components(el) || '').split(' < ')[0] || el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : '') })) });
+    } else if (m.t === 'matching') {
+      // The elements built like this one: the same tag and classes, or the same component.
+      const el = nodes[m.i];
+      const key = (n) => `${n.tagName}|${typeof n.className === 'string' ? clean(n.className) : ''}|${n.getAttribute('data-component') || n.getAttribute('data-layer') || ''}`;
+      const like = el ? [...document.getElementsByTagName(el.tagName)].filter((n) => key(n) === key(el) && !place.locked(n) && (key(el) !== `${el.tagName}||` || n.parentElement?.className === el.parentElement?.className)) : [];
+      post({ t: 'hit', rid: m.rid, many: like.slice(0, 200).map((n) => describe(n, true)) });
     } else if (m.t === 'outer') {
       const el = nodes[m.i];
       const copy = el ? el.cloneNode(true) : null;

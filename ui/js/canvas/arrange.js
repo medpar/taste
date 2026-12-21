@@ -253,6 +253,17 @@ export async function selectSiblings() {
   return true;
 }
 
+/** ⌥⌘A: every element of the screen built like the picked one, such as each row of a table. */
+export async function selectMatching() {
+  const el = S.element;
+  if (!el) return false;
+  const found = ((await frames.matching(el.item, el.i))?.many || []).filter(Boolean);
+  if (found.length < 2) return toast('Nothing else here is built like this one.'), true;
+  setElements(el.item, found.map((d) => asElement(el.item, d)));
+  toast(`${found.length} alike`);
+  return true;
+}
+
 /** ] and [ bring the picked element to the end of its siblings or send it to the start; ⌘] ⌘[ move it one step. */
 export async function order(where) {
   const p = picked();

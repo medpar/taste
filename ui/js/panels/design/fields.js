@@ -1,5 +1,6 @@
 import { add as append, h } from '../../dom.js';
 import { icon } from '../../icons.js';
+import { calc } from '../../calc.js';
 import { S } from '../../store.js';
 import { setStyle } from '../../canvas/edit.js';
 
@@ -37,7 +38,8 @@ const stop = (e) => e.stopPropagation();
 
 /**
  * A text field. Enter or leaving it applies, Escape puts it back, ↑ ↓ step
- * a number (⇧ by 10), and dragging its label scrubs the value.
+ * a number (⇧ by 10), a sum such as 16*2 is worked out, and dragging its
+ * label scrubs the value.
  */
 export function field(prop, { value, own, tag, ic, apply = (v) => setStyle(prop, v), list = GROUP[prop], wide = false, unit = 'px', min = -Infinity, title, aria }) {
   const shown = own ?? value ?? '';
@@ -45,7 +47,8 @@ export function field(prop, { value, own, tag, ic, apply = (v) => setStyle(prop,
   const show = (v) => (numeric ? px(v, unit) : v);
   const el = h('input.dp-input', { value: show(shown), placeholder: show(value), spellcheck: false, 'aria-label': aria || prop, list: list ? `tokens-${list}` : null });
   const commit = (raw) => {
-    const v = String(raw).trim();
+    const sum = numeric ? calc(raw) : null;
+    const v = sum == null ? String(raw).trim() : String(Math.max(min, sum));
     apply(numeric && /^-?\d+(\.\d+)?$/.test(v) ? `${v}${unit}` : v);
   };
   el.addEventListener('keydown', (e) => {
@@ -134,14 +137,14 @@ export function swatch(prop, value, apply = (v) => setStyle(prop, v)) {
 export const iconButton = (name, title, onclick, { pressed, size = 14, cls = '' } = {}) =>
   h(`button.icon-btn.dp-ib${cls}`, { title, 'aria-label': title, 'aria-pressed': pressed == null ? null : String(!!pressed), onclick }, icon(name, size));
 
-/**
- * A colour, or a token holding one: a token shows as a chip with its name,
- * and the unlink button replaces it with the value it stands for.
- */
 /** The colours used in the picked element, by value, with the token that holds each: set by the panel for its rows. */
 let named = Promise.resolve(new Map());
 export const setNamed = (p) => (named = p);
 
+/**
+ * A colour, or a token holding one: a token shows as a chip with its name,
+ * and the unlink button replaces it with the value it stands for.
+ */
 export function colorRow(prop, computed, own, { apply = (v) => setStyle(prop, v), remove, hidden, onToggle } = {}) {
   const raw = /^rgb/.test(computed || '') ? hex(computed) : computed;
   const plain = () => field(prop, { value: raw, own: own && /^rgb/.test(own) ? hex(own) : own, unit: '', wide: true, apply });

@@ -4,7 +4,8 @@ import { S, isFrame, item, items, select, setPanel, setTool } from './store.js';
 import { align, arrange, copyItems, distribute, duplicate, remove } from './canvas/actions.js';
 import { zoomBy, zoomTo } from './canvas/camera.js';
 import { copyHtml, editPickedText, pickLayer, pickParent, setStyle, setAttrs } from './canvas/edit.js';
-import { duplicatePicked, movePicked, navigate, removePicked } from './canvas/structure.js';
+import { cutPicked, duplicatePicked, movePicked, navigate, removePicked } from './canvas/structure.js';
+import { captureItems } from './canvas/capture.js';
 import { copyPng, exportItems } from './canvas/exporting.js';
 import { itemMenu } from './canvas/menus.js';
 import { setSpace } from './canvas/pointer.js';
@@ -12,6 +13,8 @@ import { editNote, fitAll, fitSelection, leaveInteract, nudge } from './canvas/v
 import { previewSomething } from './canvas/preview.js';
 import { closeComposer } from './canvas/tools.js';
 import { setMeasure } from './canvas/stage.js';
+import { closeAsk, openAsk } from './agent/ask.js';
+import { closePalette, openPalette } from './palette.js';
 import { reviewKey, startReview, stopReview } from './panels/review.js';
 import { commentKey } from './panels/comment-keys.js';
 import { compareKey, openCompare } from './canvas/compare.js';
@@ -21,19 +24,22 @@ import { setSide } from './panels/sidebar.js';
 import { showShortcuts } from './panels/shortcuts.js';
 import { stepTab } from './panels/tabs.js';
 import { shaderAttrs } from './panels/design/shader.js';
-import { alignElements, copyStyles, distributeElements, group, nudgeElements, order, pasteStyles, removeFlex, selectSiblings, setOpacity, toggleHidden, toggleLock, ungroup, unlockAll } from './canvas/arrange.js';
+import { alignElements, copyStyles, distributeElements, group, nudgeElements, order, pasteStyles, removeFlex, selectMatching, selectSiblings, setOpacity, toggleHidden, toggleLock, ungroup, unlockAll } from './canvas/arrange.js';
 import { fit } from './canvas/camera.js';
+import { toggleGrid } from './canvas/grid.js';
+import { toggleMinimap } from './canvas/minimap.js';
+import { closeWidths, openWidths, showingWidths } from './canvas/widths.js';
 import { around } from './canvas/items.js';
 
 /** Every shortcut in one place. Single letters pick tools; the rest follow the usual canvas conventions. */
 
-const TOOL = { v: 'select', c: 'comment', n: 'note', h: 'hand', f: 'frame', r: 'rect', t: 'text' };
+const TOOL = { v: 'select', c: 'comment', n: 'note', h: 'hand', f: 'frame', r: 'rect', o: 'ellipse', l: 'line', t: 'text', z: 'zoom' };
 // Option changes the character a letter types on a Mac, so these go by key position.
 const ALIGN = { KeyA: 'left', KeyD: 'right', KeyW: 'top', KeyS: 'bottom', KeyH: 'hcenter', KeyV: 'vcenter' };
 const ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function escape() {
-  if (closeComposer()) return;
+  if (closePalette() || closeWidths() || closeComposer() || closeAsk()) return;
   if (leaveInteract()) return;
   if (S.tool !== 'select') return setTool('select');
   if (stopReview()) return;
@@ -59,6 +65,8 @@ function down(e) {
   if (e.ctrlKey && !e.metaKey && k === 'Tab') return e.preventDefault(), stepTab(e.shiftKey ? -1 : 1);
   if (mod) {
     const frame = S.sel.length === 1 && isFrame(item(S.sel[0])) ? S.sel[0] : null;
+    if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.code === 'KeyG') return e.preventDefault(), toggleGrid();
+    if (k === 'k' && !e.shiftKey && !e.altKey) return e.preventDefault(), openPalette();
     // Lock, hide, group and styles go by key position, as Option changes the letter a key types.
     if (e.code === 'KeyL' && e.shiftKey) return e.preventDefault(), e.altKey ? unlockAll() : toggleLock();
     if (e.code === 'KeyH' && e.shiftKey && S.element) return e.preventDefault(), toggleHidden();
@@ -67,6 +75,7 @@ function down(e) {
     if (e.code === 'KeyC' && e.altKey && S.element) return e.preventDefault(), copyStyles();
     if (e.code === 'KeyV' && e.altKey && S.element) return e.preventDefault(), pasteStyles();
     if ((k === ']' || k === '[') && S.element) return e.preventDefault(), order(k === ']' ? 'forward' : 'backward');
+    if (e.code === 'KeyA' && e.altKey && S.element) return e.preventDefault(), selectMatching();
     if (k === 'a' && S.element && !e.shiftKey) return e.preventDefault(), selectSiblings();
     if (k === 'z' && !e.shiftKey) undo();
     else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
@@ -79,8 +88,10 @@ function down(e) {
     else if (k === 'd' && S.element) duplicatePicked();
     else if (k === 'd' && S.sel.length) duplicate(S.sel);
     else if (k === 'c' && e.shiftKey && frame) copyPng(frame, S.element?.item === frame ? S.element.anchor.selector : undefined);
+    else if (k === 'c' && e.shiftKey && S.sel.length > 1) captureItems(S.sel);
     else if (k === 'c' && !e.shiftKey && S.element && !textSelected()) copyHtml();
     else if (k === 'c' && !e.shiftKey && S.sel.length && !textSelected()) copyItems(S.sel);
+    else if (k === 'x' && S.element && !textSelected()) cutPicked();
     else if (k === 'x' && S.sel.length && !textSelected()) copyItems(S.sel).then((ok) => ok && remove([...S.sel]));
     else if (k === 'e' && e.shiftKey && S.sel.length) exportItems(S.sel.filter((id) => isFrame(item(id))));
     else return;
@@ -125,13 +136,18 @@ function down(e) {
 
   if (e.key === '?') return showShortcuts();
   if (k === 'p' && !e.shiftKey) return S.interact ? leaveInteract() : previewSomething();
+  // A asks an agent about what is picked. The key itself must not land in the box it opens.
+  if (k === 'a' && !e.shiftKey) return e.preventDefault(), openAsk();
+  if (k === 'c' && e.shiftKey) return setTool('capture');
   if (TOOL[k] && !e.shiftKey) return setTool(TOOL[k]);
   if (k === 'r' && e.shiftKey) return startReview();
   if (k === 's' && e.shiftKey) return sync();
   // S, as in Paper: a shader fill on the picked element.
   if (k === 's' && S.element && !e.shiftKey) return setAttrs(shaderAttrs()), setPanel('inspect');
   if (k === 'h' && e.shiftKey && S.sel.length === 1) return openCompare(S.sel[0]);
-  if (k === 'v' && e.shiftKey && S.sel.length === 1) return variationsDialog(S.sel[0]);
+  if (k === 'v' && e.shiftKey && S.sel.length === 1) return e.preventDefault(), variationsDialog(S.sel[0]);
+  if (k === 'w' && !e.shiftKey) return showingWidths() ? closeWidths() : openWidths();
+  if (k === 'm' && !e.shiftKey) return toggleMinimap();
   if (k === 'i') return setPanel('inspect');
   if (k === 't' && e.shiftKey) return setSide('tokens');
   if (k === 'Tab' && S.element) return e.preventDefault(), navigate(e.shiftKey ? 'prev' : 'next');

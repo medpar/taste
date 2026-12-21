@@ -101,6 +101,20 @@ const COMMENTS = `
 `;
 
 const SCENES = {
+  ask: `
+    T.store.setPage('app');
+    T.view.fitAll();
+    T.store.select(['app/01-departures.html']);
+    T.store.setPanel('comments');
+    (await import('/ui/js/agent/ask.js')).openAsk('Put the late boat first and make it obvious');
+    await T.sleep(1500);
+  `,
+  widths: `
+    T.store.setPage('app');
+    T.store.select(['app/01-departures.html']);
+    (await import('/ui/js/canvas/widths.js')).openWidths('app/01-departures.html');
+    await T.sleep(2500);
+  `,
   canvas: `
     T.store.setPage('app');
     await T.focus('app/01-departures.html');

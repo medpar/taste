@@ -55,11 +55,16 @@ export async function pickParent() {
   return true;
 }
 
-let next = null; // {item, at, edit}: the element to pick once the screen reloads after a structural edit
+let next = null; // {item, at | ats, edit}: what to pick once the screen reloads after a structural edit
 
 /** After a structural edit, picks the element that starts at `at` in the new file (and maybe starts typing in it). */
 export function pickAfterReload(id, at, edit = false) {
   next = at == null ? null : { item: id, at, edit };
+}
+
+/** The same for several elements, by where each starts. */
+export function pickAllAfterReload(id, ats) {
+  next = ats?.length ? { item: id, at: ats[0], ats } : null;
 }
 
 /** Picks a node in a screen that has just loaded. A JSX screen says it is ready before it has drawn, so this tries a few times. */
@@ -79,6 +84,10 @@ export async function refreshElement(id) {
     next = null;
     const r = await pickSoon(id, { at: want.at });
     if (!r) return;
+    if (want.ats?.length > 1) {
+      const all = ((await frames.many(id, want.ats.map((at) => ({ at }))))?.many || []).filter(Boolean);
+      return setElements(id, all.map((d) => asElement(id, d)));
+    }
     setElement(id, r);
     setPanel('inspect');
     if (want.edit && r.node?.text != null) startTextEdit(item(id), r.i);
@@ -248,12 +257,24 @@ export function setClasses(value) {
   write(it, el.node, { classes: value }, 'class change');
 }
 
-/** Copies the picked element's markup, without the attributes Taste adds. */
-export async function copyHtml() {
-  const el = S.element;
-  if (!el) return;
-  const r = await frames.outer(el.item, el.i);
-  if (r?.html != null) copy(r.html, 'HTML copied');
+/** Copies the markup of the picked elements, without the attributes Taste adds. Resolves true once copied. */
+export async function copyHtml({ quiet = false } = {}) {
+  if (!S.element) return false;
+  const html = (await Promise.all(S.elements.map((e) => frames.outer(e.item, e.i)))).map((r) => r?.html).filter((s) => s != null);
+  if (!html.length) return false;
+  return attempt(async () => {
+    await navigator.clipboard.writeText(html.join('\n'));
+    if (!quiet) toast(html.length > 1 ? `${html.length} elements copied` : 'Copied as HTML');
+    return true;
+  });
+}
+
+/** Copies the picked elements as JSX, for a React codebase: attribute names, style objects, closed tags. */
+export async function copyJsx() {
+  const nodes = S.elements.map((e) => ({ at: e.node?.src?.at, tag: e.anchor.tag })).filter((n) => n.at != null);
+  if (!nodes.length) return toast('This element is not written in the screen file.', { error: true });
+  const r = await attempt(() => api('POST', '/api/code', { id: S.element.item, nodes, format: 'jsx' }));
+  if (r) copy(r.code, 'Copied as JSX');
 }
 
 /** Copies the picked element's computed styles as CSS declarations. */

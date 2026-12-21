@@ -89,6 +89,7 @@ export function watch(ctx) {
   };
 
   const main = fs.watch(root, { recursive: true }, (_evt, name) => {
+    if (name?.startsWith(path.join('.cache', 'agent', 'tasks'))) return;
     if (name?.startsWith(path.join('.cache', 'agent'))) return ctx.checkAgent?.();
     if (!name || name.includes('.tmp-') || name.startsWith('.cache') || name.endsWith('.DS_Store')) return;
     touch(path.join(root, name));

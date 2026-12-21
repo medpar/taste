@@ -1,4 +1,5 @@
 import { api, load } from '../api.js';
+import { ask as askTask, canAsk } from '../agent/tasks.js';
 import { attempt, dialog, h, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
@@ -78,7 +79,7 @@ export function variationsDialog(id) {
       {},
       h('button.btn.btn-line', { onclick: copies, style: { marginRight: 'auto' }, title: 'Make the copies and change them yourself' }, 'Just make copies'),
       h('button.btn', { onclick: () => d.close() }, 'Cancel'),
-      h('button.btn.btn-solid', { onclick: ask, title: listening ? 'Your agent is listening' : 'Your agent gets it with its next taste wait, or when it reads the comments' }, 'Ask your agent'),
+      h('button.btn.btn-solid', { onclick: ask, title: listening ? 'Your agent is listening' : S.agents?.length ? 'Starts one agent on each copy' : 'Your agent gets it with its next taste wait, or when it reads the comments' }, 'Ask your agent'),
     ),
   );
 
@@ -91,6 +92,12 @@ export function variationsDialog(id) {
   async function ask() {
     const named = labels();
     d.close();
+    // An agent that listens gets it as a comment; otherwise agents start, one on each copy.
+    if (canAsk() && !S.agent?.listening && S.agents?.length) {
+      const prompt = named.length ? 'Redesign this screen in the direction you are given.' : 'Try another direction for this screen: a different layout or emphasis, with the same content.';
+      if (await askTask({ prompt, targets: [{ id: base.id }], directions: named.length ? named : 2 })) show(base.id);
+      return;
+    }
     const made = await make(base, named);
     if (!made) return;
     const c = await attempt(() => api('POST', '/api/comments', { item: base.id, body: brief(made, named.length > 0) }));

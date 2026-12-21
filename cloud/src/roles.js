@@ -2,10 +2,11 @@
  * What each link may do. A comment link reads everything and works on
  * comments; an edit link changes the design too; the owner's link, kept by
  * the owner's Taste, also moves files in and out of the cloud copy. What
- * needs the owner's computer (Chrome, live apps, the Finder) is not here.
+ * needs the owner's computer (Chrome, live apps, the Finder, agents) is not
+ * here, and neither are recipes: they are what the owner's agents get told.
  */
 
-const ON_THE_OWNERS_COMPUTER = new Set(['POST /api/shot', 'POST /api/inspect', 'POST /api/export', 'POST /api/sync', 'POST /api/fork', 'POST /api/reveal', 'POST /api/variants']);
+const ON_THE_OWNERS_COMPUTER = new Set(['POST /api/shot', 'POST /api/inspect', 'POST /api/export', 'POST /api/capture', 'POST /api/sync', 'POST /api/fork', 'POST /api/reveal', 'POST /api/variants', 'POST /api/tasks', 'POST /api/tasks/reply', 'POST /api/tasks/stop', 'POST /api/tasks/undo', 'DELETE /api/tasks', 'POST /api/recipes', 'DELETE /api/recipes']);
 const COMMENTING = new Set(['POST /api/comments', 'POST /api/comments/files', 'PATCH /api/comments', 'DELETE /api/comments', 'PUT /api/selection', 'POST /api/handoff']);
 
 /** Why `role` may not call `route`, or null when it may. */

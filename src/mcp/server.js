@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { REPLY_STYLE } from '../core/comments.js';
@@ -5,6 +6,7 @@ import { loadProject } from '../core/project.js';
 import { TasteError } from '../core/util.js';
 import { openRoots } from '../server/daemon.js';
 import { closeServers, keepServers } from '../ops/remote.js';
+import { readArgs } from './args.js';
 import { READ_ONLY, TOOLS, TOOLS_BY_NAME, toContent } from './tools.js';
 
 /**
@@ -13,6 +15,7 @@ import { READ_ONLY, TOOLS, TOOLS_BY_NAME, toContent } from './tools.js';
  * else, so there is no SDK to install or keep up to date.
  */
 
+const VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small files in the taste/ folder that you may also edit with your file tools.
@@ -66,7 +69,7 @@ export async function serve(projectDir) {
         return reply({
           protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'taste', version: '0.1.0' },
+          serverInfo: { name: 'taste', version: VERSION },
           instructions: INSTRUCTIONS,
         });
       case 'ping':
@@ -83,7 +86,7 @@ export async function serve(projectDir) {
         const stop = new AbortController();
         waits.set(id, stop);
         try {
-          return reply({ content: await toContent(await tool.run(project(), params.arguments || {}, { signal: stop.signal })) });
+          return reply({ content: await toContent(await tool.run(project(), readArgs(tool, params.arguments), { signal: stop.signal })) });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: e instanceof TasteError ? e.message : `Taste failed: ${e.message}` }], isError: true });
         } finally {

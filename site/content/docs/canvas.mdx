@@ -9,8 +9,8 @@ reference images and sticky notes. The left panel has three tabs: **Design**
 current one as a layer tree; **Components** (<kbd>⌥2</kbd>) lists the kit in
 `taste/kit`, where each component is linked in your code (a click copies
 its import), and the screens that use it; **Tokens** (<kbd>⌥3</kbd> or <kbd>⇧T</kbd>) lists the design
-tokens and shows the screens in light or dark. The right panel has comments
-and the inspector.
+tokens and shows the screens in light or dark. The right panel has comments,
+the [tasks](/docs/asking) your agents are on, and the inspector.
 
 ## Pages and tabs
 
@@ -70,6 +70,13 @@ group, takes it out of the split; when one pane is left, it shows on its
 own. Changing the page in a pane's own page list changes that pane's tab.
 Splits are kept with the row in `~/.taste/tabs.json`, sizes included.
 
+## Quick actions
+
+<kbd>⌘K</kbd> finds anything by name: every command with its shortcut, every
+screen and page of the project, and your [recipes](/docs/asking#recipes). Type
+a few letters, move with the arrows and press <kbd>Enter</kbd>. The last row
+gives what you typed to your agent, so a request needs no other place.
+
 ## Menus and names
 
 The project's name at the top left opens a menu: **Your designs** goes back
@@ -81,9 +88,9 @@ canvas says what a click inside it and <kbd>P</kbd> do. Hover any tool for its n
 shortcut. In the layer tree, the arrow beside a screen or a section shows or
 hides what is inside it, and a double-click on a screen's name renames it.
 
-While your agent edits a screen through the MCP, a light runs around the
-screen's edge and its label reads "agent working", until the agent calls
-`taste_finish`; a pulsing dot marks the screen in the layer tree, its page in
+While your agent edits a screen, a light runs around the screen's edge and its
+label says what the agent is doing, or "agent working" when it edits through
+the MCP, until it calls `taste_finish`; a pulsing dot marks the screen in the layer tree, its page in
 the list and its tab. When the agent finishes, or a file changes on disk, the
 screen repaints with one sweep, so you see what just changed. If your
 computer is set to reduce motion, the light runs slower and the sweep is
@@ -96,10 +103,13 @@ left out.
 | Move | <kbd>V</kbd> | Select, move and resize. Click a selected screen, or double-click any screen, to pick the element under the pointer. |
 | Hand | <kbd>H</kbd> | Pan. Hold <kbd>Space</kbd> with any tool for the same. |
 | Screen | <kbd>F</kbd> | Drag out a new screen, or click for a default one. It is a new HTML file. |
-| Rectangle | <kbd>R</kbd> | Drag inside a screen to draw a box into its file. |
+| Rectangle, ellipse, line | <kbd>R</kbd>, <kbd>O</kbd>, <kbd>L</kbd> | Drag inside a screen to draw into its file. <kbd>⇧</kbd> keeps a shape square and a line straight. They share one button in the toolbar; the arrow beside it has the others. |
 | Text | <kbd>T</kbd> | Click inside a screen to add a line of text and start typing. |
 | Comment | <kbd>C</kbd> | Click an element to leave a comment pinned to it. |
 | Note | <kbd>N</kbd> | Click to place a sticky note. |
+| Ask | <kbd>A</kbd> | [Give your agent work](/docs/asking) on what is selected. |
+| Capture | <kbd>⇧C</kbd> | Drag over an area of the canvas to copy it as a picture. |
+| Zoom | <kbd>Z</kbd> | Click to zoom in, <kbd>⌥</kbd>-click to zoom out, or drag over an area to fill the canvas with it. |
 
 ## Moving around
 
@@ -115,6 +125,21 @@ left out.
 | Widen a panel, for long names and comments | Drag its inner edge; double-click it for the default width. The width is kept |
 
 The zoom percentage in the toolbar opens a menu with the same choices.
+
+The **minimap** (<kbd>M</kbd>) shows the whole page in the corner, with the
+screens your agents are on in colour; drag in it to move. The **layout grid**
+(<kbd>⌃G</kbd>) draws columns over every screen to line things up by; set the
+columns, gutter and margin from the zoom menu. It is a guide on your canvas
+and never part of a design.
+
+## Every width
+
+<kbd>W</kbd> shows the selected screen at phone, tablet, small laptop and
+desktop width side by side, all live. Drag the right edge of one to try the
+widths between. A width at which the page scrolls sideways says **Overflows**.
+When the file changes, all four reload. <kbd>Esc</kbd> closes it.
+
+<Shot name="widths" alt="One screen shown at phone, tablet, small laptop and desktop width side by side; the phone width is marked as overflowing" />
 
 ## Preview
 
@@ -220,8 +245,18 @@ resized shorter than its text.
 
 History and variations have their own page: [Explore and compare](/docs/explore).
 
-## Exporting
+## Screenshots and exports
 
-<kbd>⇧⌘C</kbd> copies the selected screen, or the picked element, as a PNG.
-<kbd>⇧⌘E</kbd> saves the selected screens as PNGs to `~/Downloads/Taste`, and
-the context menu offers one PDF for several screens.
+Right-click a screen and choose **Copy screenshot**, or press <kbd>⇧⌘C</kbd>.
+With several screens selected you get one picture of them as they stand on
+the canvas; with an element picked, only the element.
+
+**Save screenshot** in the same menu writes a PNG, JPG, WebP or PDF to
+`~/Downloads/Taste`, and one PDF for several screens. <kbd>⇧⌘E</kbd> saves the
+selected screens as PNGs.
+
+For anything else, right-click the empty canvas and choose **Screenshot**: an
+area you drag over (<kbd>⇧C</kbd>), what is on screen, or the whole page.
+Pictures are drawn at twice the size from the screens themselves, so they are
+sharp however far out you are zoomed. The message that follows can also save
+the picture or attach it to a request for your agent.

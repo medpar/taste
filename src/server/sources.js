@@ -36,6 +36,11 @@ export class Sources {
     return p?.port || null;
   }
 
+  /** The ports of every proxy that runs. */
+  ports() {
+    return [...this.proxies.values()].map((p) => p.port);
+  }
+
   async openProxies(origins) {
     await Promise.all(
       origins.map((origin) => {

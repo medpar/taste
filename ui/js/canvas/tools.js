@@ -25,7 +25,9 @@ export function initTools() {
     closeComposer();
     if (S.tool === 'comment') setHint('Click what you want changed. ', h('b', {}, 'Esc'), ' when you are done.');
     else if (S.tool === 'note') setHint('Click where the note goes.');
-    else if (S.tool === 'rect') setHint('Drag inside a draft screen to draw a box. It goes into the element under the pointer.');
+    else if (S.tool === 'rect' || S.tool === 'ellipse' || S.tool === 'line') setHint('Drag inside a draft screen to draw. It goes into the element under the pointer. ', h('b', {}, '⇧'), S.tool === 'line' ? ' keeps it straight.' : ' keeps it square.');
+    else if (S.tool === 'zoom') setHint('Click to zoom in, ', h('b', {}, '⌥'), '-click to zoom out, or drag over an area.');
+    else if (S.tool === 'capture') setHint('Drag over the area to capture. It is copied as a picture.');
     else if (S.tool === 'text') setHint('Click inside a draft screen to add text there.');
     else if (S.tool === 'frame') setHint('Click for a ', h('b', {}, `${S.project?.viewport.width || 1440} wide`), ' screen, or drag to draw one.');
     else setHint();

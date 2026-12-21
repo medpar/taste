@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exists, mkdirp, readJSON, writeFile, writeJSON } from '../core/util.js';
+import { which } from '../core/which.js';
 
 /**
  * Registers the Taste MCP server with the coding agents on this machine.
@@ -11,16 +12,9 @@ import { exists, mkdirp, readJSON, writeFile, writeJSON } from '../core/util.js'
  */
 
 const BIN = fileURLToPath(new URL('../../bin/taste.js', import.meta.url));
-const COMMAND = process.execPath;
-const ARGS = [BIN, 'mcp'];
+export const COMMAND = process.execPath;
+export const ARGS = [BIN, 'mcp'];
 const home = (...p) => path.join(os.homedir(), ...p);
-
-function which(cmd) {
-  for (const dir of [...(process.env.PATH || '').split(path.delimiter), home('.local/bin'), '/opt/homebrew/bin', '/usr/local/bin']) {
-    if (dir && exists(path.join(dir, cmd))) return path.join(dir, cmd);
-  }
-  return null;
-}
 
 /** Adds the server to a JSON config that keeps MCP servers under `mcpServers`. */
 function jsonConfig(file, entry = { command: COMMAND, args: ARGS }) {

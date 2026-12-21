@@ -506,7 +506,7 @@
   box-shadow: 0 0 0 calc(1px * var(--iz)) color-mix(in srgb, var(--select) 40%, transparent);
 }
 .item.is-working .item-label b::after {
-  content: " · agent working";
+  content: " · " attr(data-step);
   font-weight: 500;
   color: color-mix(in srgb, var(--select) calc(45% + var(--breath-a) * 55%), transparent);
   animation: breath-a 1.8s ease-in-out infinite alternate;
@@ -599,6 +599,9 @@
 }
 
 /* Drawing into a screen, and the element outlines of the Select tool. */
+.stage.tool-capture,
+.stage.tool-ellipse,
+.stage.tool-line,
 .stage.tool-rect {
   cursor: crosshair;
 }
@@ -694,6 +697,10 @@
   max-width: 320px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* At the top of a screen it goes above the screen's own name. */
+.el-name.is-top {
+  transform: scale(var(--iz)) translateY(calc(-100% - 24px));
 }
 .el-size {
   color: #fff;

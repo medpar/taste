@@ -118,7 +118,7 @@ export function track(e, { move, up }) {
 }
 
 function down(e) {
-  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .item-act, .stage-help, input, [contenteditable]')) return;
+  if (e.target.closest('.composer, .pin, .thread, .compare-bar, .compare-split, .hint, .item-act, .stage-help, .minimap, .wd, input, [contenteditable]')) return;
   refreshStageRect();
   const active = document.activeElement;
   // A click on the canvas ends typing anywhere, in the panels too.
@@ -161,7 +161,7 @@ function pan(e) {
 }
 
 function wheel(e) {
-  if (e.target.closest('.composer, .thread, .menu, .dialog, [contenteditable]')) return;
+  if (e.target.closest('.composer, .thread, .menu, .dialog, .wd, [contenteditable]')) return;
   e.preventDefault();
   const now = e.timeStamp || performance.now();
   // Refresh the cached stage rect once at the start of a new wheel gesture.

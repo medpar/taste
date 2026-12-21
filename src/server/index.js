@@ -15,7 +15,9 @@ import { attachmentHeaders, attachmentPath } from '../core/attachments.js';
 import { sweepFiles } from '../core/comments.js';
 import { handleHome, isHomePath } from './home.js';
 import { serveBundle, serveFrame, serveVendor } from './frames.js';
+import { CANVAS_HOST, RAW, framed, turnedAway, urlOf } from './origins.js';
 import { notFound, send, sendBody, sendFile, sendFiles } from './respond.js';
+import { Runner } from './runner.js';
 import { Shooter } from './shots.js';
 import { Host } from './share.js';
 import { Sources } from './sources.js';
@@ -24,34 +26,34 @@ import { FRAME_SCRIPTS } from '../../ui/js/frame/scripts.js';
 
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ui');
 const FRAME_AGENT_FILES = FRAME_SCRIPTS.map((f) => path.join(UI, 'js/frame', f));
-const HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const ASSET = /\.(css|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|avif|ico)$/i;
 
-function listen(server, port, strict) {
-  return new Promise((resolve, reject) => {
-    let tries = 0;
-    const attempt = (p) => {
-      server.once('error', (e) => {
-        if (e.code === 'EADDRINUSE' && !strict && p !== 0 && tries++ < 20) attempt(p + 1);
-        else reject(e.code === 'EADDRINUSE' ? new TasteError(`Port ${p} is in use.`) : e);
-      });
-      server.listen(p, '127.0.0.1', () => resolve(server.address().port));
-    };
-    attempt(port);
+const bind = (server, port, host) =>
+  new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      server.removeListener('error', reject);
+      resolve(server.address().port);
+    });
   });
+
+/** Listens on `port`, or on the next free one. */
+async function listen(server, port, strict) {
+  for (let p = port, tries = 0; ; p = p && p + 1, tries++) {
+    try {
+      return await bind(server, p, CANVAS_HOST);
+    } catch (e) {
+      if (e.code !== 'EADDRINUSE') throw e;
+      if (strict || tries >= 20) throw new TasteError(`Port ${p} is in use.`);
+    }
+  }
 }
+
+/** The drafts' port (origins.js): the same one each time if it is free, so what a browser cached for them stays good. */
+const listenDrafts = (server, port) => bind(server, port + 20000 < 65536 ? port + 20000 : 0, CANVAS_HOST).catch(() => bind(server, 0, CANVAS_HOST));
 
 const IMMUTABLE = { 'cache-control': 'private, max-age=31536000, immutable' };
 const tokensCssCache = new Map();
-
-function originAllowed(origin, port) {
-  try {
-    const u = new URL(origin);
-    return HOSTS.has(u.hostname) && u.port === String(port);
-  } catch {
-    return false;
-  }
-}
 
 function serveTokensCss(ctx, req, res, headers = {}) {
   const key = `${tokensVersion(ctx.project)}:${listSets(ctx.project).join(',')}`;
@@ -65,7 +67,7 @@ function serveTokensCss(ctx, req, res, headers = {}) {
   return sendBody(req, res, 200, entry.buf, 'text/css; charset=utf-8', { ...headers, etag: entry.etag });
 }
 
-async function handle(ctx, req, res) {
+async function handle(ctx, req, res, drafts) {
   const url = new URL(req.url, 'http://127.0.0.1');
   let p;
   try {
@@ -73,10 +75,8 @@ async function handle(ctx, req, res) {
   } catch {
     return send(res, 400, 'Bad request');
   }
-  // Only this machine may talk to the server, and only pages it served may change anything.
-  if (!HOSTS.has((req.headers.host || '').replace(/:\d+$/, ''))) return send(res, 403, 'Forbidden');
-  const origin = req.headers.origin;
-  if (req.method !== 'GET' && origin && !originAllowed(origin, ctx.port)) return send(res, 403, 'Forbidden');
+  // Only this machine may talk to the server, and only the canvas may change anything (origins.js).
+  if (turnedAway(ctx, req, res, p, drafts)) return;
 
   if (p === '/api/events') return handleEvents(ctx, req, res);
   // The dashboard rides along, so a canvas in a browser can go back to your designs.
@@ -84,14 +84,14 @@ async function handle(ctx, req, res) {
   if (p.startsWith('/api/')) return handleApi(ctx, req, res, url);
   if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
 
-  const versioned = url.searchParams.get('v') ? IMMUTABLE : {};
-  if (p === '/') return sendFile(req, res, path.join(UI, 'index.html'));
+  const versioned = { ...(url.searchParams.get('v') ? IMMUTABLE : {}), ...(drafts ? {} : RAW) };
+  if (p === '/') return sendFile(req, res, path.join(UI, 'index.html'), framed(ctx, req));
   if (p.startsWith('/ui/')) {
     const abs = path.join(UI, p.slice(4));
     return isInside(UI, abs) ? sendFile(req, res, abs) : notFound(res);
   }
   if (p === '/frame-agent.js') return sendFiles(req, res, FRAME_AGENT_FILES, { 'access-control-allow-origin': '*' });
-  if (p === '/play') return sendFile(req, res, path.join(UI, 'play.html'));
+  if (p === '/play') return sendFile(req, res, path.join(UI, 'play.html'), framed(ctx, req));
   if (p === '/tokens.css') return serveTokensCss(ctx, req, res, versioned);
   if (p.startsWith('/frame/')) return serveFrame(ctx, req, res, p.slice(7), url.searchParams.get('v'));
   if (p.startsWith('/frame-js/')) return serveBundle(ctx, req, res, p.slice(10), url.searchParams.get('of'), versioned);
@@ -130,7 +130,7 @@ async function handle(ctx, req, res) {
  * @param {{project: import('../core/project.js').Project, port?: number, strictPort?: boolean, quiet?: boolean, noShots?: boolean, noWatch?: boolean}} opts
  */
 export async function startServer(opts) {
-  const ctx = { project: opts.project, opts, clients: new Set(), selection: null, port: 0, sseBeat: null };
+  const ctx = { project: opts.project, opts, clients: new Set(), selection: null, port: 0, draftsPort: 0, sseBeat: null };
   // Files pasted into comment boxes that were never sent go after a day.
   setTimeout(() => sweepFiles(ctx.project), 5000).unref?.();
   ctx.emit = (evt) => {
@@ -149,23 +149,27 @@ export async function startServer(opts) {
     }
   };
   ctx.frameUrl = (item) => {
-    if (item.kind !== 'live') return `/frame/${encodeURI(item.id)}`;
+    if (item.kind !== 'live') return `${urlOf(ctx.draftsPort)}/frame/${encodeURI(item.id)}`;
     const t = liveTarget(ctx.project, item);
     const port = ctx.sources.proxyPort(t.origin);
     return port ? `http://127.0.0.1:${port}${t.path}` : null;
   };
 
-  const server = http.createServer((req, res) => {
-    handle(ctx, req, res).catch((e) => {
+  const answer = (drafts) => (req, res) =>
+    handle(ctx, req, res, drafts).catch((e) => {
       if (!opts.quiet) console.error(e);
       if (!res.headersSent) send(res, 500, e.message);
       else res.end();
     });
-  });
-  ctx.port = await listen(server, opts.port ?? 4600, opts.strictPort);
   ctx.sources = new Sources(ctx);
+  const servers = [http.createServer(answer(false)), http.createServer(answer(true))];
+  ctx.port = await listen(servers[0], opts.port ?? 4600, opts.strictPort);
+  ctx.draftsPort = await listenDrafts(servers[1], ctx.port);
+  ctx.url = urlOf(ctx.port);
   ctx.shooter = new Shooter(ctx);
   ctx.versions = opts.noWatch ? null : versionTracker(ctx.project, { eager: false });
+  // Agents the canvas starts; the short-lived servers of the CLI and the MCP have none.
+  ctx.runner = opts.ephemeral && !opts.runner ? null : new Runner(ctx);
   // A shared project keeps its cloud copy in step while this canvas runs (server/share.js).
   ctx.host = new Host(ctx);
   const emit = ctx.emit;
@@ -177,7 +181,7 @@ export async function startServer(opts) {
   const watcher = opts.noWatch ? null : watch(ctx);
   ctx.watchInputs = watcher?.watchInputs;
   if (!opts.ephemeral) {
-    register(ctx.project.root, ctx.port);
+    register(ctx.project.root, ctx.port, ctx.draftsPort);
     // The dashboard lists every project opened here.
     try {
       remember(ctx.project.repo);
@@ -193,14 +197,16 @@ export async function startServer(opts) {
   // Whether an agent waits for comments, and what was sent to it: the canvas shows both.
   let agentWas = '';
   ctx.checkAgent = () => {
+    // Nobody looks at it: the canvas that opens next gets it with the state.
+    if (!ctx.clients.size) return;
     const now = JSON.stringify(agentState(ctx.project));
     if (now !== agentWas) ctx.emit({ type: 'agent', agent: JSON.parse((agentWas = now)) });
   };
   const agentTimer = opts.noWatch ? null : setInterval(ctx.checkAgent, 2000);
   agentTimer?.unref?.();
 
-  ctx.url = `http://127.0.0.1:${ctx.port}`;
   ctx.close = async () => {
+    ctx.runner?.close();
     ctx.host.stop();
     watcher?.close();
     clearInterval(agentTimer);
@@ -211,8 +217,8 @@ export async function startServer(opts) {
     if (!opts.ephemeral) unregister(ctx.project.root);
     for (const c of ctx.clients) c.end();
     ctx.clients.clear();
-    server.closeAllConnections?.();
-    await new Promise((r) => server.close(r));
+    for (const s of servers) s.closeAllConnections?.();
+    await Promise.all(servers.map((s) => new Promise((r) => s.close(r))));
   };
   return ctx;
 }

@@ -18,6 +18,8 @@ export function composer(text, { screen = () => null, onChange, kept } = {}) {
     button: files.button,
     /** Files dropped anywhere on `el` attach too. */
     listen: files.listen,
+    /** Adds files from elsewhere, such as a picture of the canvas. */
+    add: files.add,
     get hasFiles() {
       return files.count > 0;
     },

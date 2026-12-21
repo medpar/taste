@@ -47,10 +47,13 @@ export const isTyping = (target = document.activeElement) => !!target && (target
 export function toast(message, { error = false } = {}) {
   const el = h('div.toast', { class: error ? 'is-error' : '' }, message);
   document.getElementById('toasts').append(el);
-  setTimeout(() => {
+  const leave = () => {
     el.classList.add('is-leaving');
     setTimeout(() => el.remove(), 180);
-  }, error ? 5200 : message?.nodeType ? 6000 : 2600);
+  };
+  // Its button did what it offered, so it has nothing more to say.
+  el.addEventListener('click', (e) => e.target.closest('button') && leave());
+  setTimeout(leave, error ? 5200 : message?.nodeType ? 6000 : 2600);
 }
 
 /** Runs an action and shows its failure as a toast instead of losing it in the console. */
@@ -63,97 +66,7 @@ export async function attempt(fn) {
   }
 }
 
-let openMenu = null;
-let menuOutside = null;
-let menuTimer = 0;
-let menuOnClose = null;
-export function closeMenu() {
-  if (menuTimer) {
-    clearTimeout(menuTimer);
-    menuTimer = 0;
-  }
-  if (menuOutside) {
-    removeEventListener('pointerdown', menuOutside, true);
-    menuOutside = null;
-  }
-  openMenu?.remove();
-  openMenu = null;
-  const cb = menuOnClose;
-  menuOnClose = null;
-  cb?.();
-}
-
-/**
- * A small menu under `anchor` (an element) or at a point (`{x, y}`, for a
- * right-click). Items are `{label, kbd, run, disabled, danger}` or '-' for a
- * rule; falsy items are left out, and so are rules with nothing between them.
- */
-export function menu(anchor, items, { onClose } = {}) {
-  closeMenu();
-  menuOnClose = onClose || null;
-  const list = items.filter(Boolean).filter((it, i, a) => it !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
-  const el = h(
-    'div.menu',
-    { role: 'menu', tabIndex: -1 },
-    list.map((it) =>
-      it === '-'
-        ? h('hr')
-        : h(
-            'button',
-            {
-              role: 'menuitem',
-              disabled: !!it.disabled,
-              class: it.danger ? 'is-danger' : '',
-              onclick: () => {
-                closeMenu();
-                it.run();
-              },
-            },
-            h('span', {}, it.label),
-            it.kbd ? h('kbd', {}, it.kbd) : null,
-          ),
-    ),
-  );
-  document.body.append(el);
-  const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y - 4, top: anchor.y };
-  const up = r.bottom + 4 + el.offsetHeight > innerHeight - 8;
-  const top = up ? Math.max(8, (anchor.getBoundingClientRect ? r.top - 4 : r.top) - el.offsetHeight) : r.bottom + 4;
-  const left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8));
-  el.style.top = `${top}px`;
-  el.style.left = `${left}px`;
-  // It grows from the corner nearest what opened it.
-  el.style.setProperty('--origin', `${left < r.left - 20 ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`);
-  openMenu = el;
-  menuOutside = (e) => {
-    if (!el.contains(e.target)) closeMenu();
-  };
-  menuTimer = setTimeout(() => {
-    menuTimer = 0;
-    if (openMenu === el && menuOutside) addEventListener('pointerdown', menuOutside, true);
-  });
-  el.addEventListener('keydown', (e) => {
-    const all = [...el.querySelectorAll('button:not(:disabled)')];
-    const i = all.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      all[i < 0 ? (e.key === 'ArrowDown' ? 0 : all.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
-    } else if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault();
-      (e.key === 'Home' ? all[0] : all.at(-1))?.focus();
-    } else if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey) {
-      // Typing a letter moves to the next item that starts with it.
-      const next = [...all.slice(i + 1), ...all.slice(0, i + 1)].find((b) => b.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()));
-      next?.focus();
-    } else if (e.key === 'Escape') {
-      e.stopPropagation();
-      closeMenu();
-    }
-  });
-  // Focus the menu itself: no item looks chosen until the pointer or a key picks one.
-  el.focus();
-  return el;
-}
+export { closeMenu, menu } from './menu.js';
 
 /** A modal dialog. Returns `{el, close}`; Escape and a click outside close it. */
 export function dialog(title, ...body) {

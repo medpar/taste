@@ -37,15 +37,16 @@ function day(iso) {
 
 /**
  * Opens the comparison for a screen. `since` picks the version the screen had
- * at that time (the one before the next edit), for a comment's before and after.
+ * at that time (the one before the next edit), for a comment's before and after;
+ * `v` names one.
  */
-export async function openCompare(id, { since } = {}) {
+export async function openCompare(id, { since, v } = {}) {
   const it = item(id);
   if (!it || (it.kind !== 'html' && it.kind !== 'jsx')) return toast('Only drafts keep versions. A live screen follows your app.');
   const r = await attempt(() => api('GET', `/api/versions?item=${encodeURIComponent(id)}`));
   if (!r) return;
   if (!r.versions.length) return toast(`No earlier versions of ${it.title} yet. Taste keeps one each time a screen changes while the canvas is open.`);
-  let i = 0;
+  let i = Math.max(0, r.versions.findIndex((x) => x.v === v));
   if (since) {
     const t = Date.parse(since);
     const after = r.versions.map((x, k) => [x, k]).filter(([x]) => x.v !== 'head' && Date.parse(x.at) >= t);
@@ -138,7 +139,7 @@ function render(refit = false) {
   g.classList.toggle('is-hidden', st.mode === 'flip' && !st.before);
   g.querySelector('.item-label b').textContent = st.mode === 'side' ? 'Before' : '';
   g.querySelector('.item-label span').textContent = st.mode === 'side' ? label(x) : '';
-  const src = `${CLOUD ? CLOUD.link : '/'}frame/${encodeURI(it.id)}?v=${encodeURIComponent(x.v)}`;
+  const src = `${CLOUD ? `${CLOUD.link}frame/${encodeURI(it.id)}` : it.src}?v=${encodeURIComponent(x.v)}`;
   const body = g.querySelector('.compare-body');
   if (body.dataset.src !== src) {
     body.dataset.src = src;

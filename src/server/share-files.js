@@ -58,7 +58,7 @@ export async function upload(host, rels, assets = [], check = true) {
 
 /** Sends one file as it is here, whatever the cloud holds. */
 export function put(host, rel) {
-return upload(host, [rel], [], false);
+  return upload(host, [rel], [], false);
 }
 
 /** Brings a file down from the cloud copy (`theirs`, or fetched), unless it also changed here: then both are kept. */

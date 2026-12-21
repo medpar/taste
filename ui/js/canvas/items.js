@@ -1,6 +1,7 @@
 import { canEdit } from '../cloud.js';
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
+import { cam } from './camera.js';
 import { S, commentsOf, isFrame, isLocked } from '../store.js';
 import { fitNote, saveGrown } from './notefit.js';
 import { sizeLabel } from './sizing.js';
@@ -187,7 +188,7 @@ export function renderMarks(el, it, { rects, hover, onPin }) {
       out.push(h('div.el-size', { style: { left: `${b[0] + b[2] / 2}px`, top: `${b[1] + b[3]}px` } }, `${S.elements.length} picked · ${Math.round(b[2])} × ${Math.round(b[3])}`));
     } else {
       out.push(h('div.outline.is-picked', { class: S.element.node?.locked ? 'is-locked' : '', style: { left: `${r[0]}px`, top: `${r[1]}px`, width: `${r[2]}px`, height: `${r[3]}px` } }, ['nw', 'ne', 'sw', 'se'].map((c) => h(`i.handle.is-${c}`, { 'data-corner': c }))));
-      out.push(h('div.el-name', { style: { left: `${r[0]}px`, top: `${r[1]}px` } }, S.element.node?.locked ? icon('padlock', 10) : null, S.element.node?.name || S.element.anchor?.tag || ''));
+      out.push(h('div.el-name', { class: r[1] * cam.z < 20 ? 'is-top' : '', style: { left: `${r[0]}px`, top: `${r[1]}px` } }, S.element.node?.locked ? icon('padlock', 10) : null, S.element.node?.name || S.element.anchor?.tag || ''));
       out.push(h('div.el-size', { style: { left: `${r[0] + r[2] / 2}px`, top: `${r[1] + r[3]}px` } }, sizeLabel(S.element)));
     }
   }

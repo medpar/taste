@@ -5,7 +5,12 @@ import { initStage } from './canvas/stage.js';
 import { initTools } from './canvas/tools.js';
 import { initThread } from './canvas/thread.js';
 import { initCompare } from './canvas/compare.js';
+import { initCapture } from './canvas/capture.js';
 import { initDraw } from './canvas/draw.js';
+import { initGrid } from './canvas/grid.js';
+import { initMinimap } from './canvas/minimap.js';
+import { initShapes } from './canvas/shapes.js';
+import { initWidths } from './canvas/widths.js';
 import { initPreview } from './canvas/preview.js';
 import { initKeys } from './keys.js';
 import { initRight } from './panels/right.js';
@@ -18,6 +23,9 @@ import { initTips } from './tips.js';
 import { CLOUD } from './cloud.js';
 import { initPresence } from './collab/presence.js';
 import { initShare } from './collab/share.js';
+import { initTasks } from './agent/tasks.js';
+import { initAsk } from './agent/ask.js';
+import { initLive } from './agent/live.js';
 
 /** Starts the canvas: wire the modules, load the project, then follow its files. */
 initStage(document.getElementById('stage'), document.getElementById('world'));
@@ -25,6 +33,11 @@ initTools();
 initThread();
 initCompare();
 initDraw();
+initShapes();
+initGrid();
+initMinimap();
+initWidths();
+initCapture();
 initPreview();
 initToolbar();
 initPanelResize();
@@ -36,6 +49,9 @@ initKeys();
 initTips();
 initPresence(document.getElementById('stage'));
 initShare();
+initTasks();
+initAsk();
+initLive();
 on('sel', publishSelection);
 
 // The Mac app drags its window by the toolbar too, since the title bar is hidden.

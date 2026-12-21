@@ -1,15 +1,17 @@
 import { api } from '../api.js';
 import { attempt, copy, h, toast } from '../dom.js';
 import { icon } from '../icons.js';
-import { S } from '../store.js';
+import { S, setPanel } from '../store.js';
 import { ago } from '../threads.js';
 import { connectHelp } from './connect.js';
+import { agentName, ask, liveTasks, prefs } from '../agent/tasks.js';
 
 /**
  * Handing comments to an agent, at the foot of the Comments tab. An agent
  * that runs `taste wait` (or calls taste_wait) listens; Send gives it the open
- * comments, with a note. Without a listening agent, Send queues them for the
- * next wait, and the prompt can be copied into any agent instead.
+ * comments, with a note. With none listening, Send starts one on this
+ * computer, one per screen. With neither, it queues them for the next wait,
+ * and the prompt can be copied into any agent instead.
  */
 
 const key = () => `taste.autosend:${S.project?.root}`;
@@ -30,6 +32,14 @@ export const autoSend = () => {
 
 /** Sends comments to the agent: the ones given, or every open one. */
 export async function sendComments(ids, note = '') {
+  if (!S.agent?.listening && S.agents.length) {
+    const comments = ids ?? S.comments.filter((c) => c.status === 'open').map((c) => c.id);
+    const tasks = await ask({ prompt: note, comments, each: true });
+    if (!tasks) return null;
+    const n = comments.length;
+    toast(`${n ? `${n} comment${n > 1 ? 's' : ''}` : 'Your note'} went to ${tasks.length > 1 ? `${tasks.length} agents, one per screen` : agentName(prefs().agent)}`);
+    return { ids: comments };
+  }
   const r = await attempt(() => api('POST', '/api/handoff', { ids, note }));
   if (!r) return null;
   const n = r.ids.length;
@@ -48,6 +58,11 @@ function status() {
   const line = (cls, text, tip) => h('p.ho-status', { class: cls, title: tip }, text);
   if (a.pending) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, a.listening ? 'Your agent is picking it up.' : 'It goes to your agent when it runs taste wait.');
   if (a.listening) return line('is-live', recent(a.taken) ? `Agent listening · took ${comments(a.taken.ids.length)} ${when(a.taken.at)}` : 'Agent listening', 'Send hands your agent the open comments at once.');
+  if (S.agents.length) {
+    const n = liveTasks().length;
+    if (n) return h('p.ho-status.is-working', {}, h('button.ho-inline', { onclick: () => setPanel('tasks') }, `${n} task${n > 1 ? 's' : ''} running`));
+    return line('is-live', `Send starts ${agentName(prefs().agent)}`, 'It runs on this computer, one agent for each screen with comments. Follow it in the Tasks tab.');
+  }
   if (recent(a.taken)) return line('is-working', `Agent working on ${comments(a.taken.ids.length)}`, `Taken ${when(a.taken.at)}.`);
   return h(
     'p.ho-status',

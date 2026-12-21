@@ -63,12 +63,24 @@ c2 [open] taste/pages/app/01-departures.html:20  <div.stat> "3 waiting for a pil
   This is the number dispatch acts on. Make it stand out.
 ```
 
+## Give work to several agents at once
+
+Select a screen, press `A` and say what you want. Taste starts the Claude Code
+or Codex you already have, in the background, and the screen shows each step.
+Run three at a time, try several directions side by side, compare before and
+after, undo a whole task, or reply to ask for more. Requests worth keeping
+become recipes, small files your team shares. It works from the terminal too:
+
+```bash
+taste ask "Make the late boat obvious" --on departures
+```
+
 ## Edit it like a design tool
 
 The canvas renders real browser DOM, and every edit lands in the screen file.
 Pick any element, walk the tree with Tab and Enter, and change its size,
 layout, spacing, radius, fill, border, shadow and type. Draw screens,
-rectangles and text; duplicate, reorder and delete; undo anything.
+shapes and text; duplicate, reorder and delete; undo anything.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/public/shots/edit-dark.webp">
@@ -86,6 +98,10 @@ rectangles and text; duplicate, reorder and delete; undo anything.
   below the screen; your agent fills them in, you keep one.
 - **History.** Every screen keeps its earlier versions. Compare one side by
   side, swipe between them, or flip, and restore it with one click.
+- **Every width.** See a screen at phone, tablet and desktop width side by
+  side, live, with what overflows marked.
+- **Screenshots.** Right-click a screen, an element or the canvas to copy or
+  save a sharp picture of it.
 - **Live screens.** Put your running app's routes on the canvas.
   `taste sync` captures them again and tells you which changed.
 - **Fork to redesign.** `taste fork` turns a live screen into an editable
@@ -154,13 +170,17 @@ Mac app from source.
 
 | Key | Action |
 | --- | --- |
-| `V` `H` | Move, hand |
-| `F` `R` `T` | Draw a screen, a rectangle, a line of text |
+| `A` | Ask your agent, about what is selected |
+| `⌘K` | Quick actions: any command, screen or recipe by name |
+| `V` `H` `Z` | Move, hand, zoom |
+| `F` `R` `O` `L` `T` | Draw a screen, a rectangle, an ellipse, a line, a line of text |
 | `C` `N` | Comment, sticky note |
 | Click inside a screen, double-click to go in | Pick an element inside it |
 | `⇧`-click, `⌘`-drag | Pick several, then align `⌥A` `⌥H` `⌥W` `⌥V` or group `⌥⌘G` |
 | Drag a picked element | Move it in its flow, or anywhere when absolute |
 | `⇧⌘L` `⇧⌘H` | Lock or hide elements, screens and pages |
+| `⇧⌘C` `⇧C` | Copy a screenshot of the selection, or of an area |
+| `W` `M` `⌃G` | Every width, minimap, layout grid |
 | `P` | Preview a screen as in a browser: links and buttons go between screens, any window size, dead links and errors show |
 | `⌃Tab` `⌘W` | Next tab, close the tab (Mac app) |
 | `Tab` `⇧Tab` `Enter` `⇧Enter` | Next, previous, into, out of the element |
@@ -189,6 +209,8 @@ taste changes [--since ref]    design edits since a commit, with a diff of each 
 taste history <item>           earlier versions of a screen; print or restore one
 taste variant <item> "label"   variations of a screen, one per direction, below it
 taste brief [page]             a page's brief: who it is for and the direction
+taste ask "…" [--on <screen>]   give a task to an agent on this computer
+taste tasks                    the tasks agents are on, and how they ended
 taste wait                     listen: returns the comments you send from the canvas
 taste shot <screen>            render a screen to a PNG and look at it
 taste inspect <screen> [sel]   the layer tree, or one element's styles and tokens
@@ -204,7 +226,7 @@ taste tools                    the 52 MCP tools: read, write, pages, export, kit
 The MCP covers every tool of Paper's MCP, mapped onto files: read a screen as
 a layer tree, find elements by text or token, change styles, text and the
 tree element by element, create pages and screens, export, and edit the
-component kit. See [Agents](https://medpar.github.io/taste/docs/agents/) and the
+component kit. See [Ask your agent](https://medpar.github.io/taste/docs/asking/), [Agents](https://medpar.github.io/taste/docs/agents/) and the
 [command reference](https://medpar.github.io/taste/docs/cli/).
 
 ## More

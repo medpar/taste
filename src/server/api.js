@@ -12,7 +12,7 @@ import { stylesExpression, treeExpression } from '../core/inspect.js';
 import { agentPrompt } from '../core/guide.js';
 import { addDraft, addImage, addLive, addNote, addPage, copyItem, duplicateItem, removeItems, renameItem, restoreItems, writeNote } from '../core/items.js';
 import { lockPage, orderPages, removePage, renamePage, restorePage } from '../core/pages.js';
-import { duplicateElement, insertElement, moveElements, removeElement, removeElements, swapElements, unwrapElement, wrapElements } from '../core/elements.js';
+import { duplicateElement, duplicateElements, insertElement, moveElements, removeElement, removeElements, replaceElement, swapElements, unwrapElement, wrapElements } from '../core/elements.js';
 import { editElement, editElements, restoreFile } from '../core/source.js';
 import { patchLayout, readLayout, tidy } from '../core/layout.js';
 import { CONFIG, DIR, HOME, isFrame, itemPath, kindOf, liveTarget, resolveItem } from '../core/project.js';
@@ -23,6 +23,8 @@ import { renameToken, tokenUses } from '../core/tokens/rename.js';
 import { TasteError, exists, readJSON, writeFile } from '../core/util.js';
 import { nodeRoutes } from './api-nodes.js';
 import { shareRoutes } from './share-routes.js';
+import { captureRoutes } from './api-capture.js';
+import { taskRoutes } from './api-tasks.js';
 import { readBody, readJson, sendJson, text } from './respond.js';
 import { buildState, pagesOf } from './state.js';
 
@@ -70,6 +72,8 @@ const item = (ctx, id) => {
 export const routes = {
   ...nodeRoutes,
   ...shareRoutes,
+  ...taskRoutes,
+  ...captureRoutes,
   'GET /api/ping': (ctx) => ({ ok: true, root: ctx.project.root, name: ctx.project.name }),
   'GET /api/state': (ctx) => state(ctx),
   'GET /api/prompt': (ctx) => ({ text: agentPrompt(ctx.project) }),
@@ -169,7 +173,7 @@ export const routes = {
   // or a change to the tree: remove, duplicate, insert, swap, move, wrap (group) and unwrap (ungroup).
   'POST /api/edit': async (ctx, req) => {
     const b = await readJson(req);
-    const op = { remove: (p, id, b) => (b.from ? removeElements(p, id, b) : removeElement(p, id, b)), duplicate: duplicateElement, insert: insertElement, swap: swapElements, move: moveElements, wrap: wrapElements, unwrap: unwrapElement, batch: editElements }[b.op] || editElement;
+    const op = { remove: (p, id, b) => (b.from ? removeElements(p, id, b) : removeElement(p, id, b)), duplicate: (p, id, b) => (b.from ? duplicateElements(p, id, b) : duplicateElement(p, id, b)), insert: insertElement, swap: swapElements, replace: replaceElement, move: moveElements, wrap: wrapElements, unwrap: unwrapElement, batch: editElements }[b.op] || editElement;
     return op(ctx.project, b.id, b);
   },
   'PUT /api/file': async (ctx, req) => {
@@ -240,7 +244,6 @@ export const routes = {
     const expr = b.styles ? stylesExpression(b.selector) : treeExpression(b.selector, b.depth || 6);
     return { id: it.id, kind: it.kind, route: it.route, url: it.url, result: await ctx.shooter.evaluate(it, expr) };
   },
-  // Saves screens as PNG files, or as one PDF, in ~/Downloads/Taste.
   // Saves screens, or one element of a screen, as image files or one PDF in ~/Downloads/Taste.
   'POST /api/export': async (ctx, req) => {
     const b = await readJson(req);

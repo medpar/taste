@@ -67,7 +67,8 @@ Drag a picked element to move it. In a flow (a flex row or column, a grid,
 or a stack of blocks) a line shows where it will land among its siblings,
 or inside another flex, grid or empty container, and the markup moves
 there. An absolute element moves freely and gets a new left and top.
-<kbd>⇧</kbd> keeps a drag straight. Drag a corner handle to resize
+<kbd>⇧</kbd> keeps a drag straight, and holding <kbd>⌥</kbd> when you let go
+leaves the element where it was and puts a copy there. Drag a corner handle to resize
 (<kbd>⇧</kbd> keeps its proportions). With an element picked, the arrows
 move an absolute one by a pixel (<kbd>⇧</kbd> for 10) and one in a flow
 among its siblings.
@@ -96,14 +97,19 @@ locked things when you ask it to.
 | Do | Key |
 | --- | --- |
 | Move before or after its sibling | <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>←</kbd> <kbd>→</kbd>) |
-| Duplicate | <kbd>⌘D</kbd> |
+| Duplicate, also several | <kbd>⌘D</kbd> |
 | Delete | <kbd>⌫</kbd> |
-| Copy the markup | <kbd>⌘C</kbd> |
+| Copy or cut the markup, also of several | <kbd>⌘C</kbd> <kbd>⌘X</kbd> |
 | Paste markup after it | <kbd>⌘V</kbd> |
-| Draw a box into it | <kbd>R</kbd>, then drag |
+| Select every element like it on the screen | <kbd>⌥⌘A</kbd> |
+| Draw a rectangle, an ellipse or a line into it | <kbd>R</kbd> <kbd>O</kbd> <kbd>L</kbd>, then drag |
 | Add a line of text | <kbd>T</kbd>, then click |
 
-A new rectangle or line of text goes inside the element under the pointer,
+Right-click an element for the rest: **Copy as** HTML, JSX, CSS, its styles or
+its file and line, **Paste to replace**, **Screenshot**, and **Select**, which
+lists everything under the pointer from the innermost out.
+
+A new shape or line of text goes inside the element under the pointer,
 or right after it when that element holds text. It flows with the layout of
 its parent, as it would in your app.
 
@@ -148,7 +154,8 @@ Click a section's title to fold it, and again to open it. The panel
 remembers which sections you keep folded.
 
 Drag a field's label left or right to scrub its value (<kbd>Shift</kbd> for
-steps of 10), or use <kbd>↑</kbd> <kbd>↓</kbd> in the field. A colour that
+steps of 10), or use <kbd>↑</kbd> <kbd>↓</kbd> in the field. A field does sums: `16*2`,
+`(100-24)/3`. A colour that
 comes from a token shows the token's name; the unlink button writes the
 colour itself instead.
 

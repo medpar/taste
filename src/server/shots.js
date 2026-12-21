@@ -6,6 +6,7 @@ import { patchLayout } from '../core/layout.js';
 import { isFrame, liveTarget } from '../core/project.js';
 import { tokensVersion } from '../core/tokens/store.js';
 import { TasteError, mtime, readJSON, sha1, writeFile, writeJSON } from '../core/util.js';
+import { urlOf } from './origins.js';
 import { pagesOf, syncFile } from './state.js';
 
 // High enough for crisp Retina thumbnails before live artboards swap in.
@@ -204,7 +205,7 @@ export class Shooter {
       const t = liveTarget(this.ctx.project, item);
       return t.origin + t.path;
     }
-    return `http://127.0.0.1:${this.ctx.port}/frame/${encodeURI(item.id)}`;
+    return `${urlOf(this.ctx.draftsPort)}/frame/${encodeURI(item.id)}`;
   }
 
   sizeOf(item) {
@@ -362,7 +363,7 @@ export class Shooter {
     const slot = await this.acquirePage(1200, 900);
     let broken = false;
     try {
-      await slot.page.goto(`http://127.0.0.1:${this.ctx.port}/shot/${tmpName}`, { waitFor: 'load', settle: 60 });
+      await slot.page.goto(`${urlOf(this.ctx.draftsPort)}/shot/${tmpName}`, { waitFor: 'load', settle: 60 });
       return await slot.page.pdf();
     } catch (e) {
       broken = true;

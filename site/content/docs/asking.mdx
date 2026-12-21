@@ -1,0 +1,94 @@
+---
+title: Ask your agent
+description: Give work to Claude Code or Codex from the canvas, several screens at a time, and see what each one is doing.
+---
+
+Select a screen or an element, press <kbd>A</kbd>, and say what you want.
+Taste starts the agent you already have on your computer, in the background,
+and the screen it is working on shows each step. You keep designing.
+
+<Shot name="ask" alt="The Ask bar open over the canvas with one screen selected, a request typed in, and the agent, what it may change and how many directions to try" />
+
+The same request is in the right-click menu of a screen and of an element,
+in the toolbar, and in [quick actions](/docs/canvas#quick-actions): anything
+you type there that is not a command can go to your agent.
+
+## The request
+
+| Part | What it does |
+| --- | --- |
+| The chips | What the request is about: the screens or elements you have selected. Select others while the bar is open and the chips follow. |
+| <kbd>/</kbd> | Finds a [recipe](#recipes). |
+| <kbd>@</kbd>, the paperclip, paste | Mentions a screen, component or token; adds an image or a file. |
+| The agent | Claude Code or Codex, and the model. |
+| **Designs only** | The agent may change files in `taste/`. **Designs and code** lets it change your app too. |
+| **1 direction** | With one screen: up to four agents, each on its own copy of the screen, below it. |
+| **One agent** | With several screens: one agent for all of them, or one each, at the same time. |
+
+<kbd>Enter</kbd> sends it. Taste remembers the agent, the model and what it
+may change for the next one.
+
+Three agents work at a time and the rest wait. Two requests about the same
+screen never run together: the second starts when the first is done. A task
+that is still going after 30 minutes is stopped.
+
+## Tasks
+
+The **Tasks** tab lists what you asked for, newest first, with what each
+agent is doing now. When one is done it says what it changed, and you can:
+
+- **Compare** the screen with how it was;
+- **Undo** everything the task changed, and **Redo** it. <kbd>⌘Z</kbd> does
+  the same. If a screen was edited again since, that later version stays in
+  its [history](/docs/explore#history);
+- **Reply**, to go on in the same conversation;
+- **Stop** it while it works. What it changed so far can be undone.
+
+Tasks are kept in `taste/.cache/`, on your computer and out of git.
+
+## Comments
+
+The Comments tab's **Send** button works with this. If an agent is listening
+with `taste wait`, it gets the comments. If none is, Send starts one for each
+screen that has open comments, and each marks its comments as addressed when
+it is done.
+
+## Recipes
+
+A recipe is a request worth keeping. Taste comes with nine, such as *Phone
+version*, *Empty, loading, error*, *Check dark theme* and *Build it in the
+app*. To add your own, write a request and press <kbd>⌘S</kbd>. It becomes a
+file in `taste/recipes/` that you commit, so your team has it too:
+
+```md
+---
+title: Match the brand
+on: screen
+---
+Compare the screen with the brand page and fix what differs.
+```
+
+A file with the name of a built-in recipe, such as `polish.md`, replaces it.
+
+## From the terminal
+
+```bash
+taste ask "Make the late boat obvious" --on departures
+taste ask "Try another layout" --on departures --directions 3
+taste tasks
+```
+
+`--code` lets the agent change the app, `--agent` and `--model` choose who
+does it. `taste tasks --undo t3` undoes a task and `--stop t3` stops one.
+
+## What it can touch
+
+- The agent runs as you, with your own account and settings for Claude Code
+  or Codex, and its usage counts there. Taste sends nothing anywhere.
+- With **Designs only**, Claude Code may edit files in `taste/` and use the
+  Taste tools. Anything else needs a permission your own Claude Code settings
+  already give. Codex runs in its sandbox and may write in `taste/` only.
+- With **Designs and code**, both may write anywhere in the project.
+- An agent on a task cannot start other agents.
+- On a [shared project](/docs/sharing) only the owner's own canvas can start
+  agents; people with a link cannot.

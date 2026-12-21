@@ -101,6 +101,18 @@ Comments move `open` → `addressed` → `closed`. The agent may only address
 built for the keyboard. That split is what makes a batch of thirty comments
 safe to hand over.
 
+## Agents the canvas starts
+
+Asking from the canvas starts the person's own Claude Code or Codex as a child
+process of the canvas's server (`src/server/runner.js`), without a terminal
+and with JSON output, which `src/agents/run.js` turns into steps the screen's
+label shows. Nothing in it is a model call of Taste's own: the account, the
+settings and the bill are those of the agent. At most three run at once and
+never two on one screen. By default a run may write to `taste/` only, and an
+agent on a task cannot start another. Before each run Taste keeps the design
+files as they were, so what a task changed can be compared and undone. Closing
+the canvas stops the agents it started; a server with one at work stays up.
+
 ## Live screens and sync
 
 A live screen is a route of the running app. `taste sync` captures each one
@@ -173,13 +185,18 @@ the user.
 
 The server binds to 127.0.0.1. Requests that change anything must come from
 the canvas's own origin, so another site open in the browser cannot write to
-a project. Files are served only from inside the project, never dotfiles and
+a project. Drafts load from a second port, which makes them another origin: a
+script in a screen, written by an agent or by someone with an edit link, can
+animate its own screen but cannot read the project's state, change a file or
+start an agent (`src/server/origins.js`). It is a port and not another host
+name because browsers put another site in a process of its own, and each step
+of a zoom would wait for it. The canvas also refuses to be framed by a draft. Files are served only from inside the project, never dotfiles and
 never source code. Live proxies listen on loopback and forward to the one
 origin named in `taste.json`.
 
 ## What Taste does not do
 
-It is not a vector editor: there is no pen tool and no layer tree. Shapes are
-HTML and CSS, edited by the agent (or by hand) in the file. It does not host
-anything and it has no accounts: sharing runs on a relay you deploy yourself,
+It is not a vector editor: there is no pen tool. Shapes are HTML and CSS,
+edited on the canvas, by the agent, or by hand in the file. It does not host
+anything and it has no accounts of its own: sharing runs on a relay you deploy yourself,
 and people are known by the name they type.

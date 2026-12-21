@@ -33,6 +33,13 @@ const HELP = `taste: a design canvas your coding agents can read and write
                                      the background and run it again after)
   taste send [id...] [--note "..."]  what the canvas's Send button does
 
+  taste ask "what to do" [--on <item>] [--agent claude|codex] [--model <name>]
+            [--code] [--directions 3]
+                                     give a task to an agent on this computer;
+                                     --code lets it change the app too
+  taste tasks [--stop <id>] [--undo <id>] [--json]
+                                     the tasks agents are on, and how they ended
+
   taste shot <item|page> [--scale 2] [--out file.png] [--selector ".card"]
   taste inspect <item> [selector] [--depth 6]
                                      the layer tree of a screen, or one element's
@@ -84,7 +91,10 @@ const HELP = `taste: a design canvas your coding agents can read and write
   Every command accepts --project <dir>. Items are named <page>/<file>;
   a unique part of the name is enough.`;
 
-const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out', 'quiet', 'on', 'off', 'run']);
+const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out', 'quiet', 'on', 'off', 'run', 'code', 'each']);
+
+/** Flags that take a value for these commands and none for the others. */
+const VALUED = { ask: ['on'], tasks: ['stop'] };
 
 /** Splits argv into positionals and --flags. A token name such as --p-chrome is a positional when it follows `set` or `rm`. */
 function parse(argv) {
@@ -98,7 +108,7 @@ function parse(argv) {
       // --add may be given more than once.
       const set = (val) => (flags[k] = k === 'add' && typeof flags[k] === 'string' ? [].concat(flags[k], val) : k === 'add' && Array.isArray(flags[k]) ? [...flags[k], val] : val);
       if (v !== undefined) set(v);
-      else if (BOOLEAN.has(k) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) flags[k] = true;
+      else if ((BOOLEAN.has(k) && !VALUED[pos[0]]?.includes(k)) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) flags[k] = true;
       else set(argv[++i]);
     } else pos.push(a);
   }
@@ -171,6 +181,10 @@ async function run(argv) {
       const { ids, text } = idsAndText(args);
       return (await import('../ops/handoff.js')).send(project, { ids: ids.length ? ids : undefined, note: flags.note || text });
     }
+    case 'ask':
+      return (await import('../ops/tasks.js')).ask(project, { prompt: args.join(' '), on: [].concat(flags.on === undefined || flags.on === true ? [] : String(flags.on).split(',')), agent: flags.agent, model: flags.model, code: !!flags.code, directions: flags.directions });
+    case 'tasks':
+      return (await import('../ops/tasks.js')).tasks(project, flags);
     case 'reply':
       return (await import('../ops/review.js')).reply(project, { id: args[0], text: args.slice(1).join(' ') });
     case 'close':

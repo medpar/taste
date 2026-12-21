@@ -1,6 +1,6 @@
 import { toast } from '../dom.js';
 import { S, item, select, setPanel } from '../store.js';
-import { pickAfterReload, setElement, write } from './edit.js';
+import { copyHtml, pickAfterReload, pickAllAfterReload, setElement, write } from './edit.js';
 import * as frames from './frames.js';
 
 /**
@@ -35,12 +35,15 @@ function editable(p) {
   return true;
 }
 
+/** Where each picked element is written, for a change to all of them. */
+const sources = () => S.elements.map((e) => ({ at: e.node?.src?.at, tag: e.anchor.tag })).filter((f) => f.at != null);
+
 /** Delete: removes the picked element and picks its neighbour; with several picked, removes them all. */
 export async function removePicked() {
   const p = picked();
   if (!editable(p)) return false;
   if (S.elements.length > 1) {
-    const from = S.elements.map((e) => ({ at: e.node?.src?.at, tag: e.anchor.tag })).filter((f) => f.at != null);
+    const from = sources();
     if (await write(p.it, p.el.node, { op: 'remove', from }, `delete of ${from.length} elements`)) select([p.it.id]);
     return true;
   }
@@ -59,6 +62,12 @@ export async function removePicked() {
 export async function duplicatePicked() {
   const p = picked();
   if (!editable(p)) return false;
+  if (S.elements.length > 1) {
+    const from = sources();
+    const r = await write(p.it, p.el.node, { op: 'duplicate', from }, `duplicate of ${from.length} elements`);
+    if (r) pickAllAfterReload(p.it.id, r.ats);
+    return true;
+  }
   const r = await write(p.it, p.el.node, { op: 'duplicate' }, 'duplicate element');
   if (r) pickAfterReload(p.it.id, r.at);
   return true;
@@ -81,6 +90,25 @@ export async function insertAfterPicked(html) {
   if (!editable(p)) return false;
   const r = await write(p.it, p.el.node, { op: 'insert', html, where: 'after' }, 'paste');
   if (r) pickAfterReload(p.it.id, r.at);
+  return true;
+}
+
+/** ⌘X on picked elements: their markup goes to the clipboard, and they leave the screen. */
+export async function cutPicked() {
+  const p = picked();
+  if (!editable(p)) return false;
+  if (await copyHtml({ quiet: true })) await removePicked();
+  return true;
+}
+
+/** What is on the clipboard takes the place of the picked element. */
+export async function pasteToReplace() {
+  const p = picked();
+  if (!editable(p)) return false;
+  const html = (await navigator.clipboard.readText().catch(() => '')).trim();
+  if (!/^<[a-z][\s\S]*>$/i.test(html)) return toast('Copy an element first: its markup replaces this one.'), true;
+  const r = await write(p.it, p.el.node, { op: 'replace', html }, 'paste to replace');
+  if (r) pickAfterReload(p.it.id, r.at ?? p.el.node.src.at);
   return true;
 }
 

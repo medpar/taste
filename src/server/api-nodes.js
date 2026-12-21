@@ -1,5 +1,6 @@
 import { stylesBatchExpression } from '../core/inspect.js';
 import { childrenExpression, findExpression, fontsExpression, imageExpression, nodesExpression, toSelector } from '../core/query.js';
+import { elementSource, toJsx } from '../core/code.js';
 import { readLayout } from '../core/layout.js';
 import { isFrame, resolveItem } from '../core/project.js';
 import { TasteError } from '../core/util.js';
@@ -52,6 +53,13 @@ export const nodeRoutes = {
     const it = screen(ctx, b.id);
     if (it.kind === 'live') await ctx.sources.ensure(it);
     return { id: it.id, kind: it.kind, result: await ctx.shooter.evaluate(it, make(b)) };
+  },
+  // The markup of picked elements as the file has it, or as JSX for a React codebase.
+  'POST /api/code': async (ctx, req) => {
+    const b = await readJson(req);
+    const it = screen(ctx, b.id);
+    const parts = (b.nodes || []).map((n) => elementSource(ctx.project, it.id, n));
+    return { code: parts.map((p) => (b.format === 'jsx' && !p.jsx ? toJsx(p.code) : p.code)).join('\n') };
   },
   'POST /api/working': async (ctx, req) => {
     const b = await readJson(req);

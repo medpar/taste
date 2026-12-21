@@ -16,9 +16,11 @@ export const S = {
   holding: false, // a drag in the design panel (a gradient stop) is under way: the panel waits to redraw
   editing: null, // id of the screen whose text is being retyped
   interact: null, // id of the frame the pointer goes into
-  panel: 'comments', // comments | inspect
+  panel: 'comments', // comments | tasks | inspect
   filter: 'open', // comment list filter
   review: null, // {queue: [ids], i} while reviewing
+  tasks: [], // work handed to an agent from here, oldest first (agent/tasks.js)
+  agents: [], // the agents this computer can run: {id, name, models}
   working: [], // ids of the screens an agent is editing now
   components: [], // the kit: {name, file, about, link, uses, screens}
   side: 'design', // the left panel's tab: design | components | tokens

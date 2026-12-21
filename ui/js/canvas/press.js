@@ -2,7 +2,7 @@ import { h, toast } from '../dom.js';
 import { canEdit } from '../cloud.js';
 import { S, isLocked, item, select, setPanel } from '../store.js';
 import { cam, toWorld } from './camera.js';
-import { LOCKED, asElement, pickAfterReload, setElements, write, writeMany } from './edit.js';
+import { LOCKED, asElement, pickAfterReload, pickAllAfterReload, setElements, write, writeMany } from './edit.js';
 import * as frames from './frames.js';
 import { keepLive, markOne } from './stage.js';
 
@@ -144,6 +144,14 @@ function dragElements(e, it, g) {
       if (abs) {
         const { dx, dy } = delta(ev);
         if (!dx && !dy) return;
+        if (ev.altKey) {
+          // ⌥: the originals go back to where they were, and copies stay here.
+          list.forEach((x, k) => frames.send(it.id, { t: 'style', i: x.i, style: { left: x.styles?.left || '', top: x.styles?.top || '' } }));
+          const copies = list.filter((x) => x.node?.src?.at != null).map((x) => ({ at: x.node.src.at, tag: x.anchor.tag, style: { left: `${from[list.indexOf(x)].left + dx}px`, top: `${from[list.indexOf(x)].top + dy}px` } }));
+          const r = await write(it, list.at(-1).node, { op: 'duplicate', from: copies }, 'copy');
+          if (r) pickAllAfterReload(it.id, r.ats);
+          return;
+        }
         const edits = list.map((x, k) => ({ node: x.node, edit: { style: { left: `${from[k].left + dx}px`, top: `${from[k].top + dy}px` } } }));
         return writeMany(it, edits, list.length > 1 ? `move of ${list.length} elements` : 'move');
       }
@@ -151,8 +159,9 @@ function dragElements(e, it, g) {
       const moved = list.map((x) => x.node?.src).filter((s) => s?.at != null);
       if (moved.length !== list.length) return toast('These elements are not written in the screen file.');
       const fromRefs = list.map((x) => ({ at: x.node.src.at, tag: x.anchor.tag }));
-      if (fromRefs.length === 1 && fromRefs[0].at === target.at) return;
-      const r = await write(it, list[list.length - 1].node, { op: 'move', from: fromRefs, to: { at: target.at, tag: target.tag }, where: target.where }, list.length > 1 ? `move of ${list.length} elements` : 'move');
+      const copy = ev.altKey;
+      if (!copy && fromRefs.length === 1 && fromRefs[0].at === target.at) return;
+      const r = await write(it, list[list.length - 1].node, { op: 'move', from: fromRefs, to: { at: target.at, tag: target.tag }, where: target.where, copy }, copy ? 'copy' : list.length > 1 ? `move of ${list.length} elements` : 'move');
       if (r?.at != null) pickAfterReload(it.id, r.at);
     },
   };

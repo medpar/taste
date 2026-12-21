@@ -75,7 +75,7 @@ function firstTip() {
   const it = S.sel.length === 1 && item(S.sel[0]);
   if (!it || !isFrame(it) || S.interact || S.tool !== 'select' || localStorage.getItem(TIP)) return;
   localStorage.setItem(TIP, '1');
-  const el = setHint('Click inside ', h('b', {}, it.title), ' to pick an element, or drag to move the screen. ', h('kbd', {}, 'P'), ' previews it as in a browser: links and buttons work.');
+  const el = setHint('Click inside ', h('b', {}, it.title), ' to pick an element. ', h('b', {}, 'A'), ' asks your agent, ', h('b', {}, 'P'), ' previews it.');
   setTimeout(() => el?.isConnected && setHint(), 9000);
 }
 

@@ -53,7 +53,8 @@ export async function serve(project, flags) {
   if (flags['exit-when-idle']) {
     let seen = Date.now();
     setInterval(() => {
-      if (ctx.clients.size) seen = Date.now();
+      // An agent at work keeps the canvas up, so closing the window does not cut its task short.
+      if (ctx.clients.size || ctx.runner?.busy) seen = Date.now();
       else if (Date.now() - seen > IDLE_MS) stop();
     }, Math.min(2000, IDLE_MS));
   }

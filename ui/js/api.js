@@ -42,6 +42,8 @@ export function load() {
         components: d.components || [],
         working: d.working || [],
         agent: d.agent || null,
+        tasks: d.tasks || [],
+        agents: d.agents || [],
       });
       if (!page()) {
         // A tab of another project opens this canvas on its page with ?page=.
@@ -94,7 +96,8 @@ function heard(m) {
     S.working = now;
     emit('working');
     if (done.length) emit('working-done', done);
-  } else if (m.type === 'focus') emit('agent-focus', m);
+  } else if (m.type === 'task') emit('task', m);
+  else if (m.type === 'focus') emit('agent-focus', m);
   else if (m.type === 'agent') {
     S.agent = m.agent;
     emit('agent');

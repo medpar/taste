@@ -87,6 +87,7 @@ export function buildState(ctx, prePages = null) {
     syncedAt: sync.$run || null,
     working: workingList(ctx),
     agent: agentState(project),
+    ...(ctx.runner ? { tasks: ctx.runner.list(), agents: ctx.runner.runnable() } : {}),
     components: listComponents(project, pages).map((c) => ({ name: c.name, file: c.file, about: c.about, link: c.link, uses: c.uses.reduce((n, u) => n + u.count, 0), screens: c.uses.map((u) => u.item) })),
   };
 }

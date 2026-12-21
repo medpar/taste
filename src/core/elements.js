@@ -86,6 +86,32 @@ export function duplicateElement(project, id, { at, tag: name, version }) {
 }
 
 /**
+ * Puts a copy right after each of several elements, each with styles of its
+ * own if it brings some. Returns where each copy starts, in the file's order.
+ */
+export function duplicateElements(project, id, { from = [], version }) {
+  const { abs, src, jsx } = openDraft(project, id, version);
+  const list = from.map((f) => ({ at: f.at, tag: tagAt(src, f.at, f.tag), style: f.style })).sort((a, b) => a.at - b.at);
+  let next = src;
+  let grown = 0;
+  let floor = -1;
+  const ats = [];
+  for (const { at, tag, style } of list) {
+    const end = elementEnd(src, at, tag);
+    if (at < floor) continue; // inside one already copied
+    floor = end;
+    const sep = ownsLine(src, at) ? `\n${indentAt(src, at)}` : ' ';
+    const markup = src.slice(at, end);
+    const copy = sep + (style ? applyEdit(markup, jsx, { at: 0, tag, style }) : markup);
+    const pos = end + grown;
+    next = next.slice(0, pos) + copy + next.slice(pos);
+    ats.push(pos + sep.length);
+    grown += copy.length;
+  }
+  return { ...write(abs, src, next, ats[0] ?? null, null), ats };
+}
+
+/**
  * Inserts markup inside the element at `at` (as its last child), or before or
  * after it, in `src`. Returns the new source and where the markup starts.
  */
@@ -162,9 +188,10 @@ export function appendToScreen(project, id, { html, version }) {
 /**
  * Moves elements, in document order, before or after another one, or inside
  * it as its last children. The markup moves as it is, re-indented to its new
- * place. `from` lists the elements to move: `[{at, tag}]`.
+ * place. `from` lists the elements to move: `[{at, tag}]`. With `copy` they
+ * stay where they are and copies go there.
  */
-export function moveElements(project, id, { from, to, where = 'after', version }) {
+export function moveElements(project, id, { from, to, where = 'after', version, copy = false }) {
   const { abs, src, jsx } = openDraft(project, id, version);
   const destTag = tagAt(src, to.at, to.tag);
   // An element may come with styles for its new place (absolute ones keep their spot inside a positioned frame).
@@ -174,10 +201,10 @@ export function moveElements(project, id, { from, to, where = 'after', version }
       return f.style ? { ...sp, moved: applyEdit(sp.markup, jsx, { at: 0, tag: f.tag, style: f.style }) } : sp;
     })
     .sort((a, b) => a.start - b.start);
-  for (const s of spans) if (to.at >= s.at && to.at < s.end) throw new TasteError('An element cannot move inside itself.');
+  if (!copy) for (const s of spans) if (to.at >= s.at && to.at < s.end) throw new TasteError('An element cannot move inside itself.');
   let rest = src;
   let dest = to.at;
-  for (const s of [...spans].reverse()) {
+  for (const s of copy ? [] : [...spans].reverse()) {
     rest = rest.slice(0, s.start) + rest.slice(s.end);
     if (dest >= s.end) dest -= s.end - s.start;
   }
@@ -190,8 +217,8 @@ export function moveElements(project, id, { from, to, where = 'after', version }
 
 /** Puts new markup in place of an element. */
 export function replaceElement(project, id, { at, tag: name, html, version }) {
-  const { abs, src } = openDraft(project, id, version);
-  const markup = String(html || '').trim();
+  const { abs, src, jsx } = openDraft(project, id, version);
+  const markup = forScreen(String(html || '').trim(), jsx);
   if (!/^<[a-zA-Z<]/.test(markup)) throw new TasteError('Only elements can replace an element.');
   const tag = tagAt(src, at, name);
   const end = elementEnd(src, at, tag);

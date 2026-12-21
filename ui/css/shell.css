@@ -374,8 +374,14 @@ button.row > .row-glyph {
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
 
-/* A narrow canvas, such as a pane of the split view: buttons with an icon lose their words, the
-   project's name gives way first, and past that the bar scrolls rather than lets its parts overlap. */
+/* Before the tools and the actions meet, the actions with an icon drop their words. */
+@media (max-width: 1180px) {
+  .bar-end .btn:has(> svg) > .btn-label {
+    display: none;
+  }
+}
+/* A narrow canvas, such as a pane of the split view: the project's name
+   gives way first, and past that the bar scrolls rather than lets its parts overlap. */
 @media (max-width: 899px) {
   .bar {
     display: flex;
@@ -399,9 +405,6 @@ button.row > .row-glyph {
   .bar > .seg,
   .bar-end {
     flex: none;
-  }
-  .bar-end .btn:has(> svg) > .btn-label {
-    display: none;
   }
 }
 @media (max-width: 599px) {

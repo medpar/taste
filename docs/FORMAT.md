@@ -19,12 +19,13 @@ taste/
     03-settings.live.json    a live screen, rendered from the running app
     direction.note.md        a sticky note
     reference.png            a reference image (png, jpg, webp, gif, svg, avif)
+  recipes/<name>.md          requests worth keeping, for asking an agent (optional)
   kit/                       components shared by JSX screens
     links.json               where each component lives in the codebase (optional)
   tokens/<set>.tokens.json   design tokens, one file per set
   comments/c12.json          one review comment per file
   styles/*.css               CSS used by drafts: your own, and CSS captured by `taste fork`
-  .cache/                    thumbnails, sync state, history, trash (ignored by git)
+  .cache/                    thumbnails, sync state, history, trash, tasks (ignored by git)
 ```
 
 An item's id is `<page>/<file>`, for example `workspace/01-home.html`.
@@ -185,6 +186,30 @@ Deleted items and pages are moved to `.cache/trash/<time>/`, so an undo on the
 canvas can bring them back. Earlier versions of each screen are kept in
 `.cache/history/<page>/<file>/<time>.<ext>`, one per burst of edits, the last
 50 of each.
+
+## recipes/
+
+One Markdown file per recipe: a request you can reuse when you ask an agent
+for something on the canvas.
+
+```md
+---
+title: Match the brand
+on: screen
+scope: designs
+---
+Compare the screen with the brand page and fix what differs.
+```
+
+| Key | Meaning |
+| --- | --- |
+| `title` | Its name. The file name is used when it is missing. |
+| `on` | What it needs: `screen`, `element`, `page` or `any`. `any` when missing. |
+| `scope` | `code` when the agent may change the app too. Designs only when missing. |
+
+The text below is the request. A file with the name of a built-in recipe
+(`polish`, `phone`, `states`, `dark`, `content`, `contrast`, `tokens`,
+`component`, `build`) replaces it.
 
 ## kit/links.json
 

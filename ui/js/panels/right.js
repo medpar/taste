@@ -1,16 +1,20 @@
 import { h, isTyping, mount } from '../dom.js';
+import { CLOUD } from '../cloud.js';
 import { S, counts, on, setPanel } from '../store.js';
+import { liveTasks } from '../agent/tasks.js';
 import { renderComments } from './comments.js';
 import { renderInspect } from './inspect.js';
 import { renderReview } from './review.js';
+import { renderTasks, stepTask } from './tasks.js';
 
-/** The right panel: comments and the design of what is picked, or the review queue while a review is running. */
+/** The right panel: comments, what your agents are doing, and the design of what is picked, or the review queue while a review is running. */
 
 const TABS = [
   ['comments', 'Comments'],
+  ...(CLOUD ? [] : [['tasks', 'Tasks']]),
   ['inspect', 'Inspect'],
 ];
-const RENDER = { comments: renderComments, inspect: renderInspect };
+const RENDER = { comments: renderComments, tasks: renderTasks, inspect: renderInspect };
 
 let right;
 let stale = false;
@@ -38,14 +42,14 @@ export function render() {
   const keep = right.dataset.tab === S.panel ? right.querySelector('.side-scroll')?.scrollTop || 0 : 0;
   right.dataset.tab = S.panel;
   if (S.review) return mount(right, renderReview());
-  const open = counts().open;
+  const count = { comments: counts().open, tasks: liveTasks().length };
   const body = h('div.panel', { role: 'tabpanel' });
   mount(
     right,
     h(
       'div.panel-tabs',
       { role: 'tablist' },
-      TABS.map(([id, label]) => h('button', { role: 'tab', 'aria-selected': String(S.panel === id), onclick: () => setPanel(id) }, label, id === 'comments' && open ? ` ${open}` : '')),
+      TABS.map(([id, label]) => h('button', { role: 'tab', 'aria-selected': String(S.panel === id), onclick: () => setPanel(id) }, label, count[id] ? ` ${count[id]}` : '')),
     ),
     body,
   );
@@ -63,6 +67,8 @@ export function initRight() {
   });
   on('element', () => S.panel === 'inspect' && !S.review && schedule());
   on('agent', () => S.panel === 'comments' && !S.review && schedule());
+  on('tasks', () => !S.review && schedule());
+  on('task-step', (t) => S.panel === 'tasks' && !S.review && stepTask(right, t));
   // A drag in the panel ends: draw what changed meanwhile.
   addEventListener('pointerup', () => stale && !S.holding && setTimeout(() => stale && render()));
   addEventListener('pointercancel', () => stale && !S.holding && setTimeout(() => stale && render()));

@@ -4,12 +4,16 @@ import { icon } from '../icons.js';
 import { S, allItems, counts, emit, on, setTool } from '../store.js';
 import { cam, zoomBy, zoomTo } from '../canvas/camera.js';
 import { fitAll, fitSelection } from '../canvas/view.js';
+import { gridDialog, gridOn, toggleGrid } from '../canvas/grid.js';
+import { minimapOn, toggleMinimap } from '../canvas/minimap.js';
+import { openPalette } from '../palette.js';
 import { canPreview, previewSomething } from '../canvas/preview.js';
 import { startReview } from './review.js';
 import { showShortcuts } from './shortcuts.js';
 import { goHome } from '../tabbar.js';
 import { CLOUD, canEdit } from '../cloud.js';
 import { avatars, shareButton } from '../collab/share.js';
+import { openAsk } from '../agent/ask.js';
 
 // Grouped as a design tool groups them: moving around, making things, talking about them.
 const TOOLS = [
@@ -23,6 +27,13 @@ const TOOLS = [
   ['comment', 'Comment', 'C'],
   ['note', 'Note', 'N'],
 ];
+
+const SHAPES = [
+  ['rect', 'Rectangle', 'R'],
+  ['ellipse', 'Ellipse', 'O'],
+  ['line', 'Line', 'L'],
+];
+let shape = 'rect'; // the shape its button draws: the last one used
 
 let zoomLabel;
 let lastZoomText = '';
@@ -67,6 +78,10 @@ function zoomMenu(e) {
     '-',
     { label: 'Fit everything', kbd: '⇧1', run: fitAll },
     { label: 'Fit selection', kbd: '⇧2', run: fitSelection },
+    '-',
+    { label: 'Minimap', kbd: 'M', checked: minimapOn(), run: () => toggleMinimap() },
+    { label: 'Layout grid', kbd: '⌃G', checked: gridOn(), run: toggleGrid },
+    { label: 'Layout grid settings…', run: gridDialog },
   ]);
 }
 
@@ -81,9 +96,19 @@ function projectMenu(e) {
           { label: native() || navigator.platform.startsWith('Mac') ? 'Show in Finder' : 'Show folder', run: () => attempt(() => api('POST', '/api/reveal', {})) },
         ]),
     '-',
+    { label: 'Quick actions', kbd: '⌘K', run: openPalette },
     { label: 'Keyboard shortcuts', kbd: '?', run: showShortcuts },
     { label: 'Documentation', run: () => open('https://medpar.github.io/taste/docs', '_blank', 'noopener') },
   ]);
+}
+
+const tool = ([id, name, key]) => h('button', { title: `${name}  ${key}`, 'aria-label': name, 'aria-pressed': String(S.tool === id), onclick: () => setTool(id) }, icon(id));
+
+/** The shapes share one button; the arrow beside it has the others. */
+function shapeTool() {
+  if (SHAPES.some(([id]) => id === S.tool)) shape = S.tool;
+  const pick = (e) => menu(e.currentTarget, SHAPES.map(([id, name, key]) => ({ label: name, kbd: key, checked: id === shape, run: () => setTool(id) })));
+  return [tool(SHAPES.find(([id]) => id === shape)), h('button.seg-more', { title: 'More shapes', 'aria-label': 'More shapes', 'aria-haspopup': 'menu', onclick: pick }, icon('down', 10))];
 }
 
 function render() {
@@ -104,7 +129,8 @@ function render() {
     h(
       'div.seg.seg-icons',
       { role: 'toolbar', 'aria-label': 'Tools' },
-      TOOLS.filter((t) => canEdit() || t === '|' || ['select', 'hand', 'comment'].includes(t[0])).filter((t, i, a) => t !== '|' || (i > 0 && a[i - 1] !== '|' && i < a.length - 1)).map((t) => (t === '|' ? h('span.seg-sep', { 'aria-hidden': 'true' }) : h('button', { title: `${t[1]}  ${t[2]}`, 'aria-label': t[1], 'aria-pressed': String(S.tool === t[0]), onclick: () => setTool(t[0]) }, icon(t[0])))),
+      TOOLS.filter((t) => canEdit() || t === '|' || ['select', 'hand', 'comment'].includes(t[0])).filter((t, i, a) => t !== '|' || (i > 0 && a[i - 1] !== '|' && i < a.length - 1)).map((t) => (t === '|' ? h('span.seg-sep', { 'aria-hidden': 'true' }) : t[0] === 'rect' ? shapeTool() : tool(t))),
+      CLOUD ? null : [h('span.seg-sep', { 'aria-hidden': 'true' }), h('button', { title: 'Ask your agent  A', 'aria-label': 'Ask your agent', onclick: () => openAsk() }, icon('agent'))],
     ),
     h(
       'div.bar-end',

@@ -118,7 +118,6 @@ export function center() {
   return { x: v.x + v.w / 2, y: v.y + v.h / 2 };
 }
 
-/** Brings a comment's element into view, close enough to read. */
 /** Zooms in on one element of a screen and picks it: an agent pointing at something. `node` is @line:offset or a selector. */
 export async function revealNode(id, node) {
   const it = item(id);

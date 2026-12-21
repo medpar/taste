@@ -93,7 +93,7 @@ export function initStage(stageEl, worldEl) {
     for (const id of S.sel) if (S.element?.item === id) askRects(id);
   });
   on('tool', () => {
-    for (const t of ['select', 'frame', 'rect', 'text', 'comment', 'note', 'hand']) stage.classList.toggle(`tool-${t}`, S.tool === t);
+    for (const t of ['select', 'frame', 'rect', 'text', 'comment', 'note', 'hand', 'capture', 'ellipse', 'line', 'zoom']) stage.classList.toggle(`tool-${t}`, S.tool === t);
     if (S.tool === 'select' || S.tool === 'hand') {
       releaseLive();
       setHover(null);
