@@ -5,12 +5,22 @@ import { PANE, onHost, toHost } from '../split/pane.js';
 
 /**
  * The canvas's side of the tab row (`../tabbar.js`): opening a page here,
- * from the left panel, a comment or a search, gives it a tab; tabs of this
- * project follow renames and leave with deleted pages. In a pane of the split
+ * from the left panel, a comment or a search, shows it in the tab on screen,
+ * as a link does in a browser; ⌘-click, a middle click or Open in new tab
+ * give it a tab of its own. Tabs of this project follow renames and leave
+ * with deleted pages. In a pane of the split
  * view the host keeps the row: this canvas tells it what it shows.
  */
 
 export { closeTab, stepTab };
+
+let fresh = false; // the next page shown gets a tab of its own
+
+/** Shows a page of this project in a new tab, beside the one on screen. */
+export function openInNewTab(slug) {
+  fresh = !PANE;
+  setPage(slug);
+}
 
 const here = () => (S.project && S.page ? { repo: S.project.repo, page: S.page } : null);
 const describe = (p) => ({ repo: S.project.repo, page: p.slug, project: S.project.name, title: p.title, icon: p.icon, live: isLivePage(p) });
@@ -23,10 +33,14 @@ function settle() {
   T.tabs = T.tabs.filter((t) => t.repo !== repo || pages.has(t.page)).map((t) => (t.repo === repo ? describe(pages.get(t.page)) : t));
   const now = here();
   if (now && !T.tabs.some((t) => same(t, now))) {
-    // Beside the tab that was on screen, which may be another project's.
     const at = T.tabs.findIndex((t) => same(t, T.active));
-    T.tabs.splice(at < 0 ? T.tabs.length : at + 1, 0, describe(pages.get(now.page)));
+    const prev = T.tabs[at];
+    // Another page of this project takes the place of the one on screen; a page asked for in a
+    // new tab, the first one of a project, or one leaving a split goes beside it.
+    if (prev && !fresh && prev.repo === repo && !splitOf(prev)) T.tabs[at] = describe(pages.get(now.page));
+    else T.tabs.splice(at < 0 ? T.tabs.length : at + 1, 0, describe(pages.get(now.page)));
   }
+  if (now) fresh = false;
   T.active = now;
   // A page in a split shows in its split.
   if (now && splitOf(now)) return goTo(now), false;

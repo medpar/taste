@@ -102,9 +102,9 @@ rectangles and text; duplicate, reorder and delete; undo anything.
 - **Your designs.** The Mac app opens on every project you worked on, with
   thumbnails. Open one, archive it, or move its `taste/` folder to the
   Trash. In a browser, run `taste home`.
-- **Tabs across projects.** Every page you open gets a tab, from any
-  project, in one window: move between a redesign and the live app, or
-  between two projects, with a click.
+- **Tabs across projects.** Pages from any project open in tabs in one
+  window; ⌘-click a page for a new tab. Move between a redesign and the
+  live app, or between two projects, with a click.
 - **Side by side.** Drag a tab to the side of the canvas, or choose Open to
   the side, and work on up to four pages at once, from one project or
   several, each pane a whole canvas you can resize.

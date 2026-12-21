@@ -7,6 +7,7 @@ import { S, emit, isLivePage, on, openCountInPage, setPage, shortTitle } from '.
 import { renderKit } from './kit.js';
 import { isFolded, patchOutlineSelection, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
+import { openInNewTab } from './tabs.js';
 import { sync } from './toolbar.js';
 import { lockPage } from '../canvas/arrange.js';
 
@@ -90,6 +91,8 @@ function pageMenu(e, p) {
     reorder(next);
   };
   menu({ x: e.clientX, y: e.clientY }, [
+    p.slug !== S.page ? { label: 'Open in new tab', kbd: '⌘-click', run: () => openInNewTab(p.slug) } : null,
+    p.slug !== S.page ? '-' : null,
     { label: 'Rename', run: () => ((renaming = p.slug), render()) },
     { label: 'Move up', run: () => move(i - 1), disabled: i === 0 },
     { label: 'Move down', run: () => move(i + 1), disabled: i === slugs.length - 1 },
@@ -114,7 +117,9 @@ function pageRow(p, live = false) {
       'data-page': p.slug,
       'aria-current': String(p.slug === S.page),
       draggable: true,
-      onclick: () => setPage(p.slug),
+      title: p.slug === S.page ? null : '⌘-click opens it in a new tab',
+      onclick: (e) => (e.metaKey || e.ctrlKey ? openInNewTab(p.slug) : setPage(p.slug)),
+      onauxclick: (e) => e.button === 1 && openInNewTab(p.slug),
       ondblclick: () => canEdit() && ((renaming = p.slug), render()),
       oncontextmenu: (e) => pageMenu(e, p),
       ondragstart: (e) => {
