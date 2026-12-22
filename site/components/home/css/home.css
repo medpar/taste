@@ -1,13 +1,13 @@
 /* The home page's styles, in the order they build on each other. */
 @import './base.css';
+@import './hero.css';
+@import './screen.css';
+@import './harbour.css';
 @import './tidewater.css';
 @import './tidewater-after.css';
-@import './hero.css';
-@import './slop.css';
-@import './rail.css';
+@import './three.css';
 @import './canvas.css';
-@import './ask.css';
-@import './wall.css';
 @import './tokens.css';
 @import './files.css';
 @import './end.css';
+

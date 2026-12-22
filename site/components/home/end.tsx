@@ -1,85 +1,41 @@
-'use client';
-
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
-import { repoUrl } from '@/lib/shared';
-import { createGradient } from './hero/gradient';
-import { still } from './motion';
-import { lerp, onFrame } from './ticker';
+import { macDownloadUrl, repoUrl } from '@/lib/shared';
+import { Command } from './copy';
 
-/** How much of the gradient is gone: nearly all of it, until someone reaches for the button. */
-const REST = 0.74;
-const NEAR = 0.42;
+const STEPS = [
+  ['npm install -g github:medpar/taste', 'Puts the taste command on your computer. It needs Node 22 or newer.'],
+  ['taste agents install', 'Adds Taste to Claude Code, Codex, Gemini CLI, Antigravity and Cursor.'],
+  ['cd your-project && taste init && taste open', 'Makes the taste/ folder, reads the tokens in your stylesheet and opens the canvas.'],
+];
 
-/** The last call, with the gradient waiting in the corner in case anyone wants it back. */
+/** How to get it, under which licence, and the way out. */
 export function EndSection() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const wanted = useRef(REST);
-
-  useEffect(() => {
-    const el = canvas.current!;
-    let gradient: ReturnType<typeof createGradient> = null;
-    let gone = 1;
-    let stop: (() => void) | null = null;
-    // What is left of it stays clear of the text: at the right on a wide sheet, at the top on a tall one.
-    const from = (): [number, number] => [0, el.offsetHeight > el.offsetWidth ? 1 : 0];
-    const tick = (now: number) => {
-      gone = still() ? REST : lerp(gone, wanted.current, 0.06);
-      gradient?.draw(now / 1000, gone, from());
-      if (still()) halt();
-    };
-    const halt = () => {
-      stop?.();
-      stop = null;
-    };
-    const eye = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return halt();
-      gradient ??= createGradient(el);
-      stop ??= onFrame(tick);
-    });
-    const sizes = new ResizeObserver(() => {
-      gradient?.resize();
-      if (!stop) gradient?.draw(performance.now() / 1000, gone, from());
-    });
-    eye.observe(el);
-    sizes.observe(el);
-    return () => {
-      halt();
-      eye.disconnect();
-      sizes.disconnect();
-    };
-  }, []);
-
-  const reach = (on: boolean) => () => {
-    wanted.current = on ? NEAR : REST;
-  };
-  const restore = () => {
-    scrollTo({ top: 0, behavior: 'instant' });
-    dispatchEvent(new Event('taste:replay'));
-  };
-
   return (
-    <section className="part end">
-      <div className="end-sheet">
-        <canvas ref={canvas} aria-hidden="true" />
-        <h2>Now comment on your own screens</h2>
-        <div className="end-actions" data-no-pick>
-          <a className="btn btn-main" href={repoUrl}>Source on GitHub</a>
-          <Link className="btn" href="/docs/quickstart">Get started</Link>
+    <section className="block on-deep end" id="install">
+      <div className="wrap">
+        <div className="install">
+          <div className="part-head">
+            <h2>Free, open source and on your computer</h2>
+            <p className="lead">Taste has an MIT licence, so use it, change it and share it. There is no account to make and nothing to pay for.</p>
+            <div className="hero-actions">
+              <a className="btn btn-main" href={macDownloadUrl}>Download for Mac</a>
+              <a className="btn" href={repoUrl}>Read the code</a>
+            </div>
+          </div>
+          <ol>
+            {STEPS.map(([command, text]) => <li key={command}><Command text={command} /><p>{text}</p></li>)}
+          </ol>
         </div>
-        <p data-no-pick>
-          The purple gradient is still in this page&apos;s history.{' '}
-          <button type="button" onClick={restore} onPointerEnter={reach(true)} onPointerLeave={reach(false)} onFocus={reach(true)} onBlur={reach(false)}>Put it back</button>
-        </p>
+        <footer>
+          <nav aria-label="Footer">
+            <Link href="/docs">Docs</Link>
+            <a href={repoUrl}>GitHub</a>
+            <a href={`${repoUrl}/releases`}>Releases</a>
+            <a href={`${repoUrl}/blob/main/LICENSE`}>MIT licence</a>
+          </nav>
+          <p aria-hidden="true">Taste</p>
+        </footer>
       </div>
-      <footer>
-        <span>Taste</span>
-        <nav aria-label="Footer">
-          <Link href="/docs">Docs</Link>
-          <Link href="/docs/format">File format</Link>
-          <a href={repoUrl}>GitHub</a>
-        </nav>
-      </footer>
     </section>
   );
 }

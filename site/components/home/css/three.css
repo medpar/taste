@@ -1,0 +1,40 @@
+/* Three phones, one of which stays. */
+.three .part-head { margin-bottom: 0; align-content: start; }
+.three-said { font-size: calc(1.125rem * var(--type)); line-height: 1.45; min-height: 3em; }
+.three-said button { padding: 6px 2px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ways { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(236px, 1fr); gap: 18px; min-width: 0; margin-inline: -20px; padding: 26px 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+.way { position: relative; display: grid; justify-items: start; align-content: start; gap: 0; scroll-snap-align: start; text-align: left; cursor: pointer; transition: transform 620ms var(--move), opacity 420ms ease 120ms; }
+.way .say { position: relative; z-index: 1; margin: 0 0 -14px 14px; font-size: clamp(18px, 1.45vw, 21px); white-space: nowrap; box-shadow: 0 0 0 3px var(--bg); transition: background-color 200ms ease; }
+.way-phone { display: block; width: 100%; aspect-ratio: 24 / 43; border-radius: calc(var(--radius) * 2.4); box-shadow: 0 0 0 2px var(--fg); transition: transform 260ms var(--out); }
+.way-phone > .tw { height: 100%; }
+.way[data-state='gone'] { transform: translateY(46%) rotate(9deg); opacity: 0; cursor: default; }
+.way[data-state='gone']:first-child { transform: translateY(46%) rotate(-9deg); }
+.home .way:focus-visible { outline: 0; } .way:focus-visible .way-phone { outline: 3px solid var(--fg); outline-offset: 5px; }
+.way:active .way-phone { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) { .way:not([data-state='kept'], [data-state='gone']):hover .way-phone { transform: translateY(-8px); } .way:not([data-state='gone']):hover .say { transform: translateY(-8px) rotate(-2deg); } }
+.way .say { transition: transform 260ms var(--out), background-color 200ms ease; }
+@media (min-width: 1000px) {
+  .three { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 84px); align-items: center; }
+  .three h2 { font-size: calc(clamp(2.5rem, .8rem + 3.9vw, 4.75rem) * var(--type)); }
+  .ways { overflow: visible; margin: 0; padding: 0; grid-auto-columns: minmax(0, 1fr); }
+}
+@media (min-width: 700px) and (max-width: 999px) { .ways { grid-auto-columns: minmax(0, 1fr); } }
+
+.home .p-times { justify-content: space-between; padding: 2.6em 1.5em 1.8em; }
+.p-times b { display: block; font-size: 4.9em; line-height: .95; letter-spacing: -.045em; }
+.p-times span { font-size: 1.12em; color: var(--tw-ink-2); }
+.p-times div:first-child b { color: var(--tw-accent); }
+.home .p-next { gap: .5em; padding: 2.6em 1.6em 2em; background: var(--tw-accent); color: var(--tw-on); }
+.p-next > span { margin: 0; color: inherit; font-size: 1.1em; }
+.p-next > b { font-size: 2.3em; line-height: 1.1; letter-spacing: -.02em; }
+.home .p-next strong { margin-top: auto; font-size: 12.5em; line-height: .8; letter-spacing: -.07em; }
+.p-next small { font-size: .13em; letter-spacing: 0; }
+.p-next p { margin: 1em 0 auto; font-size: 1.2em; line-height: 1.4; }
+.home .p-next .tw-btn { align-self: stretch; padding: .85em; background: var(--tw-on); color: var(--tw-accent); text-align: center; font-size: 1.15em; margin-bottom: .6em; }
+.home .p-day { padding: 2.6em 1.5em 1.6em; }
+.p-day > div { position: relative; flex: 1; margin-top: 1.6em; }
+.p-day > div::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: .22em; margin-left: -.11em; border-radius: 1em; background: var(--tw-accent); }
+.p-day span { position: absolute; left: 50%; display: grid; place-items: center; width: 2.1em; height: 2.1em; margin: -1.05em; border-radius: 50%; background: var(--tw-surface); box-shadow: 0 0 0 .14em var(--tw-accent); font-size: .92em; }
+.p-day i { position: absolute; left: calc(50% + 1.9em); transform: translateY(-50%); display: flex; flex-direction: column; color: var(--tw-ink-2); line-height: 1.3; }
+.p-day i[data-side='1'] { left: auto; right: calc(50% + 1.9em); text-align: right; }
+.p-day i b { font-size: 1.25em; color: var(--tw-ink); }

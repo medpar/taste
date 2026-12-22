@@ -1,0 +1,43 @@
+/* "Show me the harbour, not a table": the same five rows, each at its berth. */
+.live[data-harbour] .boats { border-radius: 12px; background: var(--l-water) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='64' fill='none' stroke='%231b2f6b' stroke-opacity='.2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10 18q6-6 12 0t12 0M70 50q6-6 12 0t12 0'/%3E%3C/svg%3E"); overflow: hidden; }
+.live[data-harbour] .boats-head { display: none; }
+.live[data-harbour] .quays { display: block; }
+.quays i { position: absolute; display: flex; align-items: center; justify-content: center; background: var(--l-quay); color: var(--l-quay-ink); font-size: 13px; font-weight: 600; }
+.quays i:nth-child(1) { inset: 0 34px auto 0; height: 34px; }
+.quays i:nth-child(2) { inset: 0 0 0 auto; width: 34px; writing-mode: vertical-rl; }
+.quays i:nth-child(3) { inset: auto 46% 0 0; height: 34px; border-radius: 0 8px 0 0; }
+
+.live[data-harbour] .boat { position: absolute; display: grid; grid-template: 'hull name' auto 'hull time' auto / auto auto; align-content: center; column-gap: 11px; border: 0; margin: 0; padding: 0; background: none; border-radius: 6px; line-height: 1.25; }
+.live[data-harbour] :is(.boat-berth, .boat-pilot, .boat-state) { display: none; }
+.live[data-harbour] .hull { display: block; grid-area: hull; width: 42px; height: 104px; }
+.live[data-harbour] .hull svg { width: 42px; height: 104px; overflow: visible; }
+.hull path { fill: var(--l-key); } .hull rect { fill: var(--l-bg); opacity: .9; }
+[data-state='wait'] .hull path { fill: var(--l-water); stroke: var(--l-key); stroke-width: 2.5; stroke-dasharray: 6 5; } [data-state='wait'] .hull rect { fill: var(--l-key); opacity: .35; }
+[data-state='late'] .hull path { fill: var(--l-warn); }
+.live[data-harbour] .boat-name { grid-area: name; align-self: end; font-weight: 650; }
+.live[data-harbour] .boat-time { grid-area: time; align-self: start; justify-self: start; }
+[data-harbour] [data-boat='heron'] { left: 5%; top: 38px; }
+[data-harbour] [data-boat='marisol'] { left: 32%; top: 38px; }
+[data-harbour] [data-boat='windrose'] { left: 14%; bottom: 38px; } [data-harbour] [data-boat='windrose'] .hull { rotate: 180deg; }
+[data-harbour] :is([data-boat='calder'], [data-boat='petrel']) { right: 38px; }
+[data-harbour] :is([data-boat='calder'], [data-boat='petrel']) .hull { width: 104px; height: 42px; }
+[data-harbour] :is([data-boat='calder'], [data-boat='petrel']) .hull svg { rotate: -90deg; translate: 31px -31px; }
+.live[data-harbour] :is([data-boat='calder'], [data-boat='petrel']) { grid-template: 'name hull' auto 'time hull' auto / auto auto; }
+.live[data-harbour] :is([data-boat='calder'], [data-boat='petrel']) :is(.boat-name, .boat-time) { justify-self: end; }
+[data-harbour] [data-boat='calder'] { top: 84px; }
+[data-harbour] [data-boat='petrel'] { bottom: 44px; }
+.live[data-harbour][data-late] [data-boat='calder'] { color: var(--l-warn); }
+.live[data-harbour][data-late] [data-boat='calder'] .boat-name { font-size: 24px; line-height: 1.1; }
+.live[data-harbour][data-late] [data-boat='calder'] .boat-time::after { content: ', 25 min late'; }
+.live[data-harbour] .hull { animation: bob 4.6s ease-in-out infinite alternate; }
+.live[data-harbour] .boat:nth-child(odd) .hull { animation-delay: -2.1s; animation-duration: 5.4s; }
+@keyframes bob { from { translate: 0 -1.5px; } to { translate: 1px 2px; } }
+
+@container (max-width: 640px) {
+  .live[data-harbour] .hull { width: 32px; height: 80px; } .live[data-harbour] .hull svg { width: 32px; height: 80px; }
+  .live[data-harbour] :is([data-boat='calder'], [data-boat='petrel']) .hull { width: 80px; height: 32px; }
+  [data-harbour] :is([data-boat='calder'], [data-boat='petrel']) .hull svg { translate: 24px -24px; }
+  .live[data-harbour] .boat { column-gap: 7px; font-size: 14px; }
+  [data-harbour] [data-boat='heron'] { left: 3%; } [data-harbour] [data-boat='marisol'] { left: 43%; } [data-harbour] [data-boat='windrose'] { left: 5%; }
+  [data-harbour] [data-boat='calder'] { top: 138px; } .live[data-harbour][data-late] [data-boat='calder'] .boat-name { font-size: 19px; }
+}

@@ -1,7 +1,7 @@
 /* What the agents change on the wall. Each edit is transform and opacity, so a board repaints in one frame. */
-.tw-box :is(.tw-row, .tw-prow em, .tw-crew div, .tw-slip) { transition: transform 700ms var(--ease-move), opacity 400ms ease; }
+.tw-box :is(.tw-row, .tw-prow em, .tw-crew div, .tw-slip) { transition: transform 700ms var(--move), opacity 400ms ease; }
 .tw-old, .tw-new { transition: opacity 380ms ease; }
-.tw-line { transition: stroke-dashoffset 1200ms var(--ease-move) 150ms; }
+.tw-line { transition: stroke-dashoffset 1200ms var(--move) 150ms; }
 
 /* Departures: the late boat goes first and says so */
 [data-after] .tw-row[data-boat='late'] { transform: translateY(-5.4em); color: var(--tw-warn); font-weight: 640; }

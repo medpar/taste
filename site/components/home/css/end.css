@@ -1,37 +1,24 @@
 /* The short list, the install steps and the way out. */
-.more dl { display: grid; margin-top: calc(clamp(28px, 4vw, 52px) * var(--space)); }
-.more dl > div { display: grid; gap: 2px 32px; padding: calc(15px * var(--space)) 0; border-top: 1px solid var(--edge-2); }
-.more dt { display: flex; align-items: center; gap: 10px; font-size: calc(1.125rem * var(--type)); font-weight: 650; letter-spacing: -.012em; }
-.more dd { max-width: 44em; font-size: calc(1.0625rem * var(--type)); line-height: 1.5; color: var(--ink-2); }
-.more kbd { padding: 3px 7px; border-radius: 6px; background: var(--chrome); box-shadow: 0 0 0 1px var(--edge-2), 0 1px 0 1px var(--edge-2); font: 550 12px/1.3 var(--ui); }
-@media (min-width: 900px) {
-  .more { display: grid; grid-template-columns: 5fr 8fr; column-gap: 48px; align-items: start; }
-  .more h2 { position: sticky; top: 100px; }
-  .more dl { margin-top: 0; }
-  .more dl > div { grid-template-columns: 11em 1fr; }
-  .more dl > div:first-child { border-top: 0; padding-top: 8px; }
-}
+.more dl { display: grid; gap: calc(30px * var(--space)) clamp(28px, 4vw, 64px); margin-top: calc(clamp(32px, 4.4vw, 60px) * var(--space)); }
+.more dt { font: 400 calc(1.75rem * var(--type)) / 1.15 var(--display); letter-spacing: -.03em; }
+.more dd { max-width: 30em; margin-top: 7px; font-size: calc(1.0625rem * var(--type)); line-height: 1.5; text-wrap: pretty; }
+@media (min-width: 640px) { .more dl { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1000px) { .more dl { grid-template-columns: repeat(3, 1fr); row-gap: calc(48px * var(--space)); } }
 
-.install { display: grid; gap: calc(40px * var(--space)); align-items: start; }
-.install-text { display: grid; gap: calc(20px * var(--space)); justify-items: start; }
-.install ol { display: grid; gap: calc(28px * var(--space)); counter-reset: step; min-width: 0; }
-.install li { position: relative; min-width: 0; padding-left: 44px; counter-increment: step; }
-.install li::before { content: counter(step); position: absolute; left: 0; top: 9px; width: 28px; font-size: 1.25rem; line-height: 1.3; font-weight: 700; color: var(--ink-3); }
-.install li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 42px; bottom: calc(-22px * var(--space)); width: 1px; background: var(--edge-2); }
-.install .cmd { background: var(--sheet); box-shadow: 0 0 0 1px var(--edge); }
-.install li p { margin-top: 9px; font-size: calc(1rem * var(--type)); line-height: 1.5; color: var(--ink-2); }
-@media (max-width: 639px) { .install .cmd code { padding-block: 10px; white-space: normal; } }
-@media (min-width: 900px) { .install { grid-template-columns: 5fr 7fr; column-gap: 64px; } }
+.install { display: grid; gap: calc(44px * var(--space)); align-items: start; }
+.install .part-head { margin: 0; }
+.install ol { display: grid; gap: calc(30px * var(--space)); min-width: 0; }
+.install li { min-width: 0; }
+.install .cmd { display: flex; justify-content: space-between; min-height: 60px; }
+.install .cmd code { padding-left: 20px; font-size: clamp(.9rem, 1.25vw, 1.125rem); }
+.install li p { margin-top: 10px; font-size: calc(1.0625rem * var(--type)); line-height: 1.5; color: var(--fg-2); }
+@media (max-width: 639px) { .install .cmd code { padding-block: 12px; white-space: normal; } }
+@media (min-width: 1000px) { .install { grid-template-columns: 1fr 1fr; column-gap: clamp(40px, 6vw, 96px); } }
 
-.home .end { padding-bottom: 28px; }
-.end-sheet { position: relative; display: grid; justify-items: start; align-content: end; gap: 26px; min-height: min(620px, 82svh); padding: clamp(24px, 5vw, 72px); border-radius: calc(var(--radius) * .5); background: var(--sheet); box-shadow: 0 0 0 1px var(--edge); overflow: hidden; }
-.end-sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
-.end-sheet > :not(canvas) { position: relative; }
-.end-sheet h2 { max-width: 9em; font-size: calc(clamp(2.6rem, 7.4vw, 7rem) * var(--type)); line-height: .95; letter-spacing: -.045em; font-weight: 750; }
-.end-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.end-sheet p { color: var(--ink-2); font-size: calc(1rem * var(--type)); }
-.end-sheet p button { padding: 8px 2px; margin: -8px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--edge-2); cursor: pointer; }
-.end footer { display: flex; justify-content: space-between; gap: 20px; padding-top: 28px; font-size: 15px; color: var(--ink-2); }
-.end footer nav { display: flex; gap: 22px; }
-.end footer a { padding: 6px 0; margin: -6px 0; }
-@media (hover: hover) and (pointer: fine) { .end footer a:hover { color: var(--ink); } }
+.home .end { padding-bottom: 0; overflow: hidden; }
+.end footer { margin-top: calc(clamp(72px, 9vw, 140px) * var(--space)); }
+.end footer nav { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 17px; }
+.end footer a { padding: 8px 0; }
+@media (hover: hover) and (pointer: fine) { .end footer a:hover { text-decoration: underline; text-underline-offset: 4px; } }
+/* The name runs to both edges and off the bottom of the page */
+.end footer p { margin: .06em 0 -.17em -.02em; font: 400 min(43.2vw - 17px, 35.8rem) / .78 var(--display); letter-spacing: -.06em; color: var(--light); user-select: none; }

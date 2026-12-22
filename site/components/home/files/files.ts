@@ -1,5 +1,5 @@
-import type { Line } from '../comment/element';
-
+/** A line of a file: unchanged, taken out or added. */
+export interface Line { kind: 'same' | 'cut' | 'add'; text: string }
 export interface Entry { path: string; name: string; depth: number; what: string; lines: Line[] }
 const same = (text: string): Line => ({ kind: 'same', text });
 
@@ -36,7 +36,7 @@ export const FILES: Entry[] = [
   {
     path: 'tokens/tokens.tokens.json', name: 'tokens.tokens.json', depth: 2, what: 'Design tokens in the DTCG format, one file per set.',
     lines: [
-      same('{'), same('  "color": {'), { kind: 'cut', text: '    "color-accent": { "$value": "#127a88" }' }, { kind: 'add', text: '    "color-accent": { "$value": "#0b5f6a" }' }, same('  }'), same('}'),
+      same('{'), same('  "color": {'), { kind: 'cut', text: '    "color-accent": { "$value": "#2f55c8" }' }, { kind: 'add', text: '    "color-accent": { "$value": "#1b2f6b" }' }, same('  }'), same('}'),
     ],
   },
 ];

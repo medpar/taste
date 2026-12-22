@@ -1,0 +1,75 @@
+/* The hero's screen, at the size a browser would draw it. Comments set attributes on `.live`. */
+.live {
+  --l-bg: #fff; --l-soft: #eff3f9; --l-ink: #131a2c; --l-ink-2: #58637c; --l-line: #e2e8f1; --l-key: #1b2f6b; --l-on: #fff;
+  --l-ok: #1f8a4c; --l-warn: #9c4a12; --l-warn-soft: #ffe9d6; --l-water: #cfdff3; --l-quay: #dcd9d4; --l-quay-ink: #55524c;
+  display: grid; grid-template-columns: 196px minmax(0, 1fr); container-type: inline-size; position: relative;
+  background: var(--l-bg); color: var(--l-ink); font: 400 15px/1.4 var(--ui); font-variant-numeric: tabular-nums;
+}
+.live[data-night] {
+  --l-bg: #0f1424; --l-soft: #1c2438; --l-ink: #e9edf7; --l-ink-2: #a0abc4; --l-line: #252d44; --l-key: #9db9f3; --l-on: #0f1a3d;
+  --l-ok: #4cc983; --l-warn: #ffb27f; --l-warn-soft: #40271a; --l-water: #1b2c55; --l-quay: #343640; --l-quay-ink: #c3c4cc;
+}
+.live-under { position: absolute; inset: 0; }
+.live b, .live strong { font-weight: 650; }
+.live i { font-style: normal; }
+.live-nav { display: flex; flex-direction: column; gap: 2px; padding: 24px 14px; border-right: 1px solid var(--l-line); }
+.live-nav b { padding: 0 10px 16px; font-size: 17px; }
+.live-nav span { padding: 7px 10px; border-radius: 7px; color: var(--l-ink-2); }
+.live-nav [data-on] { background: var(--l-soft); color: var(--l-ink); }
+.live-main { min-width: 0; padding: 26px 32px 30px; }
+.live-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.live-head strong { display: block; font-size: 25px; line-height: 1.25; letter-spacing: -.02em; }
+.live-head span { color: var(--l-ink-2); }
+.live .live-btn { flex: none; padding: 10px 17px; border-radius: 8px; background: var(--l-key); box-shadow: inset 0 0 0 1px var(--l-key); color: var(--l-on); font-weight: 600; transition: background-color 380ms ease, color 380ms ease, box-shadow 380ms ease; }
+.live[data-loud] .live-btn { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--l-ink) 30%, transparent); color: var(--l-ink); }
+
+.live-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 104px; margin-top: 22px; border-block: 1px solid var(--l-line); }
+.live-stats > div { display: flex; flex-direction: column; justify-content: center; padding-left: 22px; border-left: 1px solid var(--l-line); white-space: nowrap; transition: background-color 380ms ease; }
+.live-stats > div:first-child { padding-left: 0; border-left: 0; }
+.live-stats b { width: max-content; font-size: 28px; line-height: 1.2; letter-spacing: -.02em; }
+.live-stats span { width: max-content; color: var(--l-ink-2); }
+.live[data-count] .live-stats { grid-template-columns: .72fr 1.7fr .9fr; }
+.live[data-count] [data-about='count'] { flex-direction: row; justify-content: start; align-items: center; gap: 16px; background: var(--l-warn-soft); }
+.live[data-count] [data-about='count'] b { font-size: 88px; line-height: 1; color: var(--l-warn); }
+.live[data-count] [data-about='count'] span { font-size: 19px; color: var(--l-ink); }
+
+.boats { position: relative; display: flex; flex-direction: column; height: 310px; margin-top: 18px; }
+.boats-head, .boat { display: grid; grid-template-columns: 1.1fr .9fr 1.1fr 1.6fr .6fr; align-items: center; border-bottom: 1px solid var(--l-line); }
+.boats-head { order: -2; height: 34px; color: var(--l-ink-2); }
+.boats-head :last-child, .boat-time { justify-self: end; }
+.boat { flex: 1; min-height: 0; white-space: nowrap; }
+.boat span { width: max-content; }
+.hull, .quays { display: none; }
+.boat-state::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: color-mix(in srgb, var(--l-ink-2) 60%, transparent); }
+.boat[data-state='ok'] .boat-state::before { background: var(--l-ok); }
+.boat[data-state='late'] .boat-state::before { background: var(--l-warn); }
+.live[data-late] [data-boat='calder'] { order: -1; margin-inline: -14px; padding-inline: 14px; border-radius: 8px; background: var(--l-warn-soft); color: var(--l-warn); font-weight: 650; }
+
+/* What a comment is about, while someone points at it */
+.live [data-about] { outline: 0 solid transparent; outline-offset: 4px; }
+.live[data-near='late'] [data-about='late'], .live[data-near='count'] [data-about='count'],
+.live[data-near='loud'] [data-about='loud'], .live[data-near='harbour'] [data-about='harbour'] { outline: 2.5px solid #f08a64; }
+.live[data-near='count'] [data-about='count'], .live[data-near='late'] [data-about='late'] { outline-offset: -2px; }
+
+/* A phone: the menu goes, and a row becomes two lines */
+@container (max-width: 640px) {
+  .live-main { grid-column: 1 / -1; padding: 18px 16px 20px; }
+  .live-nav { display: none; }
+  .live-head strong { font-size: 22px; }
+  .live-head span { font-size: 14px; }
+  .live .live-btn { padding: 9px 12px; font-size: 0; }
+  .live .live-btn::before { content: 'Schedule'; font-size: 14px; }
+  .live-stats { height: 92px; margin-top: 16px; }
+  .live-stats > div { padding-left: 12px; white-space: normal; }
+  .live-stats b { font-size: 23px; }
+  .live-stats span { width: auto; font-size: 13px; line-height: 1.25; }
+  .live[data-count] [data-about='count'] { gap: 9px; }
+  .live[data-count] [data-about='count'] b { font-size: 60px; }
+  .live[data-count] [data-about='count'] span { font-size: 15px; }
+  .boats { height: 330px; }
+  .boats-head { display: none; }
+  .live:not([data-harbour]) .boat { grid-template: 'name time' 1fr 'state berth' 1fr / 1fr auto; padding-block: 8px; }
+  .live:not([data-harbour]) :is(.boat-berth, .boat-state) { font-size: 14px; color: var(--l-ink-2); }
+  .boat-name { grid-area: name; font-weight: 600; } .boat-time { grid-area: time; } .boat-state { grid-area: state; } .boat-berth { grid-area: berth; justify-self: end; }
+  .boat-pilot { display: none; }
+}

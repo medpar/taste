@@ -21,13 +21,12 @@ function OnCanvas({ entry }: { entry: Entry }) {
     case 'c1.json':
       return (
         <div className="seen-comment">
-          <p><span className="pin" data-state="done"><Icon name="check" size={12} /></span><b>Too loud next to the title.</b></p>
-          <ul><li>Quieter button</li></ul>
+          <span className="say" data-state="done">Too loud next to the title.<small>Quieter button</small></span>
           <span className="tw-box"><i>Schedule a departure</i></span>
         </div>
       );
     default:
-      return <div className="seen-token"><i /><div><b>color-accent</b><span>#0b5f6a</span></div></div>;
+      return <div className="seen-token"><i /><div><b>color-accent</b><span>#1b2f6b</span></div></div>;
   }
 }
 
@@ -42,12 +41,13 @@ export function FilesSection() {
     </li>
   );
   return (
-    <section className="part" id="files">
+    <section className="block on-paper" id="files">
+      <div className="wrap">
       <div className="part-head">
-        <h2>Files are the design</h2>
-        <p className="lead">Everything on the canvas is a small text file in your repo. Your agent edits it with the tools it has, and git keeps the history.</p>
+        <h2>It is all small files in your repo</h2>
+        <p className="lead">There is no database and nothing to export. Your agent edits these files with the tools it already has, and git keeps the history.</p>
       </div>
-      <div className="files" data-no-pick>
+      <div className="files">
         <ul className="tree">
           {folder('taste')}
           {folder('pages/app', 1)}
@@ -65,6 +65,7 @@ export function FilesSection() {
           <p>{entry.what}</p>
         </div>
         <div className="seen" key={entry.name} aria-hidden="true"><OnCanvas entry={entry} /></div>
+      </div>
       </div>
     </section>
   );

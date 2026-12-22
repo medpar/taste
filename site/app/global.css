@@ -2,45 +2,55 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 
-/* Taste's own palette: cool greys like the canvas, and the icon's blue for what is active. */
+/* The home page's ink on airmail paper, turned down for reading (components/home/css/base.css). */
 @theme inline {
-  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: var(--font-ronzino), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-intel), ui-monospace, Menlo, Consolas, monospace;
+  --font-display: var(--font-absans), 'Helvetica Neue', sans-serif;
 }
 
 :root {
-  --color-fd-background: #f6f7f9;
-  --color-fd-foreground: #17181b;
-  --color-fd-muted: #eceef1;
-  --color-fd-muted-foreground: #5b6068;
+  --color-fd-background: #fbfcfe;
+  --color-fd-foreground: #14204a;
+  --color-fd-muted: #eef3fa;
+  --color-fd-muted-foreground: #53608a;
   --color-fd-popover: #ffffff;
   --color-fd-card: #ffffff;
-  --color-fd-border: rgba(20, 22, 26, 0.1);
-  --color-fd-primary: #2a66e0;
+  --color-fd-border: rgba(27, 47, 107, 0.13);
+  --color-fd-primary: #2349b0;
   --color-fd-primary-foreground: #ffffff;
-  --color-fd-secondary: #eceef1;
-  --color-fd-accent: rgba(20, 22, 26, 0.06);
-  --color-fd-ring: #3d7bf7;
-  --taste-ground: #e6e8eb;
-  --taste-line: rgba(20, 22, 26, 0.12);
-  --taste-pin: #eda30f;
+  --color-fd-secondary: #eef3fa;
+  --color-fd-accent: #e0e9f5;
+  --color-fd-ring: #2349b0;
 }
 
 .dark {
-  --color-fd-background: #141517;
-  --color-fd-foreground: #ececee;
-  --color-fd-muted: #1d1e21;
-  --color-fd-muted-foreground: #a2a7ae;
-  --color-fd-popover: #1b1c1f;
-  --color-fd-card: #1b1c1f;
-  --color-fd-border: rgba(255, 255, 255, 0.09);
-  --color-fd-primary: #7ba5ff;
-  --color-fd-primary-foreground: #0d1526;
-  --color-fd-secondary: #1d1e21;
-  --color-fd-accent: rgba(255, 255, 255, 0.07);
-  --color-fd-ring: #5a92ff;
-  --taste-ground: #0e0f10;
-  --taste-line: rgba(255, 255, 255, 0.1);
+  --color-fd-background: #0c1330;
+  --color-fd-foreground: #e4eaf6;
+  --color-fd-muted: #141d43;
+  --color-fd-muted-foreground: #a5b2d4;
+  --color-fd-popover: #111939;
+  --color-fd-card: #111939;
+  --color-fd-border: rgba(219, 230, 244, 0.14);
+  --color-fd-primary: #a9c4f5;
+  --color-fd-primary-foreground: #0c1330;
+  --color-fd-secondary: #18224d;
+  --color-fd-accent: rgba(219, 230, 244, 0.11);
+  --color-fd-ring: #a9c4f5;
+}
+
+/* Titles in the docs wear the home page's face; everything meant for reading stays in the text face. */
+#nd-page :is(h1, .prose h2) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+#nd-page h1 {
+  font-size: clamp(2.5rem, 1.7rem + 2.8vw, 3.75rem);
+}
+#nd-page .prose h2 {
+  font-size: 2rem;
 }
 
 html {

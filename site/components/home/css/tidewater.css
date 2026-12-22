@@ -1,11 +1,11 @@
 /* The Tidewater screens. One em is a share of the container's width, so a screen is the same at any size. */
 .home {
-  --tw-surface: #fff; --tw-surface-2: #f2f4f5; --tw-ink: #14181c; --tw-ink-2: #5c6670; --tw-ink-3: #a3acb5;
-  --tw-line: #e6e9ec; --tw-line-2: #cfd5da; --tw-accent: #0b5f6a; --tw-on: #fff; --tw-ok: #1f8a4c; --tw-warn: #b06c00;
+  --tw-surface: #fff; --tw-surface-2: #eff3f9; --tw-ink: #131a2c; --tw-ink-2: #58637c; --tw-ink-3: #a2abbf;
+  --tw-line: #e2e8f1; --tw-line-2: #cad3e2; --tw-accent: #1b2f6b; --tw-on: #fff; --tw-ok: #1f8a4c; --tw-warn: #9c4a12;
 }
 .dark .home {
-  --tw-surface: #111518; --tw-surface-2: #1b2125; --tw-ink: #e8ecef; --tw-ink-2: #9aa5af; --tw-ink-3: #5f6a74;
-  --tw-line: #252c31; --tw-line-2: #353e45; --tw-accent: #2fa3b0; --tw-on: #06262a; --tw-ok: #3fbf74; --tw-warn: #e5a53a;
+  --tw-surface: #0f1424; --tw-surface-2: #1c2438; --tw-ink: #e9edf7; --tw-ink-2: #a0abc4; --tw-ink-3: #626d88;
+  --tw-line: #252d44; --tw-line-2: #38425e; --tw-accent: #9db9f3; --tw-on: #0f1a3d; --tw-ok: #3fbf74; --tw-warn: #ffb27f;
 }
 .home .tw-box { container-type: inline-size; overflow: hidden; }
 .home .tw {

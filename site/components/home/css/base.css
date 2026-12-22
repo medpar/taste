@@ -1,76 +1,88 @@
-/* The home page. The page is a canvas: grey ground, white sheets, quiet chrome, one accent. */
+/*
+ * The home page, drawn like a letter by airmail: ink navy on near-white paper, one typeface in one weight, so size
+ * does the work a bold would. Peach is always something a person said and nobody has done yet.
+ */
 .home {
-  --ground: #e7e8ea; --sheet: #fff; --chrome: #fbfbfb; --chrome-2: #eff0f2;
-  --ink: #17191c; --ink-2: #555a61; --ink-3: #6b7077; --edge: rgb(20 22 26 / .1); --edge-2: rgb(20 22 26 / .2);
-  --select: #2468f2; --on-select: #fff; --accent: #2468f2; --on-accent: #fff; --sticky: #fff1a8; --sticky-ink: #3a3420;
-  --open: #fcefc7; --open-ink: #6e5312; --done: #d4efde; --done-ink: #1c6640; --add: #e2f5e9; --cut: #fbe6e4; --cut-ink: #9a2f25;
+  --light: #dbe6f4; --deep: #1b2f6b; --night: color-mix(in srgb, var(--deep) 60%, #050716); --paper: color-mix(in srgb, var(--light) 22%, #fff);
+  --say: #ffc3ab; --say-ink: #33160b; --did: #c4d7f4; --did-ink: #121f49;
+  --add: #dce9fb; --cut: #f0f2f7; --cut-ink: #56628c;
   --radius: 8px; --type: 1; --space: 1;
-  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-move: cubic-bezier(.77, 0, .175, 1); --ease-panel: cubic-bezier(.32, .72, 0, 1);
-  --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --color-fd-background: var(--ground); --fd-layout-width: 100%;
-  background: var(--ground); color: var(--ink);
-  overflow-x: clip;
+  --out: cubic-bezier(.23, 1, .32, 1); --move: cubic-bezier(.77, 0, .175, 1);
+  --display: var(--font-absans), 'Helvetica Neue', sans-serif; --text: var(--display);
+  --mono: var(--font-intel), ui-monospace, Menlo, monospace; --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --bg: var(--paper); --fg: var(--deep); --sheet: #fff; --sheet-ink: #14204a; --file: color-mix(in srgb, var(--light) 74%, #fff); --file-ink: var(--deep); --file-add: #1550c4;
+  --color-fd-background: var(--paper); --color-fd-foreground: var(--deep); --color-fd-muted-foreground: color-mix(in srgb, var(--deep) 78%, var(--light));
+  --color-fd-secondary: color-mix(in srgb, var(--deep) 7%, var(--paper)); --color-fd-border: color-mix(in srgb, var(--deep) 16%, transparent);
+  --color-fd-accent: color-mix(in srgb, var(--deep) 9%, transparent); --color-fd-accent-foreground: var(--deep);
+  --fd-layout-width: 1400px;
+  font-family: var(--text); font-synthesis: none; background: var(--bg); color: var(--fg); overflow-x: clip;
 }
 .dark .home {
-  --ground: #19191b; --sheet: #222326; --chrome: #252628; --chrome-2: #303135;
-  --ink: #ececee; --ink-2: #aaaeb4; --ink-3: #8f949b; --edge: rgb(255 255 255 / .1); --edge-2: rgb(255 255 255 / .2);
-  --select: #5a92ff; --on-select: #0b1220; --accent: #5a92ff; --on-accent: #0b1220; --sticky: #e9d987;
-  --open: #4a4026; --open-ink: #f2d892; --done: #213f2d; --done-ink: #a2e0bb; --add: #1d3527; --cut: #41262a; --cut-ink: #f0a8a0;
+  --deep: #16234f; --night: #080e26; --paper: #0d1535; --sheet: #0a112c; --sheet-ink: #dfe8f6; --file: #080e26; --file-ink: var(--light); --file-add: #a9c4f5;
+  --bg: var(--paper); --fg: var(--light); --add: #1d3575; --cut: #141c3c; --cut-ink: #97a5cc;
+  --color-fd-foreground: var(--light); --color-fd-muted-foreground: color-mix(in srgb, var(--light) 80%, var(--deep));
+  --color-fd-secondary: color-mix(in srgb, var(--light) 10%, var(--paper)); --color-fd-border: color-mix(in srgb, var(--light) 18%, transparent);
+  --color-fd-accent: color-mix(in srgb, var(--light) 11%, transparent); --color-fd-accent-foreground: var(--light);
 }
-body:has(.home) { background: #e7e8ea; }
-.dark body:has(.home) { background: #19191b; }
-.home ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-.home :focus-visible { outline: 2px solid var(--select); outline-offset: 3px; border-radius: 4px; }
+body:has(.home) { background: #f7f9fd; }
+.dark body:has(.home) { background: #0d1535; }
 
-/* Type. One family, set large and tight; the app's own font only inside the app's own chrome. */
-.home h2 { font-size: calc(clamp(2.1rem, 1.2rem + 3.1vw, 4rem) * var(--type)); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; }
-.home h3 { font-size: calc(1.125rem * var(--type)); line-height: 1.35; letter-spacing: -.012em; font-weight: 650; }
-.home .lead { max-width: 34em; font-size: calc(clamp(1.0625rem, 1rem + .3vw, 1.25rem) * var(--type)); line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
-.home .part { width: min(100% - 40px, 1320px); margin-inline: auto; padding-block: calc(clamp(72px, 11vw, 150px) * var(--space)); }
-.home .part-head { display: grid; gap: calc(20px * var(--space)); margin-bottom: calc(clamp(32px, 4.5vw, 60px) * var(--space)); }
-@media (min-width: 900px) {
-  .home .part-head { grid-template-columns: 7fr 5fr; align-items: end; column-gap: 48px; }
-}
+/* The bar on top: the page's own two colours, solid, with the page's corners */
+.home #nd-nav > :first-child, .home #nd-nav { background: var(--color-fd-background); backdrop-filter: none; border-color: transparent; }
+.home #nd-nav :is(button, .rounded-full, kbd) { border-radius: calc(var(--radius) * .8); }
 
-/* Boards */
-.board { position: relative; }
-.board-label { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; gap: 8px; padding-bottom: 7px; font: 500 12px/1.35 var(--ui); color: var(--ink-2); white-space: nowrap; transform-origin: 0 100%; }
-.board-label span { overflow: hidden; text-overflow: ellipsis; }
-.board-label i { font-style: normal; color: var(--ink-3); }
-.sheet { position: relative; height: 100%; overflow: hidden; background: var(--sheet); border-radius: calc(var(--radius) * .5); box-shadow: 0 0 0 1px var(--edge); }
+/* Full-width bands. A band sets the two colours everything inside it uses. */
+.block { background: var(--bg); color: var(--fg); padding-block: calc(clamp(72px, 9.5vw, 140px) * var(--space)); }
+.block { --fg-2: color-mix(in srgb, var(--fg) 82%, var(--bg)); --edge: color-mix(in srgb, var(--fg) 22%, transparent); }
+.on-light { --bg: var(--light); --fg: var(--deep); }
+.on-deep { --bg: var(--deep); --fg: var(--light); }
+.on-paper { --bg: var(--paper); --fg: var(--deep); }
+.dark .on-light { --bg: var(--deep); --fg: var(--light); }
+.dark .on-deep { --bg: #080e26; --fg: var(--light); }
+.dark .on-paper { --fg: var(--light); }
+.wrap { width: min(100% - 40px, 1320px); margin-inline: auto; }
+
+/* Type */
+.home h1, .home h2, .home h3, .say { font-family: var(--display); }
+.home h2 { max-width: 15em; font-size: calc(clamp(2.625rem, 1.1rem + 5.1vw, 6rem) * var(--type)); line-height: .98; letter-spacing: -.045em; font-weight: 400; text-wrap: balance; }
+.home h3 { font-size: calc(1.5rem * var(--type)); line-height: 1.15; font-weight: 400; letter-spacing: -.03em; }
+.home .lead { max-width: 33em; font-size: calc(clamp(1.125rem, 1.02rem + .42vw, 1.4375rem) * var(--type)); line-height: 1.45; text-wrap: pretty; }
+.home .part-head { display: grid; gap: calc(24px * var(--space)); margin-bottom: calc(clamp(36px, 4.6vw, 64px) * var(--space)); }
+.home ::selection { background: var(--say); color: var(--say-ink); }
+.home :focus-visible { outline: 3px solid var(--fg, currentColor); outline-offset: 3px; border-radius: 4px; }
+
+/* Something said. The square corner points at what it is about. */
+.say { display: block; padding: .62em .85em .72em; border-radius: 1.05em 1.05em 1.05em 2px; background: var(--say); color: var(--say-ink); font-weight: 400; letter-spacing: -.02em; line-height: 1.14; text-align: left; text-wrap: balance; }
+.say[data-state='work'] { background: var(--night); color: #fff; }
+.say[data-state='done'] { background: var(--did); color: var(--did-ink); }
 
 /* Buttons */
 .home .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px;
-  border-radius: var(--radius); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--edge-2); color: var(--ink);
-  font-size: calc(1rem * var(--type)); font-weight: 600; white-space: nowrap; cursor: pointer;
-  transition: transform 140ms var(--ease-out), background-color 140ms ease, opacity 140ms ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px;
+  border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--fg); color: var(--fg);
+  font: 400 calc(1.0625rem * var(--type)) / 1 var(--text); white-space: nowrap; cursor: pointer;
+  transition: transform 140ms var(--out), background-color 140ms ease, color 140ms ease;
 }
-.home .btn-main { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.home .btn-small { min-height: 32px; padding: 0 12px; border-radius: 6px; font: 550 13px/1 var(--ui); }
+.home .btn-main { background: var(--fg); color: var(--bg); }
+.home .btn-small { min-height: 38px; padding: 0 14px; font-size: 15px; }
 .home .btn:active { transform: scale(.97); }
-.home .btn:disabled { opacity: .45; cursor: default; }
+.home .btn:disabled { opacity: .5; cursor: default; }
 @media (hover: hover) and (pointer: fine) {
-  .home .btn:hover { background: var(--chrome-2); }
-  .home .btn-main:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+  .home .btn:not(:disabled):hover { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); }
+  .home .btn-main:not(:disabled):hover { background: color-mix(in srgb, var(--fg) 86%, var(--bg)); }
 }
 
 /* A command to copy */
-.cmd { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; border-radius: var(--radius); background: var(--chrome-2); }
-.cmd code { min-width: 0; padding: 0 4px 0 16px; overflow-x: auto; scrollbar-width: none; font: 500 .875rem/1.5 var(--mono); white-space: nowrap; }
-.cmd button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink-2); cursor: pointer; border-radius: var(--radius); }
+.cmd { display: inline-flex; align-items: center; min-height: 48px; max-width: 100%; border-radius: var(--radius); background: color-mix(in srgb, var(--fg) 10%, var(--bg)); }
+.cmd code { min-width: 0; padding: 0 2px 0 16px; overflow-x: auto; scrollbar-width: none; font: 400 clamp(.75rem, 3.2vw, .9375rem)/1.5 var(--mono); white-space: nowrap; }
+.cmd button { flex: none; display: grid; place-items: center; width: 46px; height: 46px; cursor: pointer; border-radius: var(--radius); }
 .cmd button:active .cmd-icons { transform: scale(.9); }
-.cmd-icons { display: grid; transition: transform 140ms var(--ease-out); }
-.cmd-icons svg { grid-area: 1 / 1; transition: opacity 160ms ease, transform 160ms var(--ease-out); }
+.cmd-icons { display: grid; transition: transform 140ms var(--out); }
+.cmd-icons svg { grid-area: 1 / 1; transition: opacity 160ms ease, transform 160ms var(--out); }
 .cmd-icons svg:last-child, .cmd [data-state='copied'] svg:first-child { opacity: 0; transform: scale(.8); }
-.cmd [data-state='copied'] svg:last-child { opacity: 1; transform: none; color: var(--done-ink); }
+.cmd [data-state='copied'] svg:last-child { opacity: 1; transform: none; }
 
-/* Comment pins */
-.home .pin { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 12px 12px 12px 3px; background: var(--open); color: var(--open-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--open-ink) 30%, transparent); font: 600 12px/1 var(--ui); }
-.home .pin[data-state='done'] { background: var(--done); color: var(--done-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--done-ink) 30%, transparent); }
-
-/* Less motion, unless the reader turned it on for this page (motion.ts) */
+/* Less motion, unless the reader turned it on for this page (motion.ts): every change is immediate. */
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-motion='on']) .home *, html:not([data-motion='on']) .home *::before, html:not([data-motion='on']) .home *::after { animation: none !important; transition: none !important; }
+  html:not([data-motion='on']) .home * { animation: none !important; transition: none !important; }
 }
