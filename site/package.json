@@ -1,6 +1,7 @@
 {
   "name": "taste-site",
   "private": true,
+  "license": "MIT",
   "description": "The Taste website and documentation, built with Fumadocs as a static export for GitHub Pages.",
   "scripts": {
     "predev": "node scripts/sync-docs.mjs",

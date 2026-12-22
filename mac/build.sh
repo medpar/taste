@@ -69,7 +69,7 @@ if $release; then
 
   # Only what is committed, never a file that happens to sit in this folder, and esbuild for both kinds of Mac.
   # Install scripts never run: esbuild's binary comes from its platform package, checked against the lockfile.
-  git -C "$repo" archive HEAD bin src ui package.json package-lock.json | tar -x -C "$runtime"
+  git -C "$repo" archive HEAD bin src ui LICENSE package.json package-lock.json | tar -x -C "$runtime"
   (cd "$runtime" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --os=darwin --cpu=arm64 >/dev/null)
   intel="$out/intel-modules"
   rm -rf "$intel" && mkdir -p "$intel"
@@ -96,7 +96,7 @@ else
   swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" \
     -framework AppKit -framework WebKit \
     "$here"/Sources/*.swift -o "$app/Contents/MacOS/Taste"
-  cp -R "$repo/bin" "$repo/src" "$repo/ui" "$repo/package.json" "$runtime/"
+  cp -R "$repo/bin" "$repo/src" "$repo/ui" "$repo/LICENSE" "$repo/package.json" "$runtime/"
   [ -d "$repo/node_modules" ] && cp -R "$repo/node_modules" "$runtime/"
   # A build from source runs the node it was built with, and has no updater.
   extra="  <key>TasteNode</key><string>$(command -v node)</string>

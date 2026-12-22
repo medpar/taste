@@ -237,3 +237,8 @@ component kit. See [Ask your agent](https://medpar.github.io/taste/docs/asking/)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): why it is built this way.
 - [AGENTS.md](AGENTS.md): how this repository is organised, for people and
   agents working on Taste.
+
+## Licence
+
+[MIT](LICENSE). The website's fonts, Absans and Ronzino, are by Collletttivo under
+the SIL Open Font License; their licences sit next to them in `site/app/fonts/`.
