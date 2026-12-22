@@ -45,7 +45,8 @@ export function findChrome() {
 /** Every Chrome this process started and that still runs. None outlives it, however the process ends. */
 const started = new Set();
 process.on('exit', () => {
-  for (const proc of started) proc.kill();
+  // One that was already asked to leave and is still here is ended.
+  for (const proc of started) proc.kill(proc.asked ? 'SIGKILL' : 'SIGTERM');
 });
 
 function start(bin, dir, headless) {
@@ -53,6 +54,8 @@ function start(bin, dir, headless) {
   const args = [
     headless ? '--headless=new' : '',
     '--remote-debugging-port=0',
+    // Nothing is said over this pipe. Chrome quits when it closes, so a server that crashes or is force-quit takes its Chrome along.
+    headless ? '--remote-debugging-pipe' : '',
     `--user-data-dir=${dir}`,
     '--no-first-run',
     '--no-default-browser-check',
@@ -64,7 +67,8 @@ function start(bin, dir, headless) {
     '--disable-features=Translate,MediaRouter',
     'about:blank',
   ].filter(Boolean);
-  const proc = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe', ...(headless ? ['pipe', 'pipe'] : [])] });
+  for (const pipe of proc.stdio.slice(3)) pipe.on('error', () => {});
   started.add(proc);
   proc.once('exit', () => started.delete(proc));
   const ready = new Promise((resolve, reject) => {
@@ -257,6 +261,7 @@ export async function launch({ headless = true } = {}) {
         ws.close();
       } catch {}
       proc.kill();
+      proc.asked = true;
       // Chrome gets a moment to put its profile away; one that will not leave is ended.
       const force = setTimeout(() => proc.kill('SIGKILL'), 3000);
       await gone;

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { findChrome } from '../src/core/chrome.js';
 import { startServer } from '../src/server/index.js';
 import { tempProject } from './helpers.js';
 
@@ -134,6 +135,29 @@ test('a canvas started for a window lists itself, then leaves once no window sho
   const code = await new Promise((resolve) => child.on('exit', resolve));
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'servers.json'), 'utf8')), {});
+});
+
+test('a process that is force-quit takes its Chrome along', { skip: !findChrome() && 'no Chrome here' }, async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 }));
+  const chrome = new URL('../src/core/chrome.js', import.meta.url).href;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `const b = await (await import(${JSON.stringify(chrome)})).launch(); console.log(b.process.pid); setInterval(() => {}, 1000);`], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, TASTE_HOME: home },
+  });
+  const pid = await new Promise((resolve) => child.stdout.once('data', (d) => resolve(+d)));
+  child.kill('SIGKILL');
+  const alive = () => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 150 && alive(); i++) await new Promise((r) => setTimeout(r, 200));
+  const left = alive();
+  if (left) process.kill(pid, 'SIGKILL');
+  assert.equal(left, false);
 });
 
 test('resizing a note or an image never takes a screenshot of it', async (t) => {
