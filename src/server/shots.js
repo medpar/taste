@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SIG, signature } from '../core/capture.js';
 import { findChrome, launch } from '../core/chrome.js';
-import { patchLayout } from '../core/layout.js';
+import { recordHeights } from '../core/layout.js';
 import { isFrame, liveTarget } from '../core/project.js';
 import { tokensVersion } from '../core/tokens/store.js';
 import { TasteError, mtime, readJSON, sha1, writeFile, writeJSON } from '../core/util.js';
@@ -116,15 +116,15 @@ export class Shooter {
     this.busy = true;
     clearTimeout(this.timer);
     let byId = new Map(this.items().map((i) => [i.id, i]));
-    const layoutPatches = new Map(); // page -> { [file]: { h } }
+    const layoutPatches = new Map(); // page -> { [file]: height }
     const flushLayouts = () => {
-      for (const [page, patch] of layoutPatches) patchLayout(this.ctx.project, page, patch);
+      for (const [page, patch] of layoutPatches) recordHeights(this.ctx.project, page, patch);
       layoutPatches.clear();
     };
     const recordHeight = (item, h) => {
       let p = layoutPatches.get(item.page);
       if (!p) layoutPatches.set(item.page, (p = {}));
-      p[item.file] = { h };
+      p[item.file] = h;
     };
     const worker = async () => {
       let slot = null;
@@ -284,7 +284,7 @@ export class Shooter {
       this.versions.set(item.id, v);
       if (fullPage && Math.abs((item.h || 0) - shot.height) > 1) {
         if (onHeight) onHeight(item, shot.height);
-        else patchLayout(this.ctx.project, item.page, { [item.file]: { h: shot.height } });
+        else recordHeights(this.ctx.project, item.page, { [item.file]: shot.height });
       }
       this.ctx.emit({ type: 'shot', id: item.id, v, h: shot.height });
       return slot;
@@ -412,7 +412,7 @@ export class Shooter {
         if (item.fullPage && Math.abs((item.h || 0) - shot.height) > 1) {
           let p = layoutPatches.get(item.page);
           if (!p) layoutPatches.set(item.page, (p = {}));
-          p[item.file] = { h: shot.height };
+          p[item.file] = shot.height;
         }
         state[item.id] = { sig, at: run, run, changed };
         return { id: item.id, status: !prev ? 'new' : changed ? 'changed' : 'same' };
@@ -431,7 +431,7 @@ export class Shooter {
     };
     if (live.length) results[next] = await one(live[next++]);
     await Promise.all([worker(), worker(), worker(), worker()]);
-    for (const [page, patch] of layoutPatches) patchLayout(project, page, patch);
+    for (const [page, patch] of layoutPatches) recordHeights(project, page, patch);
     state.$run = run;
     writeJSON(syncFile(project), state);
     this.scheduleClose();

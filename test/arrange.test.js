@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { removeElements, unwrapElement, wrapElements } from '../src/core/elements.js';
-import { patchLayout, tidy, withLayout } from '../src/core/layout.js';
+import { patchLayout, readLayout, recordHeights, tidy, withLayout } from '../src/core/layout.js';
 import { lockPage } from '../src/core/pages.js';
 import { scan } from '../src/core/project.js';
 import { editElements, versionOf } from '../src/core/source.js';
@@ -87,4 +87,35 @@ test('locked screens and locked pages keep their place', (t) => {
   assert.equal(tidy(project, page()), 0, 'nothing on a locked page moves');
   lockPage(project, 'app', false);
   assert.equal(page().locked, false);
+});
+
+test('a screen that grows pushes the rows under it down', (t) => {
+  const project = tempProject(t);
+  const at = (x, y, h = 900, more = {}) => ({ x, y, w: 1440, h, ...more });
+  const set = (boxes) => patchLayout(project, 'app', boxes);
+  const ys = () => Object.fromEntries(Object.entries(readLayout(project, 'app')).map(([k, b]) => [k, b.y]));
+  set({ 'a.html': at(0, 0), 'b.html': at(1560, 0), 'on.note.md': { x: 100, y: 700, w: 260, h: 100 }, 'c.html': at(0, 1200), 'd.html': at(1560, 1190), 'e.html': at(0, 2400) });
+
+  recordHeights(project, 'app', { 'a.html': 1000 });
+  assert.deepEqual(ys(), { 'a.html': 0, 'b.html': 0, 'on.note.md': 700, 'c.html': 1200, 'd.html': 1190, 'e.html': 2400 }, 'there is still room');
+
+  recordHeights(project, 'app', { 'a.html': 3000 });
+  assert.deepEqual(ys(), { 'a.html': 0, 'b.html': 0, 'on.note.md': 700, 'c.html': 3200, 'd.html': 3190, 'e.html': 4400 }, 'rows move together');
+
+  recordHeights(project, 'app', { 'c.html': 1500, 'd.html': 2000 });
+  const after = readLayout(project, 'app');
+  assert.ok(after['e.html'].y >= after['c.html'].y + 1500 + 120, 'several at once');
+
+  recordHeights(project, 'app', { 'a.html': 900 });
+  assert.equal(ys()['c.html'], 3200, 'one that shrinks moves nothing');
+
+  set({ 'c.html': { locked: true } });
+  recordHeights(project, 'app', { 'a.html': 5000 });
+  assert.equal(ys()['c.html'], 3200, 'a locked screen stays');
+
+  lockPage(project, 'app', true);
+  const before = ys();
+  recordHeights(project, 'app', { 'b.html': 9000 });
+  assert.deepEqual(ys(), before, 'nothing on a locked page moves');
+  assert.equal(readLayout(project, 'app')['b.html'].h, 9000);
 });

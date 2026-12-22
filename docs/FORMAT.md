@@ -114,7 +114,8 @@ sources. `wait` is the settle time in milliseconds before a capture.
 ```
 
 An item without an entry is placed after the last one. A draft's height
-follows its content. `mw` remembers the width last read from the file's meta
+follows its content, and a screen that grows pushes the rows under it down.
+`mw` remembers the width last read from the file's meta
 comment, so a resize made on the canvas is kept. `z` is the stacking order set
 with Bring to front and Send to back; it is left out when it is 0.
 `"locked": true` keeps an item from being moved, resized, deleted or edited on

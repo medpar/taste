@@ -81,6 +81,54 @@ export function patchLayout(project, page, patch) {
   return layout;
 }
 
+/**
+ * Moves everything under a screen down when the screen, `oldH` tall before, has
+ * grown into it. Whole rows move together and keep the gap they had. What sat on
+ * the screen already, and what is locked, stays where it is.
+ */
+function pushDown(layout, name, oldH) {
+  const a = layout[name];
+  const was = a.y + oldH;
+  const bottom = a.y + a.h;
+  let shift = 0;
+  let from = Infinity;
+  for (const [other, b] of Object.entries(layout)) {
+    if (other === name || b.locked || b.x >= a.x + a.w || b.x + (b.w || 0) <= a.x) continue;
+    const had = b.y - was;
+    const has = b.y - bottom;
+    if (had < 0 || has >= Math.min(had, GAP)) continue;
+    shift = Math.max(shift, Math.min(had, ROW_GAP) - has);
+    from = Math.min(from, b.y);
+  }
+  if (!shift) return;
+  // A row dragged by hand is rarely level, and a note may sit just above it: they go along.
+  const top = Math.max(was, from - GAP);
+  for (const b of Object.values(layout)) if (!b.locked && b.y >= top) b.y += shift;
+}
+
+/**
+ * Saves the heights screens were measured at, `{file: height}`. A screen that
+ * grew pushes what is under it down, so screens never cover each other.
+ */
+export function recordHeights(project, page, heights) {
+  const layout = readLayout(project, page);
+  const fixed = !!readJSON(path.join(pagesDir(project), page, 'page.json'), {})?.locked;
+  const names = Object.keys(heights).filter((n) => Number.isFinite(heights[n]));
+  names.sort((a, b) => (layout[a]?.y || 0) - (layout[b]?.y || 0));
+  let changed = false;
+  for (const name of names) {
+    const box = (layout[name] ||= {});
+    const oldH = box.h;
+    const h = Math.round(heights[name]);
+    if (oldH === h) continue;
+    box.h = h;
+    changed = true;
+    if (!fixed && h > oldH && Number.isFinite(box.y)) pushDown(layout, name, oldH);
+  }
+  if (changed) writeLayout(project, page, layout);
+  return layout;
+}
+
 function defaultSize(project, item) {
   if (isFrame(item.kind)) return [item.width || project.config.viewport.width, item.height || project.config.viewport.height];
   return DEFAULT[item.kind] || [320, 240];
