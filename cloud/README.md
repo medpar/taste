@@ -68,12 +68,51 @@ preview_urls = false
 routes = [{ pattern = "taste.example.com", custom_domain = true }]
 ```
 
-Every answer carries headers that keep other sites from framing the canvas;
-plain HTTP is sent to HTTPS; `LIMIT_SIGNIN` and `LIMIT_ALL` cap requests a
-minute from one address; and `/account` takes only Taste's bearer token, so a
-script in a shared screen cannot read or change the account of whoever opens
-it. [Lock your relay down](https://medpar.github.io/taste/docs/sharing/#lock-your-relay-down)
+Screens hold scripts, and whoever has an edit link can write one. Give them an
+address of their own on the same domain, and they run apart from the canvas:
+a script in a screen cannot read the relay's front page, the project's API or
+the session of whoever opens it.
+
+```toml
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "taste.example.com", custom_domain = true },
+  { pattern = "taste-screens.example.com", custom_domain = true },
+]
+vars = { SCREENS_HOST = "taste-screens.example.com" }
+```
+
+Every answer carries headers that keep other sites from framing the canvas,
+and pages run only the relay's own scripts; plain HTTP is sent to HTTPS;
+changes and sockets asked by another site are refused; and `/account` takes
+only Taste's bearer token. [Lock your relay down](https://medpar.github.io/taste/docs/sharing/#lock-your-relay-down)
 has the reasons.
+
+### Staying inside the free plan
+
+Cloudflare's daily limits (100,000 requests to Workers and as many to Durable
+Objects, 5 million rows read, 100,000 written) are for the whole account: past
+one, every project fails until 00:00 UTC. The relay is built to stay far below
+them:
+
+- A room that wakes reads one row that lists its files, not a row for each
+  (`src/store.js`), and what the canvas asks on opening is made once for each
+  change. A canvas nobody touches sends pings, which the room answers asleep.
+- `LIMIT_*` in `wrangler.toml` cap what one address may do in a minute:
+  everything, changes, sockets, signing in, and links that do not exist.
+- The people on a project's links share a daily allowance (`src/meter.js`).
+  Past it the links rest until the next day, and your own Taste keeps working.
+  To change it: `npx wrangler secret put DAY_REQUESTS` (30,000 by default),
+  `DAY_ROWS_READ` (1,000,000) or `DAY_ROWS_WRITTEN` (20,000).
+
+What none of this can stop is a flood of requests to the Worker itself: each
+one counts before any code runs, and past 100,000 the relay answers errors
+until 00:00 UTC (on the free plan that costs time, never money). On your own
+domain, a rate limiting rule acts before the Worker. The free plan has one, for
+the whole domain (Security › Security rules): URI path starts with `/`, 300
+requests in 10 seconds from one address, block. It slows a flood from one
+address down; for one that goes on, block its address or country there.
 
 ## Working on it
 
@@ -90,7 +129,12 @@ Point a canvas at `http://127.0.0.1:8787` with the key `local-dev-key`.
 | File | What it is |
 | --- | --- |
 | `src/worker.js` | Routes links (`/s/<room><key>/`) to their room; serves the canvas UI from `../ui`. |
-| `src/room.js` | The Durable Object: the project's files, its API, its frames. |
+| `src/guard.js` | What the Worker turns away before a room wakes: too many requests, links just refused, other sites. |
+| `src/room.js` | The Durable Object: who may do what, the canvas's API, what the front page shows. |
+| `src/store.js` | The room's files in SQLite, in as few rows as they can be. |
+| `src/serve.js` | The files a canvas and its screens load. |
+| `src/meter.js` | What a project's links may use in a day, and how fast a socket may talk. |
+| `src/body.js` | Reads a request's body up to a limit. |
 | `src/owner.js` | What the owner's Taste asks of its room: files in batches on its socket (or by HTTP when big), new links, a new name, removal. |
 | `src/home.js` | The relay's front page: your projects and the ones shared with you, once signed in, each with what its room says about it (`Room.summary`). |
 | `src/home-page.js` | Its markup: Taste's own dashboard, drawn with the same stylesheets from `../ui`. |

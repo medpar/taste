@@ -36,8 +36,13 @@ class_name = "Accounts"
 [[send_email]]
 name = "EMAIL"
 
-# Requests a minute from one address: signing in and sharing, then the rest.
-# A canvas loads about a hundred files when it opens.
+# Names each deployment: browsers keep the interface's files until it changes.
+[version_metadata]
+binding = "VERSION"
+
+# Requests a minute from one address (src/guard.js): signing in and sharing,
+# opening sockets, changes, links that do not exist, then everything. A canvas
+# loads about a hundred files the first time it opens.
 [[ratelimits]]
 name = "LIMIT_SIGNIN"
 namespace_id = "1001"
@@ -47,6 +52,21 @@ simple = { limit = 30, period = 60 }
 name = "LIMIT_ALL"
 namespace_id = "1002"
 simple = { limit = 900, period = 60 }
+
+[[ratelimits]]
+name = "LIMIT_SOCKET"
+namespace_id = "1003"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "LIMIT_WRITE"
+namespace_id = "1004"
+simple = { limit = 240, period = 60 }
+
+[[ratelimits]]
+name = "LIMIT_MISS"
+namespace_id = "1005"
+simple = { limit = 20, period = 60 }
 
 [[migrations]]
 tag = "v1"

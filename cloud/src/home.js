@@ -9,7 +9,18 @@ import { dashboard, gate } from './home-page.js';
  * cover and size, as each room tells. Signed out, it offers to sign in.
  */
 
-const html = (body) => new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' } });
+const html = (body, nonce) =>
+  new Response(body, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'referrer-policy': 'same-origin',
+      'x-robots-tag': 'noindex',
+      'content-security-policy': `script-src 'nonce-${nonce}'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,
+      // Nor keeps a hold on it whoever opened it, where the browser knows how.
+      'cross-origin-opener-policy': 'noopener-allow-popups',
+    },
+  });
 
 /** What a room says about itself; a room that does not answer in time is listed without it. */
 async function summary(env, room) {
@@ -21,9 +32,19 @@ async function summary(env, room) {
 /** The most recently edited first, as Taste lists its recents; projects on their way last. */
 const order = (a, b) => (b.ready - a.ready) || String(b.edited || '').localeCompare(String(a.edited || '')) || String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' });
 
+/**
+ * This page names every project of whoever is signed in, with its links. A
+ * script in a shared screen runs next to it on a relay without SCREENS_HOST,
+ * and could ask for it: only a person opening the page gets it. Browsers say
+ * which in Sec-Fetch-Dest, and a script cannot change that.
+ */
+const opened = (request) => ['document', null].includes(request.headers.get('sec-fetch-dest'));
+
 export async function home(request, env) {
+  if (!opened(request)) return new Response('Open this page in a tab of its own.', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const nonce = crypto.randomUUID();
   const user = await userOf(request, env);
-  if (!user) return html(gate(accessReady(env) || env.AUTH_DEV === '1'));
+  if (!user) return html(gate(accessReady(env) || env.AUTH_DEV === '1'), nonce);
   const rooms = await accounts(env).rooms(user.email);
   const rows = await Promise.all(rooms.map(async (r) => ({ ...r, ...(await summary(env, r.room)) })));
   rows.sort(order);
@@ -32,6 +53,8 @@ export async function home(request, env) {
       user,
       rows.filter((r) => r.role === 'owner'),
       rows.filter((r) => r.role !== 'owner'),
+      nonce,
     ),
+    nonce,
   );
 }

@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
-import crypto from 'node:crypto';
-import { existsSync, mountDisk, readFileSync, rmSync, statSync, writeFileSync } from './memfs.js';
-import { accessView, index, setAccess } from './members.js';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from './memfs.js';
+import { bodyOf } from './body.js';
+import { accessView, index, newKey, setAccess, turnScreens } from './members.js';
 import { ROLES } from './roles.js';
 import { announce } from '../../src/server/watch.js';
 
@@ -20,6 +20,8 @@ const text = (body, status = 200) => new Response(body, { status, headers: { 'co
 
 /** Files at most this big travel inside a message; bigger ones are fetched. */
 export const INLINE = 256 << 10;
+/** The biggest file that comes by HTTP: a room has 128 MB of memory for everything. */
+const FILE = 64 << 20;
 
 export const safeRel = (rel) => typeof rel === 'string' && !!rel && !rel.startsWith('/') && !rel.split('/').some((s) => s === '..' || s === '') && rel.length < 400;
 
@@ -38,7 +40,7 @@ export function applyPut(room, m) {
       if (!safeRel(f.path)) continue;
       const abs = `${room.repo}/${f.path}`;
       if (f.base !== undefined) {
-        const now = room.sql.exec('SELECT sha FROM files WHERE path = ?', f.path).toArray()[0]?.sha ?? null;
+        const now = room.store.sha(abs);
         if (now !== f.base) {
           conflicts.push({ path: f.path, data: now && existsSync(abs) ? readFileSync(abs).toString('base64') : null });
           continue;
@@ -56,7 +58,7 @@ export function applyPut(room, m) {
 
 /** What the room holds, as the owner's Taste compares it with its files. */
 export function manifestMessage(room, m) {
-  const files = Object.fromEntries(room.sql.exec('SELECT path, sha FROM files').toArray().map((r) => [r.path, r.sha]));
+  const files = Object.fromEntries([...room.store.index].map(([rel, f]) => [rel, f.sha]));
   return { t: 'manifest', id: m.id, files, about: room.meta('about') };
 }
 
@@ -85,9 +87,11 @@ export async function ownerHttp(room, request, rest, url) {
   if (rest === '/sync/file' && !safeRel(rel)) return text('Bad path.', 400);
   const abs = `${room.repo}/${rel}`;
   if (rest === '/sync/file' && request.method === 'GET') return room.bytes(abs);
-  room.writer = 'owner';
   try {
-    if (rest === '/sync/file' && request.method === 'PUT') writeFileSync(abs, Buffer.from(await request.arrayBuffer()));
+    const body = rest === '/sync/file' && request.method === 'PUT' ? await bodyOf(request, FILE) : null;
+    // Set once the body is here: what people write meanwhile is theirs, not the owner's.
+    room.writer = 'owner';
+    if (body) writeFileSync(abs, body);
     else if (rest === '/sync/file' && request.method === 'DELETE') rmSync(abs, { force: true });
     else if (rest === '/sync/done') return json(uploadDone(room));
     else if (rest === '/sync/keys') return json(await rotate(room, await request.json()));
@@ -107,8 +111,9 @@ export async function ownerHttp(room, request, rest, url) {
 export function uploadDone(room) {
   const names = [...room.uploaded];
   room.uploaded.clear();
-  const t = room.project();
-  if (t && names.length) {
+  // With nobody looking there is no one to tell, and the project is read when someone comes.
+  const t = names.length && (room.taste || room.peers.watched) ? room.project() : null;
+  if (t) {
     if (names.some((n) => n.endsWith('/taste/taste.json'))) t.reload();
     announce(t, names);
   }
@@ -127,9 +132,10 @@ export async function rename(room, name) {
 /** New links for some roles: the old ones stop working, and people on them are let go. */
 async function rotate(room, { roles = [] }) {
   const keys = room.meta('keys');
-  for (const r of roles) if (r !== 'owner' && ROLES.includes(r)) keys[r] = crypto.randomBytes(18).toString('base64url').replace(/[-_]/g, 'x').slice(0, 24);
+  for (const r of roles) if (r !== 'owner' && ROLES.includes(r)) keys[r] = newKey();
   room.setMeta('keys', keys);
   room.peers.letGo(roles);
+  turnScreens(room);
   await index(room);
   return { keys };
 }
@@ -138,10 +144,8 @@ async function destroy(room) {
   room.peers.letGo(ROLES);
   const about = room.meta('about');
   if (about?.room) await room.env.ACCOUNTS?.get(room.env.ACCOUNTS.idFromName('accounts')).index(about.room, { rows: [] });
-  room.sql.exec('DELETE FROM chunks; DELETE FROM files; DELETE FROM meta;');
-  mountDisk(room.repo, [], { load: () => null, write: () => {}, remove: () => {} });
+  await room.store.destroy();
   room.taste = null;
-  room._summary = null;
   room._tokensCss = null;
   return { ok: true };
 }

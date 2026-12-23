@@ -1,3 +1,5 @@
+import { Pace } from './meter.js';
+
 /**
  * The people in a room, over hibernating WebSockets: who is here, where their
  * pointer is, what they selected and what they look at, so everyone can see
@@ -8,6 +10,12 @@
 
 const COLORS = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#6e56cf', '#d6409f'];
 const clean = (s, n = 40) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
+const PEERS = 60; // sockets of people at once in one room
+const HOSTS = 6; // the owner's computers
+const MESSAGE = 32 << 10; // the most one message from a person may weigh
+/** Why a socket is closed for good, or for a while: the canvas reads the code (ui/js/collab/presence.js). */
+export const FAST = 4008;
+export const SPENT = 4009;
 const PIC = /^\/a\/[a-z0-9]{12}\?v=\d+$/;
 const send = (ws, m) => {
   try {
@@ -22,6 +30,12 @@ export class Peers {
     // Ephemeral presence (cursor, viewport, selection) stays in RAM so 60Hz pointer moves
     // do not call ws.serializeAttachment() on every packet; identity persists across hibernation.
     this.live = new Map();
+    this.paces = new Map();
+  }
+
+  /** Whether anyone looks at the project here now. */
+  get watched() {
+    return this.state.getWebSockets('peer').length > 0;
   }
 
   stateOf(ws) {
@@ -38,6 +52,11 @@ export class Peers {
   accept(request, role, user) {
     if (request.headers.get('upgrade') !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
     const host = role === 'owner' && new URL(request.url).searchParams.get('host') === '1';
+    if (host) {
+      // One more computer than fits: the one that has been here longest goes, and connects again if it is alive.
+      const hosts = this.state.getWebSockets('host');
+      for (const old of hosts.slice(0, Math.max(0, hosts.length - HOSTS + 1))) this.shut(old, 1000, 'Too many computers of the owner.');
+    } else if (this.state.getWebSockets('peer').length >= PEERS) return new Response('Too many people are in this project now.', { status: 429, headers: { 'retry-after': '60' } });
     const [client, server] = Object.values(new WebSocketPair());
     const me = { id: crypto.randomUUID().slice(0, 8), role, host, name: '', color: '', pic: null, user: user ? { name: user.name, color: user.color, pic: user.pic } : null };
     this.state.acceptWebSocket(server, [host ? 'host' : 'peer', role]);
@@ -81,14 +100,38 @@ export class Peers {
     this.broadcast({ t: 'peers', peers: this.list(except) }, undefined);
   }
 
+  shut(ws, code, reason) {
+    try {
+      ws.close(code, reason);
+    } catch {}
+  }
+
+  /** A person's message counts for the day, and may come only so fast and so big. */
+  allowed(ws, me, data) {
+    if (me.role === 'owner') return true;
+    let pace = this.paces.get(ws);
+    if (!pace) this.paces.set(ws, (pace = new Pace()));
+    if (!pace.take() || (data.length ?? data.byteLength) > MESSAGE) return void this.shut(ws, FAST, 'Too much at once.');
+    this.room.meter.add({ messages: 1 });
+    if (this.room.meter.over) return void this.rest();
+    return true;
+  }
+
+  /** The links used up their day: everyone but the owner is let go until it ends. */
+  rest() {
+    for (const ws of this.state.getWebSockets('peer')) if (ws.deserializeAttachment()?.role !== 'owner') this.shut(ws, SPENT, 'This project’s links reached what they may use in a day.');
+  }
+
   message(ws, data) {
+    const me = ws.deserializeAttachment();
+    if (!me || (!me.host && !this.allowed(ws, me, data))) return;
     let m;
     try {
       m = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data));
     } catch {
       return;
     }
-    const me = ws.deserializeAttachment();
+    if (!m || typeof m !== 'object') return;
     if (me.host) return this.fromHost(m, ws);
     if (m.t === 'hello') {
       me.name = clean(me.user?.name || m.name) || 'Guest';
@@ -145,18 +188,13 @@ export class Peers {
 
   closed(ws) {
     this.live.delete(ws);
-    try {
-      ws.close(1000, 'bye');
-    } catch {}
+    this.paces.delete(ws);
+    this.shut(ws, 1000, 'bye');
     this.peersChanged(ws);
   }
 
   /** Closes the sockets of links that were turned off. */
   letGo(roles) {
-    for (const role of roles) for (const ws of this.state.getWebSockets(role)) {
-      try {
-        ws.close(4001, 'This link was turned off.');
-      } catch {}
-    }
+    for (const role of roles) for (const ws of this.state.getWebSockets(role)) this.shut(ws, 4001, 'This link was turned off.');
   }
 }

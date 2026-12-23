@@ -141,6 +141,9 @@ export function putQuiet(p, data, mtime = Date.now()) {
 
 export const diskFiles = (prefix) => collectUnder(norm(prefix)).outFiles;
 
+/** The bytes of a file if they are in memory, without reading storage. */
+export const peek = (p) => files.get(norm(p))?.data || null;
+
 const isDir = (p) => dirChildren.has(p);
 function content(p, f) {
   if (f.data) {
@@ -205,9 +208,11 @@ export function writeFileSync(p, data, opts) {
   p = norm(p);
   const enc = typeof opts === 'string' ? opts : opts?.encoding;
   const buf = typeof data === 'string' ? Buffer.from(data, enc || 'utf8') : Buffer.from(data.buffer ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : data);
-  setFile(p, { data: buf, size: buf.length, mtime: Date.now(), ino: ++nextIno });
+  const mtime = Date.now();
+  // Stored first: when that fails, the disk still says what storage holds.
   // Taste writes a temporary file and renames it: only the final name is stored.
-  if (!p.includes('.tmp-')) hooksOf(p).write(p, buf);
+  if (!p.includes('.tmp-')) hooksOf(p).write(p, buf, mtime);
+  setFile(p, { data: buf, size: buf.length, mtime, ino: ++nextIno });
 }
 
 export function appendFileSync(p, data) {
@@ -237,8 +242,8 @@ export function readdirSync(p, opts) {
 export function rmSync(p, opts = {}) {
   p = norm(p);
   if (files.has(p)) {
-    delFile(p);
     hooksOf(p).remove(p);
+    delFile(p);
     return;
   }
   if (!dirChildren.has(p)) {
@@ -248,8 +253,8 @@ export function rmSync(p, opts = {}) {
   const { outFiles, outDirs } = collectUnder(p);
   if (outFiles.length && !opts.recursive) throw fail('ENOTEMPTY', p);
   for (const k of outFiles) {
-    delFile(k);
     hooksOf(k).remove(k);
+    delFile(k);
   }
   for (const d of outDirs) explicitDirs.delete(d);
   for (let i = outDirs.length - 1; i >= 0; i--) pruneDir(outDirs[i]);
@@ -262,10 +267,11 @@ export function renameSync(from, to) {
   to = norm(to);
   if (files.has(from)) {
     const buf = content(from, files.get(from));
-    delFile(from);
+    const mtime = Date.now();
+    hooksOf(to).write(to, buf, mtime);
     if (!from.includes('.tmp-')) hooksOf(from).remove(from);
-    setFile(to, { data: buf, size: buf.length, mtime: Date.now(), ino: ++nextIno });
-    hooksOf(to).write(to, buf);
+    delFile(from);
+    setFile(to, { data: buf, size: buf.length, mtime, ino: ++nextIno });
     return;
   }
   if (!dirChildren.has(from)) throw fail('ENOENT', from);

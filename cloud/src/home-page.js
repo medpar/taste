@@ -53,7 +53,7 @@ function meta(r, list) {
 
 /** The cover: the project's initial, and over it the thumbnail, which leaves if it does not load. */
 const cover = (r) =>
-  `<div class="card-cover"><div class="card-blank" aria-hidden="true">${esc(initials(r.name || 'Untitled').slice(0, 1))}</div>${r.cover ? `<img src="${esc(r.link + r.cover)}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : ''}</div>`;
+  `<div class="card-cover"><div class="card-blank" aria-hidden="true">${esc(initials(r.name || 'Untitled').slice(0, 1))}</div>${r.cover ? `<img src="${esc(r.link + r.cover)}" alt="" loading="lazy" draggable="false" data-cover>` : ''}</div>`;
 
 const search = (r) => esc(`${r.name || 'Untitled'} ${r.owner || ''}`.toLowerCase());
 
@@ -109,7 +109,12 @@ const HEAD = (title) => `<!doctype html><html lang="en"><head><meta charset="utf
  * your projects as cards. The view lives in the address's hash, so the
  * browser's back works, and the layout is remembered, as in Taste.
  */
-const SCRIPT = `<script type="module">
+const script = (nonce) => `<script type="module" nonce="${nonce}">
+for (const img of document.querySelectorAll('[data-cover]')) {
+  const gone = () => img.remove();
+  img.addEventListener('error', gone);
+  if (img.complete && !img.naturalWidth && img.currentSrc) gone();
+}
 const KEY = 'taste.home.view';
 const root = document.querySelector('.relay');
 const title = document.querySelector('.home-head h1');
@@ -154,8 +159,8 @@ filter();
 
 const face = (u) => `<span class="face" style="--c: ${esc(u.color || 'var(--chrome-3)')}; --s: 24px" aria-hidden="true">${u.pic ? `<img src="${esc(u.pic)}" alt="" referrerpolicy="no-referrer">` : esc(initials(u.name || u.email))}</span>`;
 
-/** Signed in: your projects and the ones shared with you, `rows` from home.js. */
-export function dashboard(user, mine, theirs) {
+/** Signed in: your projects and the ones shared with you, `rows` from home.js. `nonce` lets its script run. */
+export function dashboard(user, mine, theirs, nonce) {
   const nav = (id, label, glyph, count) => `<a class="home-nav" href="#${id}"${id === 'yours' ? ' aria-current="page"' : ''}>${svg(glyph)}<span>${label}</span><small>${count || ''}</small></a>`;
   const seg = `<div class="seg" role="group" aria-label="Show as">${[
     ['grid', 'Grid'],
@@ -179,7 +184,7 @@ ${projects('yours', mine, `<h2>No projects here yet</h2><p>Your projects appear 
 ${projects('shared', theirs, '<h2>Nothing shared with you yet</h2><p>When someone invites your email to a project, it appears here.</p>')}
 </main>
 </div>
-${SCRIPT}
+${script(nonce)}
 </body></html>`;
 }
 

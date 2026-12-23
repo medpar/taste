@@ -18,3 +18,10 @@ export function denied(role, route) {
 }
 
 export const ROLES = ['owner', 'edit', 'comment'];
+
+/**
+ * What the screens' own address serves, on a relay that has one (SCREENS_HOST):
+ * a screen and the files it loads. The key in it opens nothing else, so a
+ * script in a screen holds no key to the project it is in, or to any other.
+ */
+export const forScreens = (rest) => !/^\/(?:$|api\/|sync\/|ws$|play$|attachment\/|shot\/)/.test(rest);

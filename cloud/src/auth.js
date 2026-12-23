@@ -1,4 +1,5 @@
 import { accessEmail, accessReady } from './access.js';
+import { missed } from './guard.js';
 
 /**
  * Signing in. /auth is the one path Cloudflare Access guards: past it, the
@@ -46,6 +47,8 @@ export async function userOf(request, env) {
   const hit = seen.get(token);
   if (hit && Date.now() - hit.at < 60e3) return hit.user;
   const user = await accounts(env).session(token);
+  // A session that does not exist, over and over with another token, is someone guessing.
+  if (!user) await missed(request, env);
   if (seen.size > 1000) seen.clear();
   seen.set(token, { user, at: Date.now() });
   return user;
@@ -58,6 +61,13 @@ const loopback = (to) => {
   } catch {
     return null;
   }
+};
+
+/** A path of this relay to go back to, whatever `to` says: `//site` and `/\\site` would leave it. */
+const local = (to, url) => {
+  if (!to.startsWith('/') || !URL.canParse(to, url.origin)) return '/';
+  const u = new URL(to, url.origin);
+  return u.origin === url.origin ? u.pathname + u.search + u.hash : '/';
 };
 
 const cookie = (token, url, age = 180 * 86400) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}`;
@@ -81,8 +91,7 @@ export async function signIn(request, env, url) {
     back.searchParams.set('state', url.searchParams.get('state') || '');
     return Response.redirect(back.toString(), 302);
   }
-  const path = to.startsWith('/') && !to.startsWith('//') ? to : '/';
-  return new Response(null, { status: 302, headers: { location: path, 'set-cookie': cookie(token, url), 'cache-control': 'no-store' } });
+  return new Response(null, { status: 302, headers: { location: local(to, url), 'set-cookie': cookie(token, url), 'cache-control': 'no-store' } });
 }
 
 /**

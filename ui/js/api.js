@@ -78,14 +78,40 @@ export function load() {
 }
 
 let timer = null;
+let loadedAt = 0;
+// On a shared copy each load is a request to the relay, which has a daily limit:
+// the first change shows at once, and a burst of them (an agent writing) once a second.
+const GAP = CLOUD ? 1000 : 0;
 const reload = () => {
   clearTimeout(timer);
+  const wait = Math.max(60, loadedAt + GAP - Date.now());
   // A drag in progress holds the items it moves; wait for it to end.
-  timer = setTimeout(() => (S.busy ? reload() : load().catch(() => {})), S.busy ? 200 : 60);
+  timer = setTimeout(() => (S.busy ? reload() : ((loadedAt = Date.now()), load().catch(() => {}))), S.busy ? 200 : wait);
 };
+
+/**
+ * A shared copy in a tab nobody looks at waits: what changed meanwhile is
+ * gathered in one change, for when the tab is seen again.
+ */
+let missed = null;
+function later(m) {
+  if (!CLOUD || !document.hidden || m.type !== 'change') return false;
+  const all = m.frames === 'all' || missed?.frames === 'all';
+  const frames = all ? 'all' : [...new Set([...(missed?.frames || []), ...(m.frames || [])])];
+  missed = { type: 'change', tokens: m.tokens || missed?.tokens, ...(all || frames.length ? { frames } : {}) };
+  return true;
+}
+if (CLOUD)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !missed) return;
+    const m = missed;
+    missed = null;
+    heard(m);
+  });
 
 /** What the canvas hears: a file changed, an agent works, a thumbnail is ready. */
 function heard(m) {
+  if (later(m)) return;
   if (m.type === 'change') {
     reload();
     if (m.frames) emit('frames', m.frames);

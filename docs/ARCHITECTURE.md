@@ -193,6 +193,15 @@ outside the project: the relay's address and key in `~/.taste/cloud.json`,
 each project's room and keys in `~/.taste/shares.json`, both readable only by
 the user.
 
+The relay has to fit in Cloudflare's free plan, whose daily limits count every
+request and every row, for the whole account. An object sleeps when nobody
+talks to it and starts from nothing when it wakes, so its constructor reads
+nothing, and what waking needs (the list of files, `/api/state`, the front
+page's summary) is kept made in a few rows (`cloud/src/store.js`). Triggers
+drop those rows when a file changes, whichever version of the code wrote it:
+the files are the truth, and the rest can always be made again. A canvas alone
+sends only pings, which the object answers asleep, and a hidden one leaves.
+
 ## Security
 
 The server binds to 127.0.0.1. Requests that change anything must come from
@@ -209,6 +218,14 @@ its frames load with the same session: the proxy adds the cookies to what pages
 of this machine read, never to a form or to another site, and never passes them
 to the page. It answers only under its own address, so another site cannot
 point a name at it.
+
+On the relay, the Worker turns requests away before they wake an object:
+too many from one address, links refused a moment ago, changes asked by
+another site (`cloud/src/guard.js`). A project's links share a daily allowance
+(`cloud/src/meter.js`), so one that leaks cannot use up the account; the
+owner's Taste is not counted. With `SCREENS_HOST`, screens load from an address
+of their own, with a key that opens only them, as drafts do here; without it, a
+script in a screen runs on the canvas's origin.
 
 ## What Taste does not do
 

@@ -269,10 +269,35 @@ routes = [{ pattern = "taste.example.com", custom_domain = true }]
 ```
 
 Then point the Access application at the new host, and Taste at the new
-address in Settings. Whatever you choose, the relay sends its pages with
-headers that keep other sites from framing them, answers only over HTTPS on a
-custom domain, limits how often one address may sign in, share or call it,
-and lets only Taste's own token read or change an account.
+address in Settings.
+
+Screens hold scripts, and anyone with an edit link can write one. Give screens
+an address of their own, and a script in one cannot read the canvas, the
+project or the session of whoever opens it. Add a second host on the same
+domain and name it in `SCREENS_HOST`:
+
+```toml
+routes = [
+  { pattern = "taste.example.com", custom_domain = true },
+  { pattern = "taste-screens.example.com", custom_domain = true },
+]
+vars = { SCREENS_HOST = "taste-screens.example.com" }
+```
+
+Whatever you choose, the relay sends its pages with headers that keep other
+sites from framing them, answers only over HTTPS on a custom domain, limits
+how often one address may sign in, share, connect or change something, refuses
+changes asked by other sites, and lets only Taste's own token read or change
+an account.
+
+### Daily limits
+
+Cloudflare's free plan has daily limits for the whole account. The people on a
+project's links share a daily allowance, so one link in the wrong hands cannot
+use them up. If a project reaches it, its links rest until 00:00 UTC and say
+so; your own Taste keeps syncing. The relay's
+[README](https://github.com/medpar/taste/tree/main/cloud#staying-inside-the-free-plan)
+says how to change it, and which rule to add in Cloudflare to slow a flood down.
 
 ### What the relay keeps
 

@@ -21,8 +21,23 @@ let layer = null;
 let stage = null;
 let drawRaf = 0;
 let connectedOnce = false;
+let beat = 0;
+let heard = 0;
+let steady = 0;
+let away = 0;
+let asleep = false;
+
+// The room answers a ping without waking up, so an open canvas costs the relay
+// nothing while nobody moves, and no proxy on the way closes it for being quiet.
+const PING = 25000;
+const LOST = 40000; // no word for this long: the socket is dead, whatever it says
+const AWAY = 120000; // a tab hidden for this long leaves the room until it is looked at again
+const STEADY = 30000; // a connection that lasted this long was a good one
+const SPENT = 4009; // the links used up their day (cloud/src/peers.js)
 
 const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+/** Where you are and what you picked matter only while someone else is here. */
+const tell = (m) => P.peers.size && send(m);
 const throttle = (fn, ms) => {
   let last = 0;
   let timer = 0;
@@ -66,6 +81,8 @@ export function joinRoom(where, handle = null) {
 export function leaveRoom() {
   const active = !!(ws || url || P.peers.size || P.live || P.following);
   clearTimeout(again);
+  clearTimeout(away);
+  asleep = false;
   url = null;
   connectedOnce = false;
   const old = ws;
@@ -79,21 +96,43 @@ export function leaveRoom() {
   emit('peers');
 }
 
+/** Keeps the socket awake, and gives up on one that stopped answering. */
+function pulse(sock) {
+  clearInterval(beat);
+  heard = Date.now();
+  beat = setInterval(() => {
+    if (ws !== sock) return clearInterval(beat);
+    if (Date.now() - heard > LOST) return drop(sock);
+    if (sock.readyState === 1) sock.send('ping');
+  }, PING);
+}
+
+/** Lets go of a socket without waiting for its goodbye, which a dead one never says. */
+function drop(sock, code = 0) {
+  sock.close();
+  if (ws === sock) sock.onclose({ code, reason: '' });
+}
+
 function dial() {
-  if (!url) return;
+  clearTimeout(again);
+  if (!url || ws) return;
+  if (document.hidden && connectedOnce) return void (asleep = true);
+  asleep = false;
   const sock = new WebSocket(url);
   ws = sock;
   sock.onopen = () => {
-    retry = 0;
+    clearTimeout(steady);
+    steady = setTimeout(() => ws === sock && (retry = 0), STEADY);
+    pulse(sock);
     P.live = true;
     // Reload on reconnects (not initial boot, which already fetched /api/state).
     if (connectedOnce) onEvent?.({ type: 'change' });
     connectedOnce = true;
     hello();
-    tellView();
-    send({ t: 'sel', page: S.page, sel: S.sel });
   };
   sock.onmessage = (e) => {
+    heard = Date.now();
+    if (e.data === 'pong') return;
     let m;
     try {
       m = JSON.parse(e.data);
@@ -105,11 +144,16 @@ function dial() {
       P.id = m.id;
       P.peers = new Map(m.peers.map((p) => [p.id, p]));
       if (onEvent) onEvent({ type: 'working', ids: m.working || [] });
+      show();
     } else if (m.t === 'peers') {
       const old = P.peers;
-      P.peers = new Map(m.peers.filter((p) => p.id !== P.id).map((p) => [p.id, { ...old.get(p.id), ...p }]));
+      // A room that slept forgot where everyone was (`page` is null): what we last heard still holds.
+      const merge = (was, p) => (was && p.page == null ? { ...p, page: was.page, x: was.x, y: was.y, sel: was.sel, view: was.view } : { ...was, ...p });
+      P.peers = new Map(m.peers.filter((p) => p.id !== P.id).map((p) => [p.id, merge(old.get(p.id), p)]));
       for (const p of P.peers.values()) if (!old.has(p.id) && p.name) toast(`${p.name} joined`);
       if (P.following && !P.peers.has(P.following)) follow(null);
+      // Someone who just came does not know yet where you are.
+      if ([...P.peers.keys()].some((id) => !old.has(id))) show();
     } else {
       const p = P.peers.get(m.id);
       if (!p) return;
@@ -126,18 +170,47 @@ function dial() {
   sock.onclose = (e) => {
     if (ws !== sock) return;
     ws = null;
+    clearInterval(beat);
+    clearTimeout(steady);
     P.live = false;
     P.peers.clear();
     draw();
     emit('peers');
     if (e.code === 4001) return toast(e.reason || 'This link was turned off.', { error: true });
-    again = setTimeout(dial, Math.min(30000, 1000 * 2 ** Math.min(retry++, 5)));
+    if (e.code === SPENT) {
+      toast(e.reason || 'This project’s links reached what they may use in a day.', { error: true });
+      return void (again = setTimeout(dial, 15 * 60000));
+    }
+    if (asleep) return;
+    // Later each time, and never all at once: many canvases lose a relay together.
+    again = setTimeout(dial, Math.min(60000, 1000 * 2 ** Math.min(retry++, 6)) * (0.75 + Math.random() / 2));
   };
 }
 
+/** A tab nobody looks at leaves the room after a while, and is back the moment it is seen. */
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(away);
+  if (document.hidden) {
+    if (ws) away = setTimeout(() => ws && ((asleep = true), drop(ws)), AWAY);
+  } else if (asleep) dial();
+  // Back from a sleeping laptop: a socket that says nothing within seconds is gone.
+  else if (ws?.readyState === 1 && Date.now() - heard > PING) {
+    const sock = ws;
+    const since = Date.now();
+    sock.send('ping');
+    setTimeout(() => ws === sock && heard < since && drop(sock), 5000);
+  }
+});
+
+/** Your view and selection, for the others here. */
+function show() {
+  tellView();
+  tell({ t: 'sel', page: S.page, sel: S.sel });
+}
+
 export const hello = () => send({ t: 'hello', ...me() });
-const tellView = throttle(() => send({ t: 'view', view: { page: S.page, ...viewRect() } }), 150);
-const tellMove = throttle((x, y) => send({ t: 'move', page: S.page, x, y }), 50);
+const tellView = throttle(() => tell({ t: 'view', view: { page: S.page, ...viewRect() } }), 150);
+const tellMove = throttle((x, y) => tell({ t: 'move', page: S.page, x, y }), 50);
 
 /** Follows someone's view until you move the camera yourself; null stops. */
 export function follow(id) {
@@ -241,11 +314,11 @@ export function initPresence(stageEl) {
   layer = h('div.peers', { 'aria-hidden': 'true' });
   stage.append(layer);
   stage.addEventListener('pointermove', (e) => {
-    if (!P.live) return;
+    if (!P.live || !P.peers.size) return;
     const w = toWorld(e.clientX, e.clientY);
     tellMove(Math.round(w.x), Math.round(w.y));
   });
-  stage.addEventListener('pointerleave', () => P.live && send({ t: 'gone' }));
+  stage.addEventListener('pointerleave', () => P.live && tell({ t: 'gone' }));
   // Moving the camera yourself stops following.
   for (const ev of ['wheel', 'pointerdown']) stage.addEventListener(ev, (e) => P.following && !e.target.closest('.follow-note') && follow(null), { passive: true });
   addEventListener('keydown', (e) => e.key === 'Escape' && P.following && follow(null));
@@ -257,5 +330,5 @@ export function initPresence(stageEl) {
     draw();
     if (P.live) tellView();
   });
-  on('sel page', () => P.live && send({ t: 'sel', page: S.page, sel: S.sel }));
+  on('sel page', () => P.live && tell({ t: 'sel', page: S.page, sel: S.sel }));
 }

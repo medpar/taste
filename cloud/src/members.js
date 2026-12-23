@@ -6,6 +6,7 @@
  * person sees the project under Shared with you.
  */
 
+import crypto from 'node:crypto';
 import { sendInvite } from './invite.js';
 
 const ROLES = new Set(['edit', 'comment']);
@@ -34,6 +35,22 @@ export function gate(room, request, role) {
   return mine ? { role: mine, user } : { need: 'invite', email: user.email };
 }
 
+/** A key for a link, or for the room's screens. */
+export const newKey = () => crypto.randomBytes(24).toString('base64url').replace(/[-_]/g, 'x').slice(0, 24);
+
+/** The key of the room's screens on their own address: it shows them, and nothing else. */
+export function screensKey(room) {
+  let key = room.meta('screens');
+  if (!key) room.setMeta('screens', (key = newKey()));
+  return key;
+}
+
+/** After someone lost their access: what their browser still holds stops showing screens. */
+export function turnScreens(room) {
+  if (room.meta('screens')) room.setMeta('screens', newKey());
+  room.peers.broadcast({ type: 'change' });
+}
+
 /** The room's settings and its people, with the names of those who signed in. */
 export async function accessView(room) {
   const a = accessOf(room);
@@ -49,6 +66,7 @@ export async function accessView(room) {
  */
 export async function setAccess(room, b = {}, origin = '') {
   const a = accessOf(room);
+  const before = JSON.stringify([a.mode, Object.keys(a.members)]);
   const fresh = [];
   if (b.mode === 'link' || b.mode === 'invited') a.mode = b.mode;
   for (const m of Array.isArray(b.add) ? b.add.slice(0, 100) : []) {
@@ -59,6 +77,8 @@ export async function setAccess(room, b = {}, origin = '') {
   }
   for (const e of Array.isArray(b.remove) ? b.remove : []) delete a.members[String(e).toLowerCase()];
   room.setMeta('access', a);
+  const [mode, had] = JSON.parse(before);
+  if ((a.mode === 'invited' && mode !== 'invited') || had.some((e) => !a.members[e])) turnScreens(room);
   await index(room);
   const view = await accessView(room);
   const about = room.meta('about') || {};
