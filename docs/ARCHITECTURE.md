@@ -116,8 +116,20 @@ the canvas stops the agents it started; a server with one at work stays up.
 ## Live screens and sync
 
 A live screen is a route of the running app. `taste sync` captures each one
-again and compares a signature of its DOM with the last run, so "what changed
-since I ported the design" is a list, not a hunt. `taste fork` turns a live
+again and compares it with the last run element by element, so "what changed
+since I ported the design" is a list, not a hunt. A screen that differs is
+loaded once more: what differs between those two loads moves by itself, and is
+left out of the comparison from then on (`src/server/live.js`).
+
+Screens of a deployed site keep themselves current while a canvas is open
+(`src/server/follow.js`). Once a minute Taste reads one page of each site and
+compares the names of the scripts and styles it loads, which a deploy changes.
+When they do, every screen of the site is captured again and the frames on
+show load again; otherwise a screen is captured again every quarter of an
+hour. An app on this computer is left alone unless its source says
+`"auto": true`. A screen that asks for a sign-in keeps its last good picture.
+
+`taste fork` turns a live
 screen into an HTML draft that keeps the app's class names, with the app's
 CSS captured once into `taste/styles/<source>.css`.
 
@@ -192,7 +204,11 @@ start an agent (`src/server/origins.js`). It is a port and not another host
 name because browsers put another site in a process of its own, and each step
 of a zoom would wait for it. The canvas also refuses to be framed by a draft. Files are served only from inside the project, never dotfiles and
 never source code. Live proxies listen on loopback and forward to the one
-origin named in `taste.json`.
+origin named in `taste.json`. When you signed in to that app for its captures,
+its frames load with the same session: the proxy adds the cookies to what pages
+of this machine read, never to a form or to another site, and never passes them
+to the page. It answers only under its own address, so another site cannot
+point a name at it.
 
 ## What Taste does not do
 

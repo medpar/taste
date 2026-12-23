@@ -7,6 +7,7 @@ export const S = {
   comments: [],
   sources: {},
   chrome: true,
+  live: null, // the live screens: {syncing, checkedAt, signingIn} (panels/live.js)
   page: null, // slug of the page on screen
   tool: 'select', // select | frame | comment | note | hand
   sel: [], // selected item ids

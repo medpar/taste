@@ -59,7 +59,7 @@ export async function sync(project, { page } = {}) {
   const { results } = await withServer(project, (url) => call(url, 'POST', '/api/sync', page ? { page } : {}));
   if (!results.length) return 'No live screens to sync. Add one with `taste add live <page> <route>`.';
   const by = (s) => results.filter((r) => r.status === s);
-  const lines = [`${results.length} live screens: ${by('changed').length} changed, ${by('new').length} new, ${by('same').length} unchanged${by('error').length ? `, ${by('error').length} failed` : ''}`];
+  const lines = [`${results.length} live screens: ${by('changed').length} changed, ${by('new').length} new, ${by('same').length} unchanged${by('sign-in').length ? `, ${by('sign-in').length} need a sign-in` : ''}${by('error').length ? `, ${by('error').length} failed` : ''}`];
   for (const r of results) if (r.status !== 'same') lines.push(`  ${r.status.padEnd(8)} ${r.id}${r.error ? `  ${r.error}` : ''}`);
   return lines.join('\n');
 }

@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { launch } from '../core/chrome.js';
+import { signInWindow } from '../core/signins.js';
 import { TasteError } from '../core/util.js';
 import { background, running } from '../server/daemon.js';
 import { startServer } from '../server/index.js';
@@ -61,15 +62,35 @@ export async function serve(project, flags) {
   await new Promise(() => {});
 }
 
-/** Opens a visible Chrome on Taste's own profile, so a sign-in there is reused by captures. */
-export async function login(url) {
+/** The answer comes when the window closes, however long that is; `fetch` gives up after five minutes. */
+const askSignIn = (canvas, url) =>
+  new Promise((resolve, reject) => {
+    const req = http.request(`${canvas}/api/signin`, { method: 'POST', headers: { 'content-type': 'application/json' } }, async (res) => {
+      let text = '';
+      for await (const c of res) text += c;
+      try {
+        const body = JSON.parse(text);
+        res.statusCode < 400 ? resolve(body) : reject(new TasteError(body.error || text));
+      } catch {
+        reject(new TasteError(text || `The canvas answered ${res.statusCode}.`));
+      }
+    });
+    req.on('error', reject);
+    req.end(JSON.stringify({ url }));
+  });
+
+/** `taste login`: a visible Chrome on Taste's own profile, so a sign-in there is reused by captures. A canvas that is open does it itself, since the profile is with its Chrome. */
+export async function login(url, root) {
   if (!url) throw new TasteError('Usage: taste login <url of the app to sign in to>');
-  const browser = await launch({ headless: false });
-  const page = await browser.newPage();
-  await page.goto(url, { settle: 0, timeout: 8000 }).catch(() => {});
-  console.log('Sign in in the Chrome window that opened, then close it. Live screens will be captured with that session.');
-  await new Promise((r) => browser.process.on('exit', r));
-  return 'Session saved.';
+  const at = URL.canParse(url) ? new URL(url) : new URL(`https://${url}`);
+  console.log(`Sign in to ${at.host} in the Chrome window that opens, then close it. Live screens are captured with that session.`);
+  const canvas = root && (await running(fs.realpathSync(root)));
+  if (!canvas) {
+    await signInWindow(at.href);
+    return 'Session saved.';
+  }
+  const r = await askSignIn(canvas, at.href);
+  return r.results.length ? `Session saved. ${r.results.length} screens captured again.` : 'Session saved.';
 }
 
 /** `taste open` outside a project: the Mac app, which opens on your designs, or the dashboard in a browser. */

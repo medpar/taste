@@ -1,34 +1,65 @@
 import { sha1 } from './util.js';
 
 /**
- * What a page looks like and says, reduced to a hash. Two captures with the
- * same hash are the same screen. Besides the tree and the text it takes each
- * element's box and the styles people see, so a change made only in CSS (a
+ * What a page looks like and says, element by element: `{place: mark}`, where
+ * the place is the element's path in the tree and the mark a short hash of its
+ * own text, its box inside its parent and the styles people see. Two captures
+ * with the same marks are the same screen, and a change made only in CSS (a
  * gap, a colour, a size) counts as a change too.
  */
-const SIGNATURE = `(() => {
-  const SEEN = ['color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily', 'letterSpacing', 'lineHeight', 'fontVariantNumeric', 'borderRadius', 'borderTopColor', 'borderTopWidth', 'boxShadow', 'opacity', 'textTransform'];
-  const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META)$/;
-  const parts = [];
-  const walk = (el, depth) => {
-    if (depth > 40 || !el || SKIP.test(el.tagName)) return;
-    const cls = typeof el.className === 'string' ? el.className : '';
-    let s = '<' + el.tagName + (cls ? '.' + cls : '');
+const MARKS = `(() => {
+  const SEEN = ['color', 'backgroundColor', 'backgroundImage', 'fontSize', 'fontWeight', 'fontFamily', 'letterSpacing', 'lineHeight', 'fontVariantNumeric', 'borderRadius', 'borderTopColor', 'borderTopWidth', 'boxShadow', 'opacity', 'textTransform'];
+  const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|NEXT-ROUTE-ANNOUNCER)$/;
+  const hash = (s) => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+  const out = {};
+  const walk = (el, place, box, depth) => {
+    const r = el.getBoundingClientRect();
+    let s = el.tagName;
+    for (const n of el.childNodes) if (n.nodeType === 3) s += n.data.trim() + '|';
     // An element still animating (a spinner, a pulse) looks different at every capture: only its place in the tree counts.
     if (!el.getAnimations().length) {
-      const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
-      s += ' ' + Math.round(r.x) + ',' + Math.round(r.y + scrollY) + ',' + Math.round(r.width) + ',' + Math.round(r.height) + ' ' + SEEN.map((k) => cs[k]).join('|');
+      s += [r.x - box.x, r.y - box.y, r.width, r.height].map(Math.round) + ' ' + SEEN.map((k) => cs[k]).join('|');
+      if (el.tagName === 'IMG') s += el.currentSrc.split('?')[0];
     }
-    parts.push(s + '>');
-    for (const c of el.children) walk(c, depth + 1);
+    out[place] = hash(s);
+    if (depth > 40) return;
+    let i = 0;
+    for (const c of el.children) if (!SKIP.test(c.tagName) && !c.hasAttribute('data-taste')) walk(c, place + '.' + (i++).toString(36), r, depth + 1);
   };
-  walk(document.body, 0);
-  return parts.join('') + '\\n' + (document.body.innerText || '');
+  walk(document.body, '', { x: 0, y: 0 }, 0);
+  return out;
 })()`;
 
-export const SIG = '2:'; // the version of the signature; a hash from another version is not compared
-export const signature = async (page) => SIG + sha1(await page.eval(SIGNATURE));
+export const marks = (page) => page.eval(MARKS);
+
+/** The marks as one hash. Its prefix is the version of the marks; a hash from another version is not compared. */
+export const SIG = '3:';
+export const signature = (m) => SIG + sha1(Object.entries(m).sort(([a], [b]) => (a < b ? -1 : 1)).join('\n'));
+
+/** The places two captures differ in. */
+export function differences(a, b) {
+  const out = [];
+  for (const k of Object.keys(a)) if (a[k] !== b[k]) out.push(k);
+  for (const k of Object.keys(b)) if (!(k in a)) out.push(k);
+  return out;
+}
+
+/**
+ * What moves by itself, from two loads of one page: the places that differ,
+ * and `<place>.*` for an element whose children come and go.
+ */
+export const moves = (a, b) => [...new Set(differences(a, b).map((p) => (p in a && p in b ? p : `${p.slice(0, p.lastIndexOf('.'))}.*`)))];
+
+/** The places that are not among those `moving` names. */
+export function settled(places, moving) {
+  const set = new Set(moving);
+  const inside = (p) => {
+    for (let i = p.lastIndexOf('.'); i >= 0; i = i ? p.lastIndexOf('.', i - 1) : -1) if (set.has(`${p.slice(0, i)}.*`)) return true;
+    return false;
+  };
+  return places.filter((p) => !set.has(p) && !inside(p));
+}
 
 /**
  * Serialises the rendered page into static HTML and CSS: scripts dropped,

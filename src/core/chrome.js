@@ -13,6 +13,25 @@ const FINISH = `(() => {
   return 1;
 })()`;
 
+/** Requests a page looks finished without: links fetched ahead (frameworks send those as 'Other'), beacons, streams. */
+const NOT_THE_PAGE = /^(Other|Prefetch|Ping|EventSource|Manifest|CSPViolationReport)$/;
+
+/** Scrolls through the page once, so its lazy pictures load and what appears on scroll has appeared. */
+const REVEAL = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const el of document.querySelectorAll('img[loading=lazy], iframe[loading=lazy]')) el.loading = 'eager';
+  const root = document.scrollingElement;
+  if (root && root.scrollHeight > innerHeight + 4) {
+    const end = Math.min(root.scrollHeight, 30000);
+    for (let y = innerHeight / 2; y < end; y += innerHeight / 2) { scrollTo({ top: y, behavior: 'instant' }); await wait(30); }
+    scrollTo({ top: 0, behavior: 'instant' });
+  }
+  const late = [...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => (i.onload = i.onerror = r)));
+  await Promise.race([Promise.all(late), wait(4000)]);
+  await wait(250);
+  return 1;
+})()`;
+
 /**
  * A small Chrome DevTools Protocol client. It drives the Chrome that is
  * already installed, over Node's built-in WebSocket, so screenshots cost no
@@ -49,7 +68,7 @@ process.on('exit', () => {
   for (const proc of started) proc.kill(proc.asked ? 'SIGKILL' : 'SIGTERM');
 });
 
-function start(bin, dir, headless) {
+function start(bin, dir, headless, url = 'about:blank') {
   mkdirp(dir);
   const args = [
     headless ? '--headless=new' : '',
@@ -65,7 +84,7 @@ function start(bin, dir, headless) {
     '--disable-sync',
     '--disable-extensions',
     '--disable-features=Translate,MediaRouter',
-    'about:blank',
+    url,
   ].filter(Boolean);
   const proc = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe', ...(headless ? ['pipe', 'pipe'] : [])] });
   for (const pipe of proc.stdio.slice(3)) pipe.on('error', () => {});
@@ -116,9 +135,10 @@ function profileBusy(dir) {
 /**
  * Launches Chrome. The profile in ~/.taste/chrome is kept between runs, so a
  * site the person signed in to once (`taste login`) stays signed in. When that
- * profile is busy, a throwaway one is used.
+ * profile is busy, a throwaway one is used, and `scratch` is true. `url` is the
+ * page a visible one opens on.
  */
-export async function launch({ headless = true } = {}) {
+export async function launch({ headless = true, url } = {}) {
   const bin = findChrome();
   if (!bin) throw new TasteError('No Chrome-based browser found. Install Google Chrome, or set TASTE_CHROME to a Chromium binary.');
   const profileDir = path.join(HOME, 'chrome');
@@ -128,18 +148,18 @@ export async function launch({ headless = true } = {}) {
   let wsUrl;
   if (profileBusy(profileDir)) {
     scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-chrome-'));
-    ({ proc, ready } = start(bin, scratch, headless));
+    ({ proc, ready } = start(bin, scratch, headless, url));
     wsUrl = await ready.catch(() => {
       throw new TasteError('Chrome exited as soon as it started.');
     });
   } else {
-    ({ proc, ready } = start(bin, profileDir, headless));
+    ({ proc, ready } = start(bin, profileDir, headless, url));
     try {
       wsUrl = await ready;
     } catch (e) {
       if (e.message !== 'profile-busy') throw e;
       scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-chrome-'));
-      ({ proc, ready } = start(bin, scratch, headless));
+      ({ proc, ready } = start(bin, scratch, headless, url));
       wsUrl = await ready.catch(() => {
         throw new TasteError('Chrome exited as soon as it started.');
       });
@@ -177,7 +197,7 @@ export async function launch({ headless = true } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const s = (m, p) => send(m, p, sessionId);
-    await Promise.all([s('Page.enable'), s('Runtime.enable'), s('Page.setLifecycleEventsEnabled', { enabled: true })]);
+    await Promise.all([s('Page.enable'), s('Runtime.enable'), s('Network.enable'), s('Page.setLifecycleEventsEnabled', { enabled: true })]);
     const size = { width, height };
     const setSize = (w, h) => {
       Object.assign(size, { width: w, height: h });
@@ -189,36 +209,55 @@ export async function launch({ headless = true } = {}) {
       setSize,
       /** Emulates the light or dark system appearance. */
       colorScheme: (value) => s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
-      /** Navigates and waits until `waitFor` ('networkIdle' or 'load'), then `settle` ms. */
+      /**
+       * Navigates and waits until the page has loaded and, for `waitFor` 'networkIdle', its network has been
+       * quiet for half a second; then `settle` ms. A page that sends itself elsewhere (an app that asks for a
+       * sign-in) is followed. Chrome has an event for a quiet network, but on some loads it never comes, so
+       * the requests are counted here; one open for over 4 seconds (a stream, a poll) is not waited for.
+       */
       async goto(url, { settle = 250, timeout = 20000, waitFor = 'networkIdle' } = {}) {
         let loaderId = null;
-        let done;
-        const idle = new Promise((r) => (done = r));
-        const seen = [];
-        const check = () => loaderId && seen.some((e) => e.loaderId === loaderId && e.name === waitFor) && done(true);
-        const l = (m) => {
-          if (m.sessionId !== sessionId || m.method !== 'Page.lifecycleEvent') return;
-          seen.push(m.params);
-          check();
+        const loaded = new Set(); // loaders whose page has loaded
+        const open = new Map(); // requestId -> when it started
+        let lastNet = 0;
+        const l = ({ sessionId: from, method, params }) => {
+          if (from !== sessionId) return;
+          if (method === 'Page.lifecycleEvent') params.name === 'load' && loaded.add(params.loaderId);
+          else if (method === 'Page.frameNavigated') !params.frame.parentId && loaderId && (loaderId = params.frame.loaderId);
+          else if (method === 'Network.requestWillBeSent') NOT_THE_PAGE.test(params.type) || (open.set(params.requestId, Date.now()), (lastNet = Date.now()));
+          else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') open.delete(params.requestId) && (lastNet = Date.now());
         };
         listeners.add(l);
+        const waiting = () => {
+          for (const at of open.values()) if (Date.now() - at < 4000) return true;
+          return Date.now() - lastNet < 500;
+        };
         try {
           const nav = await s('Page.navigate', { url });
           if (nav.errorText) throw new TasteError(`Could not open ${url}: ${nav.errorText}`);
           loaderId = nav.loaderId;
-          check();
-          const timer = setTimeout(() => done(false), timeout);
-          await idle;
-          clearTimeout(timer);
+          // The same page at another #hash loads nothing.
+          for (let hop = 0, shown = null; hop < 4 && loaderId && shown !== loaderId; hop++) {
+            const until = Date.now() + timeout;
+            while (Date.now() < until && !(loaded.has(loaderId) && (waitFor === 'load' || !waiting()))) await sleep(waitFor === 'load' ? 8 : 40);
+            shown = loaderId;
+            await page.eval('document.fonts ? document.fonts.ready.then(() => 1) : 1').catch(() => {});
+            if (settle) await sleep(settle);
+            else await page.eval('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))').catch(() => {});
+          }
         } finally {
           listeners.delete(l);
         }
-        await page.eval('document.fonts ? document.fonts.ready.then(() => 1) : 1').catch(() => {});
-        if (settle) await sleep(settle);
-        else await page.eval('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))').catch(() => {});
         // Entrance animations end where the design is: a capture shows that, not a frame halfway through.
         await page.eval(FINISH).catch(() => {});
       },
+      /** Brings in what a page only loads or shows once it is scrolled to, then goes back to the top. */
+      async reveal() {
+        await page.eval(REVEAL).catch(() => {});
+        await page.eval(FINISH).catch(() => {});
+      },
+      /** The cookies Chrome would send to `url`. */
+      cookies: async (url) => (await s('Network.getCookies', { urls: [url] })).cookies,
       async eval(expression) {
         const r = await s('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
         if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -254,6 +293,9 @@ export async function launch({ headless = true } = {}) {
   return {
     newPage,
     process: proc,
+    scratch: !!scratch,
+    /** The addresses of the open tabs. */
+    tabs: async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page').map((t) => t.url),
     async close() {
       const gone = new Promise((resolve) => (proc.exitCode !== null || proc.signalCode ? resolve() : proc.once('exit', resolve)));
       await send('Browser.close').catch(() => {});

@@ -13,6 +13,30 @@ taste add live app /orders --width 390    # a phone width
 taste discover                            # every Next.js route at once
 ```
 
+## Screens that keep themselves current
+
+Point a live screen at your deployed site and it follows production while the
+canvas is open. Taste looks at the site once a minute, and after a deploy it
+captures every screen again, reloads the ones you are looking at and marks
+those that changed. Between deploys each screen is captured again every 15
+minutes, for content that changes on its own.
+
+```json
+{
+  "sources": {
+    "site": { "url": "https://example.com", "hide": ".cookie-banner" },
+    "app": { "url": "http://localhost:3000", "start": "npm run dev" }
+  }
+}
+```
+
+An app on your own computer changes with every save, so its screens wait for
+you to sync. Set `"auto"` to `true` or `false` in a source to choose for
+yourself. `hide` takes CSS selectors for what the screens should leave out,
+such as a cookie notice.
+
+The heading of **Live app** says when the screens were last checked.
+
 ## Sync
 
 ```bash
@@ -22,7 +46,8 @@ taste sync
 Sync captures every live screen again and flags the ones that look
 different from the last capture, on the canvas and in the output. It
 compares the page's structure, text, boxes and visible styles, so a change
-made only in CSS counts, while a spinner that is still turning does not. The
+made only in CSS counts, while a spinner that is still turning, or a quote
+picked at random, does not. The
 **Sync** button in the toolbar does the same, and <kbd>⇧S</kbd> too.
 
 Pages made only of live screens sit apart from your designs, under **Live
@@ -41,9 +66,16 @@ your agent to, and port it back to your code when you are happy.
 
 ## Apps behind a sign-in
 
+When an app asks for a sign-in, its screens keep the last picture they had and
+**Live app** shows the app with a **Sign in** button. It opens a Chrome window:
+sign in, choose the workspace you want to see, and close the window. Every
+screen of that app is captured again with your session. To sign in before
+there is a screen, or as someone else, use the menu of a live screen or run:
+
 ```bash
-taste login http://localhost:3000
+taste login https://app.example.com
 ```
 
-This opens a browser window where you sign in once. Taste keeps that
-browser profile on your machine for its captures.
+The session stays in a browser profile on your machine that only Taste uses.
+Live screens on the canvas load with it too, to look at: what you submit in one
+is sent without it.

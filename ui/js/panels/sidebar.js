@@ -8,7 +8,7 @@ import { renderKit } from './kit.js';
 import { isFolded, patchOutlineSelection, screensSection, sectionHead } from './outline.js';
 import { renderTokens } from './tokens/list.js';
 import { openInNewTab } from './tabs.js';
-import { sync } from './toolbar.js';
+import { liveHead, signInRows } from './live.js';
 import { lockPage } from '../canvas/arrange.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
@@ -206,7 +206,6 @@ function render() {
   const live = [];
   const designs = [];
   for (const p of S.pages) (isLivePage(p) ? live : designs).push(p);
-  const syncBtn = h('button.icon-btn', { title: 'Sync live screens  ⇧S', 'aria-label': 'Sync live screens', onclick: () => sync() }, icon('rotate'));
   mount(
     left,
     sideTabs(),
@@ -214,7 +213,8 @@ function render() {
     !isFolded('pages') ? pageRows(designs, 'Pages', false) : null,
     adding ? pageInput(null) : null,
     live.length ? h('div.side-rule') : null,
-    live.length ? sectionHead('live', 'Live app', render, syncBtn) : null,
+    live.length ? sectionHead('live', 'Live app', render, liveHead()) : null,
+    ...((live.length && signInRows()) || []),
     live.length && !isFolded('live') ? pageRows(live, 'Live app', true) : null,
     h('div.side-rule'),
     ...screensSection(render),
@@ -226,7 +226,7 @@ function render() {
 
 export function initSidebar() {
   on('state side', () => schedule(true));
-  on('page layers working', () => S.side === 'design' && schedule(true));
+  on('page layers working live', () => S.side === 'design' && schedule(true));
   on('sel element', () => S.side === 'design' && schedule(false));
   on('kit', () => S.side === 'components' && schedule(true));
   on('tokens theme', () => S.side === 'tokens' && schedule(true));

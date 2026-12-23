@@ -8,6 +8,7 @@ import { gridDialog, gridOn, toggleGrid } from '../canvas/grid.js';
 import { minimapOn, toggleMinimap } from '../canvas/minimap.js';
 import { openPalette } from '../palette.js';
 import { canPreview, previewSomething } from '../canvas/preview.js';
+import { sync, syncing } from './live.js';
 import { startReview } from './review.js';
 import { showShortcuts } from './shortcuts.js';
 import { goHome } from '../tabbar.js';
@@ -37,7 +38,6 @@ let shape = 'rect'; // the shape its button draws: the last one used
 
 let zoomLabel;
 let lastZoomText = '';
-let syncing = false;
 
 export function toggleSide(which) {
   const app = document.getElementById('app');
@@ -53,21 +53,6 @@ export function toggleUi() {
   app.classList.toggle('no-ui');
   if (app.classList.contains('no-ui')) toast('Press ⌘. to bring the interface back');
   emit('camera');
-}
-
-export async function sync() {
-  if (syncing) return;
-  if (!allItems().some((i) => i.kind === 'live')) return toast('No live screens yet. Add one with: taste add /route');
-  syncing = true;
-  render();
-  const r = await attempt(() => api('POST', '/api/sync', {}));
-  syncing = false;
-  render();
-  if (!r) return;
-  const changed = r.results.filter((x) => x.status === 'changed').length;
-  const failed = r.results.filter((x) => x.status === 'error');
-  if (failed.length) toast(`${failed.length} of ${r.results.length} screens could not be captured: ${failed[0].error}`, { error: true });
-  else toast(changed ? `${changed} of ${r.results.length} screens changed` : `${r.results.length} screens are up to date`);
 }
 
 function zoomMenu(e) {
@@ -137,7 +122,7 @@ function render() {
       {},
       avatars(),
       shareButton(),
-      CLOUD ? null : h('button.btn', { onclick: sync, disabled: syncing, 'aria-label': syncing ? 'Syncing' : 'Sync', title: 'Capture the live screens again and flag what changed' }, icon('sync'), h('span.btn-label', {}, syncing ? 'Syncing' : 'Sync')),
+      CLOUD ? null : h('button.btn', { onclick: sync, disabled: syncing(), 'aria-label': syncing() ? 'Syncing' : 'Sync', title: 'Capture the live screens now and flag what changed  ⇧S' }, icon('sync'), h('span.btn-label', {}, syncing() ? 'Syncing' : 'Sync')),
       h('button.btn', { onclick: previewSomething, disabled: !canPreview(), 'aria-label': 'Preview', title: canPreview() ? 'Preview the selected screen as in a browser: links and buttons go between screens  P' : 'No screen on this page to preview' }, icon('play', 12), h('span.btn-label', {}, 'Preview')),
       h('button.btn', { onclick: () => startReview(), title: 'Go through the comments your agent addressed  ⇧R' }, 'Review', k.addressed ? h('span.mark-count', {}, String(k.addressed)) : null),
       zoomLabel,

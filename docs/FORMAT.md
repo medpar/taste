@@ -61,7 +61,7 @@ All four are optional.
 | Key | Meaning |
 | --- | --- |
 | `viewport` | Size of a new artboard. |
-| `sources` | Apps that live screens come from. `start` is run (in `cwd`, relative to `taste/`) the first time a screen needs the app and it is not answering. |
+| `sources` | Apps that live screens come from. `start` is run (in `cwd`, relative to `taste/`) the first time a screen needs the app and it is not answering. `auto` says whether its screens are kept current while a canvas is open: `true` unless the app runs on this computer. `hide` is a CSS selector, or a list of them, for what its screens should not show, such as a cookie notice. |
 | `styles` | Stylesheets every draft loads, relative to `taste/`. The tokens are always loaded after them. |
 | `head` | Extra HTML for the `<head>` of every draft. |
 | `public` | Folders that site-absolute URLs in a draft (`/logo.svg`) resolve against. |
@@ -106,6 +106,10 @@ JSX); comments quote it.
 
 `url` may replace `source` and `path` for a page outside the project's
 sources. `wait` is the settle time in milliseconds before a capture.
+
+The addresses of the apps you signed in to for these screens are in
+`~/.taste/signins.json`; the sessions themselves stay in Taste's own Chrome
+profile, `~/.taste/chrome`.
 
 ## layout.json
 

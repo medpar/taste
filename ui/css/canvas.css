@@ -127,6 +127,9 @@
   color: var(--select);
   font-weight: 600;
 }
+.item-label .is-behind {
+  color: var(--open);
+}
 .stage.is-far .item-label {
   display: none;
 }

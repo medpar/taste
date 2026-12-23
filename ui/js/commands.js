@@ -21,7 +21,8 @@ import { sendComments } from './panels/handoff.js';
 import { startReview } from './panels/review.js';
 import { showShortcuts } from './panels/shortcuts.js';
 import { setSide } from './panels/sidebar.js';
-import { sync, toggleSide, toggleUi } from './panels/toolbar.js';
+import { sync } from './panels/live.js';
+import { toggleSide, toggleUi } from './panels/toolbar.js';
 
 /** Every command by name, for the quick actions (⌘K). `when` hides one that would do nothing. A function, as the modules it draws on import each other. */
 

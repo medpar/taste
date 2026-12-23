@@ -17,7 +17,7 @@ export function announce(ctx, names) {
   for (const abs of names) {
     const rel = path.relative(root, abs);
     const parts = rel.split(path.sep);
-    if (rel === 'taste.json') ctx.reload();
+    if (rel === 'taste.json') (ctx.reload(), ctx.follow?.soon());
     else if (parts[0] === 'tokens') evt.tokens = true;
     else if (parts[0] === 'pages' && parts.length === 3 && parts[2] !== 'layout.json' && parts[2] !== 'page.json') {
       if (['html', 'jsx'].includes(kindOf(parts[2]))) {
@@ -33,7 +33,7 @@ export function announce(ctx, names) {
   if (evt.tokens || all) ctx.shooter.refresh();
   else {
     for (const id of frames) ctx.shooter.request(id);
-    if (names.some((n) => n.endsWith('.live.json'))) ctx.shooter.refresh();
+    if (names.some((n) => n.endsWith('.live.json'))) (ctx.shooter.refresh(), ctx.follow?.soon());
   }
   return evt;
 }

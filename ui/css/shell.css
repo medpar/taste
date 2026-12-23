@@ -209,6 +209,55 @@ html.native .app {
   outline: 2px solid var(--select);
   outline-offset: 1px;
 }
+/* Live app: how current its screens are, and the way in to an app that asks for a sign-in. */
+.side-live {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.side-ago {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.icon-btn.is-turning {
+  opacity: 1;
+}
+.icon-btn.is-turning svg {
+  animation: turn 1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn.is-turning svg {
+    animation: none;
+  }
+}
+.side-signin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 2px 10px 8px 24px;
+  font-size: 12px;
+}
+.side-signin-text {
+  display: grid;
+  min-width: 0;
+  color: var(--ink-3);
+}
+.side-signin-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-signin-text b {
+  font-weight: 500;
+  color: var(--ink-2);
+}
 /* The chevron of a row or section: points right when folded, down when open. */
 .twisty {
   display: grid;

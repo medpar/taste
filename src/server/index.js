@@ -10,6 +10,8 @@ import { versionTracker } from '../core/versions.js';
 import { handleApi, handleEvents } from './api.js';
 import { ensureSync } from './background.js';
 import { register, unregister } from './daemon.js';
+import { Follow } from './follow.js';
+import { Live } from './live.js';
 import { remember } from '../core/home.js';
 import { attachmentHeaders, attachmentPath } from '../core/attachments.js';
 import { sweepFiles } from '../core/comments.js';
@@ -167,6 +169,9 @@ export async function startServer(opts) {
   ctx.draftsPort = await listenDrafts(servers[1], ctx.port);
   ctx.url = urlOf(ctx.port);
   ctx.shooter = new Shooter(ctx);
+  // The live screens, and what keeps those of a deployed site current while a canvas is open.
+  ctx.live = new Live(ctx);
+  ctx.follow = new Follow(ctx);
   ctx.versions = opts.noWatch ? null : versionTracker(ctx.project, { eager: false });
   // Agents the canvas starts; the short-lived servers of the CLI and the MCP have none.
   ctx.runner = opts.ephemeral && !opts.runner ? null : new Runner(ctx);
@@ -187,6 +192,7 @@ export async function startServer(opts) {
       remember(ctx.project.repo);
     } catch {}
   }
+  if (!opts.ephemeral && !opts.noShots) ctx.follow.start();
   ctx.shooter.refresh();
   if (!opts.ephemeral && !opts.noWatch) {
     ctx.host.start();
@@ -208,6 +214,7 @@ export async function startServer(opts) {
   ctx.close = async () => {
     ctx.runner?.close();
     ctx.host.stop();
+    ctx.follow.stop();
     watcher?.close();
     clearInterval(agentTimer);
     clearInterval(ctx.sseBeat);

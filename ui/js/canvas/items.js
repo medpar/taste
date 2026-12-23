@@ -84,10 +84,10 @@ export function updateEl(el, it) {
   }
   if (!el._label.querySelector('input') && el._name.textContent !== it.title) el._name.textContent = it.title;
   if (isFrame(it)) {
-    const metaKey = `${it.w}|${it.kind}|${it.variantOf ? 1 : 0}|${it.changed ? 1 : 0}`;
+    const metaKey = `${it.w}|${it.kind}|${it.variantOf ? 1 : 0}|${it.changed || 0}|${it.signIn ? 1 : 0}|${it.syncError || ''}`;
     if (el._metaKey !== metaKey) {
       el._metaKey = metaKey;
-      el._meta.replaceChildren(String(it.w), it.kind === 'live' ? ' live' : '', it.variantOf ? ' variant' : '', it.changed ? h('span.is-changed', {}, ' changed') : '');
+      el._meta.replaceChildren(String(it.w), it.kind === 'live' ? ' live' : '', it.variantOf ? ' variant' : '', it.changed ? h('span.is-changed', { title: `Changed ${new Date(it.changed).toLocaleString()}` }, ' changed') : '', it.signIn ? h('span.is-behind', { title: 'The app asks for a sign-in. Sign in from Live app in the left panel.' }, ' sign in') : it.syncError ? h('span.is-behind', { title: it.syncError }, ' not updated') : '');
     }
   }
   if (it.kind === 'note') {

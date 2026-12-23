@@ -147,7 +147,8 @@ export function initStage(stageEl, worldEl) {
   on('frames', (which) => {
     for (const id of frames.mounted()) {
       const it = item(id);
-      if (it && it.kind !== 'live' && (which === 'all' || which.includes(id))) reloadFrame(id);
+      // 'all' is a stylesheet of the drafts; a live screen is named when the site behind it changed.
+      if (it && (which === 'all' ? it.kind !== 'live' : which.includes(id))) reloadFrame(id);
     }
     // A screen an agent rewrote shows it for a moment, so the change is noticed.
     if (Array.isArray(which) && Date.now() - wroteAt > 2500) for (const id of which) if (Date.now() - (localEdits.get(id) || 0) > 3000) flash(id);

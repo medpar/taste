@@ -102,8 +102,8 @@ shapes and text; duplicate, reorder and delete; undo anything.
   side, live, with what overflows marked.
 - **Screenshots.** Right-click a screen, an element or the canvas to copy or
   save a sharp picture of it.
-- **Live screens.** Put your running app's routes on the canvas.
-  `taste sync` captures them again and tells you which changed.
+- **Live screens.** Put your app's routes on the canvas. Those of a deployed
+  site update by themselves after each deploy, and Taste marks what changed.
 - **Fork to redesign.** `taste fork` turns a live screen into an editable
   draft with your app's own class names.
 - **Design tokens.** Import from CSS, DTCG or Tokens Studio. Edit them in a

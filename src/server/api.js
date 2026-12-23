@@ -294,7 +294,16 @@ export const routes = {
     await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
     return { files };
   },
-  'POST /api/sync': async (ctx, req) => ({ results: await ctx.shooter.sync(await readJson(req)) }),
+  'POST /api/sync': async (ctx, req) => {
+    const { page, ids } = await readJson(req);
+    return { results: await ctx.live.sync({ page, ids }) };
+  },
+  // Opens a Chrome window to sign in to the app behind a live screen, or at a url. Answers when it is closed.
+  'POST /api/signin': async (ctx, req) => {
+    const { id, url } = await readJson(req);
+    const at = id ? liveTarget(ctx.project, item(ctx, id)) : { origin: new URL(url).origin, path: new URL(url).pathname };
+    return { origin: at.origin, results: await ctx.live.signIn(at.origin, at.path) };
+  },
   'POST /api/fork': async (ctx, req) => {
     const b = await readJson(req);
     const it = item(ctx, b.id);
@@ -338,6 +347,7 @@ export function handleEvents(ctx, req, res) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
   res.write('retry: 1000\n\n');
   ctx.clients.add(res);
+  ctx.follow?.soon();
   if (!ctx.sseBeat) {
     ctx.sseBeat = setInterval(() => {
       for (const c of ctx.clients) {

@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { SIG, signature } from '../core/capture.js';
 import { findChrome, launch } from '../core/chrome.js';
 import { recordHeights } from '../core/layout.js';
 import { isFrame, liveTarget } from '../core/project.js';
 import { tokensVersion } from '../core/tokens/store.js';
-import { TasteError, mtime, readJSON, sha1, writeFile, writeJSON } from '../core/util.js';
+import { TasteError, mtime, sha1, writeFile } from '../core/util.js';
 import { urlOf } from './origins.js';
-import { pagesOf, syncFile } from './state.js';
+import { hideFor } from './sources.js';
+import { pagesOf } from './state.js';
 
 // High enough for crisp Retina thumbnails before live artboards swap in.
 const THUMB_WIDTH = 1600;
@@ -71,7 +71,9 @@ export class Shooter {
     for (const it of this.items()) {
       if (it.kind !== 'html' && it.kind !== 'jsx' && it.kind !== 'live') continue;
       const v = this.version(it.id);
-      if (!v || (it.kind !== 'live' && v < Math.max(it.mtime, shared))) this.request(it.id);
+      // The screens of a site Taste follows get theirs from there.
+      if (!v && it.kind === 'live' && this.ctx.follow?.covers(it)) this.ctx.follow.soon();
+      else if (!v || (it.kind !== 'live' && v < Math.max(it.mtime, shared))) this.request(it.id);
     }
   }
 
@@ -220,6 +222,11 @@ export class Shooter {
       waitFor: live ? 'networkIdle' : 'load',
       settle: item.wait ?? (live ? 400 : 20),
     });
+    if (live) {
+      const css = hideFor(this.ctx.project, liveTarget(this.ctx.project, item).origin);
+      if (css) await page.eval(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(css)} })), 1`).catch(() => {});
+      if (item.fullPage) await page.reveal();
+    }
     if (item.kind === 'jsx') {
       // React 18 createRoot commits asynchronously after the module executes; wait briefly for #root children.
       await page.eval(`new Promise((resolve) => {
@@ -271,13 +278,18 @@ export class Shooter {
     return slot;
   }
 
+  /** The picture that stands for a screen on the canvas. */
+  picture(page, item) {
+    return page.screenshot({ fullPage: item.kind !== 'live' || item.fullPage, format: 'webp', quality: 84, scale: Math.min(1, THUMB_WIDTH / (item.w || 1440)) });
+  }
+
   /** Thumbnail of one item. Returns the reused page slot so a worker can shoot the next screen immediately. */
   async shoot(item, reuse = null, onHeight = null) {
     if (item.kind === 'live') await this.ctx.sources.ensure(item);
     const slot = await this.openSlot(item, reuse);
     try {
       const fullPage = item.kind !== 'live' || item.fullPage;
-      const shot = await slot.page.screenshot({ fullPage, format: 'webp', quality: 84, scale: Math.min(1, THUMB_WIDTH / (item.w || 1440)) });
+      const shot = await this.picture(slot.page, item);
       const f = this.file(item.id);
       writeFile(f, shot.data);
       const v = mtime(f) || Date.now();
@@ -373,69 +385,5 @@ export class Shooter {
       await this.releasePage(slot, broken);
       this.scheduleClose();
     }
-  }
-
-  /**
-   * Captures the live screens again and says which ones changed since the
-   * last sync. The previous thumbnail is kept next to the new one.
-   */
-  async sync({ page: onlyPage, ids } = {}) {
-    if (!findChrome()) throw new TasteError('Sync needs a Chrome-based browser to capture screens. Install Google Chrome, or set TASTE_CHROME.');
-    const project = this.ctx.project;
-    this.ctx.sources.recheck();
-    const state = readJSON(syncFile(project), {}) || {};
-    const run = Date.now();
-    const live = this.items().filter((i) => i.kind === 'live' && (!onlyPage || i.page === onlyPage) && (!ids || ids.includes(i.id)));
-    const layoutPatches = new Map();
-    const one = async (item) => {
-      try {
-        await this.ctx.sources.ensure(item);
-        const slot = await this.openSlot(item);
-        let sig;
-        let shot;
-        let broken = false;
-        try {
-          sig = await signature(slot.page);
-          shot = await slot.page.screenshot({ fullPage: item.fullPage, format: 'webp', quality: 84, scale: Math.min(1, THUMB_WIDTH / (item.w || 1440)) });
-        } catch (e) {
-          broken = true;
-          throw e;
-        } finally {
-          await this.releasePage(slot, broken);
-        }
-        const prev = state[item.id];
-        const changed = !!prev && String(prev.sig).startsWith(SIG) && prev.sig !== sig;
-        const f = this.file(item.id);
-        if (changed && fs.existsSync(f)) fs.copyFileSync(f, this.file(item.id, 'prev.webp'));
-        writeFile(f, shot.data);
-        this.versions.set(item.id, mtime(f) || Date.now());
-        if (item.fullPage && Math.abs((item.h || 0) - shot.height) > 1) {
-          let p = layoutPatches.get(item.page);
-          if (!p) layoutPatches.set(item.page, (p = {}));
-          p[item.file] = shot.height;
-        }
-        state[item.id] = { sig, at: run, run, changed };
-        return { id: item.id, status: !prev ? 'new' : changed ? 'changed' : 'same' };
-      } catch (e) {
-        return { id: item.id, status: 'error', error: e.message };
-      }
-    };
-    // The first screen alone, so a source that has to start is started once; the rest four at a time.
-    const results = new Array(live.length);
-    let next = 0;
-    const worker = async () => {
-      while (next < live.length) {
-        const i = next++;
-        results[i] = await one(live[i]);
-      }
-    };
-    if (live.length) results[next] = await one(live[next++]);
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    for (const [page, patch] of layoutPatches) recordHeights(project, page, patch);
-    state.$run = run;
-    writeJSON(syncFile(project), state);
-    this.scheduleClose();
-    this.ctx.emit({ type: 'change' });
-    return results;
   }
 }

@@ -156,7 +156,7 @@ function screenRow(it, redraw, selSet, workSet) {
         h('span.row-glyph', {}, icon(GLYPH[it.kind] || 'html', 14)),
         renaming === it.id ? nameField(it, redraw) : h('span.row-name', {}, it.title),
         workSet.has(it.id) ? h('span.is-busy', { title: 'An agent is working here' }) : null,
-        it.changed ? h('span.row-dot', { title: 'Changed since the last sync' }) : null,
+        it.changed ? h('span.row-dot', { title: `Changed ${new Date(it.changed).toLocaleString()}` }) : null,
         n ? h('span.row-count.has-open', { title: `${n} open comment${n > 1 ? 's' : ''}` }, String(n)) : null,
       ),
       canEdit() ? h('button.row-lock', { class: it.locked ? 'is-on' : '', title: it.locked ? 'Unlock  ⇧⌘L' : 'Lock: keep it from moving or changing on the canvas  ⇧⌘L', 'aria-label': it.locked ? `Unlock ${it.title}` : `Lock ${it.title}`, 'aria-pressed': String(!!it.locked), onclick: () => lockItems([it], !it.locked) }, icon(it.locked ? 'padlock' : 'lock-open', 12)) : null,

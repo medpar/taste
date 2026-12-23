@@ -20,7 +20,7 @@ export async function forkLive(it) {
 export async function checkLive(it) {
   const r = await attempt(() => api('POST', '/api/sync', { ids: [it.id] }));
   const x = r?.results[0];
-  if (x) toast(x.status === 'error' ? x.error : x.status === 'changed' ? 'This screen changed since the last sync' : 'No change since the last sync', { error: x.status === 'error' });
+  if (x) toast(x.error || (x.status === 'changed' ? 'This screen changed since it was last captured' : 'This screen is up to date'), { error: !!x.error });
 }
 
 const looksLikeHtml = (s) => /^\s*<([a-z][\w-]*)[\s>][\s\S]*<\/\1>\s*$/i.test(s) || /^\s*<(main|section|div|header|nav|article|form|ul|table)\b[\s\S]*>\s*$/i.test(s);

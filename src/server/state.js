@@ -71,8 +71,11 @@ export function buildState(ctx, prePages = null) {
           it.error = e.message;
         }
         const s = sync[it.id];
-        if (s && s.changed && s.run === sync.$run) it.changed = true;
+        // Marked for a day, or until the person asks for a sync.
+        if (s?.changedAt && s.changedAt >= (sync.$run || 0) && Date.now() - s.changedAt < 86400000) it.changed = s.changedAt;
         if (s) it.syncedAt = s.at;
+        if (s?.signIn) it.signIn = true;
+        if (s?.error) it.syncError = s.error;
       } else if (it.kind === 'image') it.src = `/file/${encodeURI(it.id)}?v=${it.mtime}`;
       else if (it.kind === 'note') it.text = readNoteCached(itemPath(project, it.id));
     }
@@ -85,6 +88,7 @@ export function buildState(ctx, prePages = null) {
     tokens: { sets: listSets(project), version: tokensVersion(project) },
     chrome: !!findChrome(),
     syncedAt: sync.$run || null,
+    live: ctx.live?.status() || null,
     working: workingList(ctx),
     agent: agentState(project),
     ...(ctx.runner ? { tasks: ctx.runner.list(), agents: ctx.runner.runnable() } : {}),

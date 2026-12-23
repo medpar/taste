@@ -17,6 +17,7 @@ import { fitAll, interact, rename } from './view.js';
 import { openCompare } from './compare.js';
 import { keepVariant, variationsDialog } from './variants.js';
 import { openWidths } from './widths.js';
+import { signIn } from '../panels/live.js';
 
 /** The right-click menus on the canvas and on its items; an element inside a screen has its own (menu-element.js). */
 
@@ -114,6 +115,7 @@ export function itemMenu(e) {
     draft && { label: 'Compare with earlier versions', kbd: '⇧H', run: () => openCompare(one.id) },
     one?.kind === 'live' && { label: 'Fork to draft', run: () => forkLive(one) },
     one?.kind === 'live' && { label: 'Check for changes', run: () => checkLive(one) },
+    one?.kind === 'live' && { label: one.signIn ? 'Sign in to this app…' : 'Open this app to sign in…', run: () => signIn(one) },
     '-',
     list.length > 1 && {
       label: 'Align',

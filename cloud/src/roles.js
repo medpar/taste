@@ -6,7 +6,7 @@
  * here, and neither are recipes: they are what the owner's agents get told.
  */
 
-const ON_THE_OWNERS_COMPUTER = new Set(['POST /api/shot', 'POST /api/inspect', 'POST /api/export', 'POST /api/capture', 'POST /api/sync', 'POST /api/fork', 'POST /api/reveal', 'POST /api/variants', 'POST /api/tasks', 'POST /api/tasks/reply', 'POST /api/tasks/stop', 'POST /api/tasks/undo', 'DELETE /api/tasks', 'POST /api/recipes', 'DELETE /api/recipes']);
+const ON_THE_OWNERS_COMPUTER = new Set(['POST /api/shot', 'POST /api/inspect', 'POST /api/export', 'POST /api/capture', 'POST /api/sync', 'POST /api/signin', 'POST /api/fork', 'POST /api/reveal', 'POST /api/variants', 'POST /api/tasks', 'POST /api/tasks/reply', 'POST /api/tasks/stop', 'POST /api/tasks/undo', 'DELETE /api/tasks', 'POST /api/recipes', 'DELETE /api/recipes']);
 const COMMENTING = new Set(['POST /api/comments', 'POST /api/comments/files', 'PATCH /api/comments', 'DELETE /api/comments', 'PUT /api/selection', 'POST /api/handoff']);
 
 /** Why `role` may not call `route`, or null when it may. */

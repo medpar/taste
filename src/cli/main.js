@@ -138,7 +138,7 @@ async function run(argv) {
   }
   if (cmd === 'mcp') return (await import('../mcp/server.js')).serve(flags.project);
   if (cmd === 'agents') return (await import('../agents/install.js')).agents(args[0] || 'print');
-  if (cmd === 'login') return (await import('./serve.js')).login(args[0]);
+  if (cmd === 'login') return (await import('./serve.js')).login(args[0], (await import('../core/project.js')).findRoot(flags.project || process.env.TASTE_PROJECT || process.cwd()));
   if (cmd === 'account') return (await import('./account.js')).account(flags);
   if (cmd === 'copies') return (await import('./account.js')).copies(flags);
   if (cmd === 'home') return (await import('./serve.js')).home(flags);

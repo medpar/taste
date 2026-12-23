@@ -39,6 +39,7 @@ export function load() {
         chrome: d.chrome,
         tokenInfo: d.tokens,
         syncedAt: d.syncedAt,
+        live: d.live || null,
         components: d.components || [],
         working: d.working || [],
         agent: d.agent || null,
@@ -101,6 +102,9 @@ function heard(m) {
   else if (m.type === 'agent') {
     S.agent = m.agent;
     emit('agent');
+  } else if (m.type === 'live') {
+    S.live = m.live;
+    emit('live');
   } else if (m.type === 'share') emit('share', m.share);
 }
 

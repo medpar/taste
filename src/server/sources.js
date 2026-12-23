@@ -13,6 +13,20 @@ const reachable = async (origin) => {
   }
 };
 
+const LOCAL = /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0|[\w-]+\.local)$/;
+
+/** What taste.json says about the app at `origin`, or null. */
+const sourceAt = (project, origin) => Object.values(project.config.sources || {}).find((s) => s.url && new URL(s.url).origin === origin) || null;
+
+/** Whether the screens of an app are kept current on their own: a site on the internet is, an app on this computer only if its source says `"auto": true`. */
+export const followed = (project, origin) => sourceAt(project, origin)?.auto ?? !LOCAL.test(new URL(origin).hostname);
+
+/** CSS that hides what a source's `hide` names (a cookie notice), or ''. */
+export function hideFor(project, origin) {
+  const hide = [].concat(sourceAt(project, origin)?.hide || []).join(', ');
+  return hide ? `${hide} { display: none !important }` : '';
+}
+
 /**
  * Live sources: the apps live screens come from. Each origin gets a proxy the
  * canvas frames go through, and a source with a `start` command in taste.json
@@ -47,7 +61,7 @@ export class Sources {
         if (this.proxies.has(origin)) return null;
         let p = this.opening.get(origin);
         if (!p) {
-          p = createProxy({ origin, agentUrl: `http://127.0.0.1:${this.ctx.port}/frame-agent.js`, onDown: () => this.start(origin) })
+          p = createProxy({ origin, agentUrl: `http://127.0.0.1:${this.ctx.port}/frame-agent.js`, onDown: () => this.start(origin), head: () => this.ctx.live.head(origin), session: () => this.ctx.live.session(origin) })
             .then((proxy) => {
               this.proxies.set(origin, proxy);
               return proxy;
