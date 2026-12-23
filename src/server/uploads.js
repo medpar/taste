@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetFiles, fileSha } from '../core/share.js';
+import { scan } from '../core/project.js';
 import { sha1 } from '../core/util.js';
 
 /** Every JSX screen of the project, as `page/file` ids. */
@@ -83,11 +84,28 @@ async function snapshot(base, id, add, fetched) {
   const doc = await get(`/frame/${encodeURI(id)}`);
   if (!doc) return;
   add(`taste/.cache/cloud/frame/${id}`, doc);
-  for (const m of doc.toString('utf8').matchAll(/["'](\/(?:frame-js|vendor)\/[^"'?\s]+)(\?[^"'\s]*)?["']/g)) {
-    const url = m[1] + (m[2] || '');
-    if (fetched.has(url)) continue;
-    fetched.add(url);
-    const body = await get(url);
-    if (body) add(`taste/.cache/cloud${decodeURI(m[1])}`, body);
-  }
+  const send = async (at, query = '') => {
+    if (fetched.has(at + query)) return;
+    fetched.add(at + query);
+    const body = await get(at + query);
+    if (!body) return;
+    add(`taste/.cache/cloud${decodeURI(at)}`, body);
+    // React comes in pieces that import each other: a screen without all of them stays blank.
+    if (at.startsWith('/vendor/')) for (const m of body.toString('utf8').matchAll(/(?:from|import)\s*\(?["']\.\/([\w.-]+\.js)["']/g)) await send(`/vendor/${m[1]}`);
+  };
+  for (const m of doc.toString('utf8').matchAll(/["'](\/(?:frame-js|vendor)\/[^"'?\s]+)(\?[^"'\s]*)?["']/g)) await send(m[1], m[2]);
+}
+
+const BUILT = /^taste\/\.cache\/cloud\/(?:frame\/(.+)|frame-js\/(.+)\.(?:js|css))$/;
+const SHOT = /^taste\/\.cache\/shots\/.+\.webp$/;
+
+/** What the cloud copy still holds (`assets`, by path) and nothing uses: bundles of screens the project no longer has, thumbnails no longer here. */
+export function leftovers(project, assets) {
+  const ids = new Set(scan(project).flatMap((p) => p.items.map((it) => it.id)));
+  if (!ids.size) return [];
+  return Object.keys(assets).filter((rel) => {
+    if (SHOT.test(rel)) return !fs.existsSync(path.join(project.repo, rel));
+    const m = BUILT.exec(rel);
+    return !!m && !ids.has(m[1] || m[2]);
+  });
 }

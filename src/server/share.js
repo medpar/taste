@@ -5,7 +5,7 @@ import { copiesOn, publicAccount, readAccount } from '../core/account.js';
 import { fileSha, isSynced, plan, readCloud, readShare, syncedFiles, writeCloud, writeShare } from '../core/share.js';
 import { Channel } from './channel.js';
 import { drop, resolve, take, upload } from './share-files.js';
-import { changedAssets, jsxScreens } from './uploads.js';
+import { changedAssets, jsxScreens, leftovers } from './uploads.js';
 
 const posix = (p) => p.split(path.sep).join('/');
 const FORWARD = new Set(['working', 'agent', 'focus']);
@@ -114,7 +114,10 @@ export class Host {
         this.run(async () => {
           if (this.ch !== ch) return;
           await this.syncAll();
-          this.retry = 0;
+          // Only a connection that lasts counts as a good one: one that ends right after each sync is asked for less and less.
+          clearTimeout(this.steady);
+          this.steady = setTimeout(() => this.ch === ch && (this.retry = 0), 30000);
+          this.steady.unref?.();
           this.status = 'live';
           this.error = null;
           this.tell();
@@ -148,7 +151,7 @@ export class Host {
     if (this.closed) return;
     clearTimeout(this.again);
     // Soon after a drop, then less and less often while the relay stays away.
-    this.again = setTimeout(() => (this.share ? this.connect() : this.start()), Math.min(15000, 500 * 2 ** Math.min(this.retry++, 5)));
+    this.again = setTimeout(() => (this.share ? this.connect() : this.start()), Math.min(60000, 500 * 2 ** Math.min(this.retry++, 7)) * (0.75 + Math.random() / 2));
     this.again.unref?.();
   }
 
@@ -178,6 +181,9 @@ export class Host {
     for (const rel of Object.keys(share.base)) if (!(rel in local) && !(rel in there)) delete share.base[rel];
     share.assets = Object.fromEntries(Object.entries(cloud).filter(([rel]) => !isSynced(rel)));
     await upload(this, [...p.push, ...p.removeThere], await changedAssets(this, null));
+    const old = leftovers(this.ctx.project, share.assets);
+    if (old.length) await this.ch.put(old.map((rel) => ({ path: rel, data: null })));
+    for (const rel of old) delete share.assets[rel];
     const name = this.ctx.project.name;
     if (name && about?.name !== name) this.ch.send({ t: 'name', name });
     this.syncedAt = Date.now();
@@ -295,6 +301,7 @@ export class Host {
     this.closed = true;
     this.status = 'off';
     clearTimeout(this.again);
+    clearTimeout(this.steady);
     clearTimeout(this.timer);
     this.timer = null;
     const ch = this.ch;
