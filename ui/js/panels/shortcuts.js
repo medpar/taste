@@ -46,9 +46,10 @@ const GROUPS = [
   [
     'Screens and items',
     [
+      ['Next screen, previous screen', '↓ ↑', 'after a click in the left panel, or with nothing selected; ⇧ selects several, → shows layers, ← goes to the pages'],
       ['Duplicate, copy, cut, paste', '⌘D ⌘C ⌘X ⌘V'],
       ['Delete', '⌫'],
-      ['Nudge', '← → ↑ ↓', '⇧ for 10 px'],
+      ['Nudge', '← → ↑ ↓', 'what is selected on the canvas; ⇧ for 10 px'],
       ['Align left, centre, right', '⌥A ⌥H ⌥D'],
       ['Align top, middle, bottom', '⌥W ⌥V ⌥S'],
       ['Distribute across, down', '⌃⌥H ⌃⌥V'],

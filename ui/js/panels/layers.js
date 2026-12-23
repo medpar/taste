@@ -210,7 +210,7 @@ export const forgetLayers = (id) => trees.delete(id);
 
 /** Whether a screen's layers show under its row: as the person left them, else while it is the one selected. */
 export const hasLayers = (it) => it.kind === 'html' || it.kind === 'jsx' || it.kind === 'live';
-export const layersShown = (it) => hasLayers(it) && (shown.has(it.id) ? shown.get(it.id) : S.sel.length === 1 && S.sel[0] === it.id);
+export const layersShown = (it) => hasLayers(it) && (shown.has(it.id) ? shown.get(it.id) : !S.walking && S.sel.length === 1 && S.sel[0] === it.id);
 export function toggleLayers(it) {
   shown.set(it.id, !layersShown(it));
   emit('layers');

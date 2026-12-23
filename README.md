@@ -183,6 +183,7 @@ Mac app from source.
 | `W` `M` `⌃G` | Every width, minimap, layout grid |
 | `P` | Preview a screen as in a browser: links and buttons go between screens, any window size, dead links and errors show |
 | `⌃Tab` `⌘W` | Next tab, close the tab (Mac app) |
+| `↓` `↑` | Next, previous screen, after a click in the left panel |
 | `Tab` `⇧Tab` `Enter` `⇧Enter` | Next, previous, into, out of the element |
 | `⌘D` `⌫` `↑` `↓` | Duplicate, delete, reorder the element |
 | `⌘Z` `⇧⌘Z` | Undo, redo |

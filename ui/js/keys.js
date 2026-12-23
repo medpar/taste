@@ -22,6 +22,7 @@ import { variationsDialog } from './canvas/variants.js';
 import { sync } from './panels/live.js';
 import { toggleSide, toggleUi } from './panels/toolbar.js';
 import { setSide } from './panels/sidebar.js';
+import { initSideKeys, sideKey } from './panels/side-keys.js';
 import { showShortcuts } from './panels/shortcuts.js';
 import { stepTab } from './panels/tabs.js';
 import { shaderAttrs } from './panels/design/shader.js';
@@ -133,6 +134,7 @@ function down(e) {
     return e.code === 'Digit1' ? fitAll() : fitSelection();
   }
   if (reviewKey(e)) return e.preventDefault();
+  if (sideKey(e)) return e.preventDefault();
   if (commentKey(e)) return e.preventDefault();
 
   if (e.key === '?') return showShortcuts();
@@ -184,6 +186,7 @@ function down(e) {
 }
 
 export function initKeys() {
+  initSideKeys();
   addEventListener('keydown', down);
   addEventListener('keyup', (e) => {
     if (e.key === ' ') setSpace(false);

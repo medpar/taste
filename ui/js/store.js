@@ -11,6 +11,7 @@ export const S = {
   page: null, // slug of the page on screen
   tool: 'select', // select | frame | comment | note | hand
   sel: [], // selected item ids
+  walking: false, // the arrows go through the left panel: a screen passed over keeps its layers folded (panels/side-keys.js)
   comment: null, // selected comment id
   element: null, // the picked element: {item, i, anchor, rect, styles, node}; with several, the last one picked
   elements: [], // every picked element, all in one screen; S.element is one of them

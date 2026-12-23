@@ -9,6 +9,7 @@ import { isFolded, patchOutlineSelection, screensSection, sectionHead } from './
 import { renderTokens } from './tokens/list.js';
 import { openInNewTab } from './tabs.js';
 import { liveHead, signInRows } from './live.js';
+import { rowButton } from './side-keys.js';
 import { lockPage } from '../canvas/arrange.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
@@ -189,7 +190,8 @@ function render() {
   const left = document.getElementById('left');
   // A name being typed is not redrawn away: the field would lose its text and the focus.
   if (left.contains(document.activeElement) && document.activeElement.matches('.side-name')) return;
-  // Keep the scroll position of the item list across redraws.
+  // Keep the scroll position of the item list, and the row that has the focus, across redraws.
+  const held = left.contains(document.activeElement) ? document.activeElement.closest('.row') : null;
   const scrollTop = left.querySelector('.side-scroll')?.scrollTop || 0;
   lastRenderedSide = S.side;
   lastRenderedPage = S.page;
@@ -221,6 +223,8 @@ function render() {
   );
   const scroller = left.querySelector('.side-scroll');
   if (scroller) scroller.scrollTop = scrollTop;
+  if (held?.dataset.page) rowButton('data-page', held.dataset.page)?.focus({ preventScroll: true });
+  else if (held?.dataset.id) rowButton('data-id', held.dataset.id)?.focus({ preventScroll: true });
   left.querySelector('.layer.is-picked')?.scrollIntoView({ block: 'nearest' });
 }
 

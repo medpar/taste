@@ -334,6 +334,11 @@ button.row:focus-visible {
   outline-offset: -2px;
   border-radius: 6px;
 }
+/* The arrows select as they go, so the row's own colour says where they are. */
+.row.is-selected .row-main:focus-visible,
+button.row[aria-current="true"]:focus-visible {
+  outline: none;
+}
 button.row > .row-glyph {
   margin-right: 2px;
 }
