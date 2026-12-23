@@ -104,7 +104,7 @@ export class Follow {
             const s = state[it.id];
             const t = liveTarget(ctx.project, it);
             const old = !s?.at || now - s.at > STALE_MS || s.url !== t.origin + t.path || s.w !== it.w;
-            if (moved || (old && now - (s?.tried || 0) > RETRY_MS)) due.push(it.id);
+            if (moved || (old && now - (s?.tried || 0) > (s?.signIn ? STALE_MS : RETRY_MS))) due.push(it.id);
           }
         }),
       );

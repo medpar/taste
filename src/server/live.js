@@ -118,8 +118,8 @@ export class Live {
       const away = at.pathname !== new URL(url).pathname && isSignIn(at.pathname);
       if (away && signedIn(origin) && (await shooter.getBrowser()).scratch) throw new TasteError('Another canvas is using the browser you signed in with. Taste tries again soon.');
       const file = shooter.file(item.id);
-      // The last good picture says more than a sign-in form.
-      if (away && prev?.at && prev.url === url && prev.seen && fs.existsSync(file)) return { status: 'sign-in', error: signInNote(origin), state: { ...prev, signIn: true, tried: Date.now() } };
+      // The last good picture says more than a sign-in form, also one taken where the app was before (localhost, say).
+      if (away && prev?.at && prev.seen !== false && samePage(prev.url, url) && fs.existsSync(file)) return { status: 'sign-in', error: signInNote(origin), state: { ...prev, signIn: true, tried: Date.now() } };
       if (!away && signedIn(origin)) this.jars.set(origin, { at: Date.now(), value: header(await slot.page.cookies(origin)) });
       const now = await marks(slot.page);
       const sig = signature(now);
@@ -231,5 +231,7 @@ export class Live {
   }
 }
 
+/** An address of the same page, whatever the site. State from an older Taste has no address: its picture was of this file. */
+const samePage = (before, now) => !before || new URL(before).pathname === new URL(now).pathname;
 const header = (cookies) => cookies.map((c) => `${c.name}=${c.value}`).join('; ');
 const signInNote = (origin) => `${new URL(origin).host} asks for a sign-in. Sign in from the canvas, or run: taste login ${origin}`;
