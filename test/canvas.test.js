@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { createComment, digest, listComments, replyComment, updateComment } from '../src/core/comments.js';
-import { annotateJsx, annotateLines, formatHtml, wrapFragment } from '../src/core/html.js';
+import { annotateJsx, annotateLines, formatHtml, isFullDocument, wrapFragment } from '../src/core/html.js';
 import { addNote, duplicateItem, removeItems, renameItem } from '../src/core/items.js';
 import { patchLayout } from '../src/core/layout.js';
 import { resolveItem, scan } from '../src/core/project.js';
@@ -85,4 +85,12 @@ test('notes, duplicates and removal are plain file operations', (t) => {
   assert.equal(renamed, 'app/start-phone.html');
   assert.match(fs.readFileSync(path.join(project.root, 'pages', renamed), 'utf8'), /^<!-- taste width=390 title="Start, phone" -->\n<main>/);
   assert.ok(fs.existsSync(path.join(project.root, '.cache/trash')), 'removed files are kept in the trash');
+});
+
+test('a whole page is told from a fragment, however many comments the screen has', () => {
+  for (const s of ['<!doctype html><p>', ' \n<HTML lang="en">', '<!-- taste width=390 -->\n<!-- a --><!DOCTYPE html>']) assert.ok(isFullDocument(s), s);
+  for (const s of ['', '<div>', '<htmlx>', 'text <html>', '<!-- a --><div><html>', '<!-- <html>', '<!-- a --> x <!-- b --><html>']) assert.ok(!isFullDocument(s), s);
+  const t = performance.now();
+  assert.ok(!isFullDocument('<!-- a -->\n'.repeat(5000) + '<div>'));
+  assert.ok(performance.now() - t < 1000, 'it does not get slower with each one');
 });

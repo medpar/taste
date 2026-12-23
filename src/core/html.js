@@ -111,7 +111,21 @@ export function annotateJsx(src) {
   return parts.join('');
 }
 
-export const isFullDocument = (src) => /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)\b/i.test(src);
+/**
+ * Whether a screen is a whole page: only comments come before its doctype or
+ * `<html>`. They are passed one by one: a single pattern for all of them
+ * doubles its work with each comment, and a screen with forty never ends.
+ */
+export function isFullDocument(src) {
+  const next = /\s*(?:(<!--)|<(?:!doctype|html)\b)?/iy;
+  for (;;) {
+    const m = next.exec(src);
+    if (!m[1]) return m[0].trim() !== '';
+    const end = src.indexOf('-->', next.lastIndex);
+    if (end < 0) return false;
+    next.lastIndex = end + 3;
+  }
+}
 
 const agentTag = (version) => `<script src="/frame-agent.js"${version ? ` data-v="${version}"` : ''}></script>`;
 
