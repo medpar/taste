@@ -102,6 +102,8 @@ test('two tasks on one screen take turns; failures say why; stop ends the proces
   assert.equal(failed.status, 'failed');
   assert.equal(failed.error, 'Out of credit');
 
+  await assert.rejects(api('POST', '/api/agents/open', { id: 'nobody' }), /does not know which app/);
+
   const c = await ask('FOREVER');
   assert.deepEqual((await api('GET', '/api/state')).working, [home.id]);
   await api('POST', '/api/tasks/stop', { id: c.id });

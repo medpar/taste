@@ -11,7 +11,7 @@ import { now, readJSON, writeJSON } from './util.js';
  * the canvas are not here: the canvas runs those itself (tasks.js).
  *
  * taste/.cache/agent/session-<key>.json
- *   {id, pid, agent, app, cwd, via, state: listening|working|done, since, seen,
+ *   {id, pid, agent, app, bundle, cwd, via, thread: {id, title}, state: listening|working|done, since, seen,
  *    took: {at, ids, notes}, step, screen, screens}
  */
 
@@ -32,16 +32,19 @@ export const alive = (pid) => {
 };
 
 let self = null;
-/** Says which agent this process works for: `{key, pid, agent, app, cwd, via}`. A task of the canvas is known already. */
+/**
+ * Says which agent this process works for: `{key, pid, agent, app, bundle, cwd, via, thread}`, with `thread` a
+ * function, as a chat is renamed while it goes on. A task of the canvas is known already.
+ */
 export const iAm = (who) => (self = process.env.TASTE_TASK ? null : who);
 
 const mine = (project) => (self ? readJSON(fileOf(project, self.key), null) : null);
 
 function save(project, patch) {
-  const { key, ...who } = self;
+  const { key, thread, ...who } = self;
   // What the canvas shows about an agent is never worth failing its work for.
   try {
-    writeJSON(fileOf(project, key), { ...(mine(project) || {}), id: `s${key}`, ...who, ...patch, seen: Date.now() });
+    writeJSON(fileOf(project, key), { ...(mine(project) || {}), id: `s${key}`, ...who, thread: thread?.() || null, ...patch, seen: Date.now() });
   } catch {}
 }
 
@@ -122,7 +125,7 @@ export function listSessions(project) {
 
 /**
  * What people with a link may know: which agent works, on which screens and
- * on how many comments. Not its folder, its app, what it was told or its steps.
+ * on how many comments. Not its chat, its folder, its app, what it was told or its steps.
  * `tasks` are the ones the canvas runs, as `{id, agent, started, targets, screen, comments}`.
  */
 export function forOthers(state, tasks = []) {

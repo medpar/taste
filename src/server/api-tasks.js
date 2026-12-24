@@ -1,5 +1,8 @@
+import { spawn } from 'node:child_process';
 import { listRecipes, removeRecipe, saveRecipe } from '../core/recipes.js';
+import { listSessions } from '../core/sessions.js';
 import { byScreen } from '../core/tasks.js';
+import { bundleOf } from '../agents/who.js';
 import { TasteError } from '../core/util.js';
 import { makeVariants } from '../core/variants.js';
 import { readJson } from './respond.js';
@@ -17,6 +20,14 @@ const runner = (ctx) => {
 
 export const taskRoutes = {
   'GET /api/agents': (ctx) => ({ agents: ctx.runner?.runnable() || [], recipes: listRecipes(ctx.project) }),
+  // Brings the app an agent's chat is in to the front. Only what that agent said of itself is opened, never a name from the page.
+  'POST /api/agents/open': async (ctx, req) => {
+    const { id } = await readJson(req);
+    const { bundle } = listSessions(runner(ctx).ctx.project).find((s) => s.id === id) || {};
+    if (!bundle || process.platform !== 'darwin' || !bundleOf({ __CFBundleIdentifier: bundle })) throw new TasteError('Taste does not know which app that agent is in.');
+    spawn('open', ['-b', bundle], { stdio: 'ignore', detached: true }).unref();
+    return { ok: true };
+  },
   'GET /api/tasks': (ctx, req, url) => {
     const id = url.searchParams.get('id');
     if (!id) return { tasks: ctx.runner?.list() || [] };

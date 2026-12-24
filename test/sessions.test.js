@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { threadOf } from '../src/agents/thread.js';
 import { appOf, nameOf, shellAgent } from '../src/agents/who.js';
 import { createComment } from '../src/core/comments.js';
 import { agentState, sendToAgent } from '../src/core/handoff.js';
@@ -108,11 +109,30 @@ test('agents that died or went quiet are not shown; one with comments still open
 
 test('people with a link see who works and where, not what was said or from which folder', (t) => {
   const project = tempProject(t);
-  const mine = { id: 's1', agent: 'Codex', app: 'iTerm', cwd: '~/secret', via: 'mcp', state: 'working', since: 'x', took: { at: 'y', ids: ['c1'], notes: ['private'] }, step: 'Running rm', screen: 'app/home.html', screens: ['app/home.html'] };
+  const mine = { id: 's1', agent: 'Codex', app: 'iTerm', bundle: 'com.x', thread: { id: 'thread-1', title: 'My chat' }, cwd: '~/secret', via: 'mcp', state: 'working', since: 'x', took: { at: 'y', ids: ['c1'], notes: ['private'] }, step: 'Running rm', screen: 'app/home.html', screens: ['app/home.html'] };
   const task = { id: 't1', agent: 'Claude Code', started: 'z', prompt: 'private', targets: [{ id: 'app/home.html' }], screen: null, comments: ['c2'] };
   const out = forOthers({ ...agentState(project), sessions: [mine, { ...mine, id: 's2', state: 'listening' }] }, [task]);
   assert.deepEqual(out.sessions.map((s) => s.id), ['s1', 't1']);
-  assert.doesNotMatch(JSON.stringify(out), /secret|private|Running|iTerm/);
+  assert.doesNotMatch(JSON.stringify(out), /secret|private|Running|iTerm|thread-1|My chat|com\.x/);
+});
+
+test('the chat an agent works from is named by its own record, and found again when it is renamed', (t) => {
+  const { repo } = tempProject(t);
+  const id = 'aaaabbbb-1111-2222-3333-444455556666';
+  const dir = path.join(repo, 'claude', 'projects', '-some-folder');
+  fs.mkdirSync(dir, { recursive: true });
+  const say = (o) => fs.appendFileSync(path.join(dir, `${id}.jsonl`), `${JSON.stringify(o)}\n`);
+  say({ type: 'custom-title', customTitle: 'First name', sessionId: id });
+  say({ type: 'user', message: { content: 'a "title" of something else' } });
+  say({ type: 'attachment', data: 'x'.repeat(300 << 10) });
+  say({ type: 'custom-title', customTitle: 'Better\nname', sessionId: id });
+  say({ type: 'user', message: { content: 'thanks' } });
+  const env = { CLAUDE_CONFIG_DIR: path.join(repo, 'claude'), CLAUDE_CODE_SESSION_ID: id };
+  assert.deepEqual(threadOf(env)(), { id, title: 'Better name' });
+  assert.deepEqual(threadOf({ ...env, CLAUDE_CODE_SESSION_ID: 'nobody-knows-it' })(), { id: 'nobody-knows-it', title: null });
+  assert.equal(threadOf({ CLAUDE_CODE_SESSION_ID: '../../etc/passwd' })(), null);
+  fs.writeFileSync(path.join(repo, 'session_index.jsonl'), `${JSON.stringify({ id: 'codex-one-1', thread_name: 'Mine' })}\n${JSON.stringify({ id: 'codex-two-2', thread_name: 'Other' })}\n`);
+  assert.deepEqual(threadOf({ CODEX_HOME: repo, CODEX_THREAD_ID: 'codex-one-1' })(), { id: 'codex-one-1', title: 'Mine' });
 });
 
 test('agents and apps are named as people know them', () => {

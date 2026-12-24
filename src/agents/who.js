@@ -1,4 +1,5 @@
 import os from 'node:os';
+import { threadOf } from './thread.js';
 
 /** Which agent this is, and the app it runs in, as the canvas names them. */
 
@@ -36,6 +37,9 @@ const APPS = [
 /** The app the agent was started from: what macOS says opened it, else the terminal. */
 export const appOf = (env = process.env) => [env.__CFBundleIdentifier, env.TERM_PROGRAM].map((v) => v && APPS.find(([re]) => re.test(v))?.[1]).find(Boolean) || null;
 
+/** What macOS calls that app, to bring it to the front; null for one Taste does not know. */
+export const bundleOf = (env = process.env) => (/^[\w.-]+$/.test(env.__CFBundleIdentifier || '') && appOf({ __CFBundleIdentifier: env.__CFBundleIdentifier }) ? env.__CFBundleIdentifier : null);
+
 export function folder(dir = process.cwd()) {
   const home = os.homedir();
   return dir === home || dir.startsWith(`${home}/`) ? `~${dir.slice(home.length)}` : dir;
@@ -45,5 +49,5 @@ export function folder(dir = process.cwd()) {
 export function shellAgent(env = process.env) {
   const agent = env.CLAUDECODE ? 'Claude Code' : env.CODEX_THREAD_ID || env.CODEX_SANDBOX || env.CODEX_CI ? 'Codex' : env.CURSOR_AGENT ? 'Cursor' : env.GEMINI_CLI ? 'Gemini' : 'Your agent';
   const session = String(env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || '').replace(/\W/g, '').slice(-8);
-  return { key: ['cli', agent.toLowerCase().replace(/\W+/g, '-'), session].filter(Boolean).join('-'), pid: null, agent, app: appOf(env), cwd: folder(), via: 'cli' };
+  return { key: ['cli', agent.toLowerCase().replace(/\W+/g, '-'), session].filter(Boolean).join('-'), pid: null, agent, app: appOf(env), bundle: bundleOf(env), cwd: folder(), via: 'cli', thread: threadOf(env) };
 }

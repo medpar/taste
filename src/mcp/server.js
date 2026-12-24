@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { appOf, folder, nameOf } from '../agents/who.js';
+import { threadOf } from '../agents/thread.js';
+import { appOf, bundleOf, folder, nameOf } from '../agents/who.js';
 import { REPLY_STYLE } from '../core/comments.js';
 import { loadProject } from '../core/project.js';
 import { iAm, leaves } from '../core/sessions.js';
@@ -70,7 +71,7 @@ export async function serve(projectDir) {
         return;
       case 'initialize':
         wantsRoots = !!params.capabilities?.roots;
-        iAm({ key: String(process.pid), pid: process.pid, agent: nameOf(params.clientInfo), app: appOf(), cwd: folder(), via: 'mcp' });
+        iAm({ key: String(process.pid), pid: process.pid, agent: nameOf(params.clientInfo), app: appOf(), bundle: bundleOf(), cwd: folder(), via: 'mcp', thread: threadOf() });
         return reply({
           protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
           capabilities: { tools: {} },

@@ -1,13 +1,14 @@
 import { CLOUD } from '../cloud.js';
 import { P, follow } from '../collab/presence.js';
-import { h } from '../dom.js';
+import { api } from '../api.js';
+import { attempt, h } from '../dom.js';
 import { closeMenu } from '../menu.js';
 import { S, comment, item, on, select, setPage, setPanel } from '../store.js';
 import { reveal } from '../canvas/view.js';
 import { connectHelp } from '../panels/connect.js';
 import { focusComment } from '../threads.js';
 import { agentMenu } from './ask.js';
-import { atWork, listening } from './at-work.js';
+import { atWork, busyChat, listening } from './at-work.js';
 import { agentName, prefs, stopTask } from './tasks.js';
 
 /**
@@ -33,6 +34,18 @@ function show(id) {
 }
 
 const line = (label, ...kids) => h('div.ag-line', {}, h('span.ag-label', {}, label), h('div', {}, kids));
+const tilde = (p) => String(p || '').replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, '~');
+
+/** Where an agent is: the chat you talk to it in, with its folder and app, or nowhere you can talk to it. */
+function whereabouts(a) {
+  if (a.task) return [line('Chat', 'None: it runs in the background, started from this canvas'), line('Folder', tilde(S.project?.repo)), line('Changes', a.scope === 'code' ? 'The designs and the code' : 'The designs only')];
+  return [
+    a.chat ? line('Chat', h('span.ag-chat', { title: `${a.chat.title || 'This chat has no name yet'}\n${a.chat.id}` }, a.chat.title || `Session ${a.chat.id.slice(0, 8)}`)) : null,
+    a.cwd ? line('Folder', a.cwd) : null,
+    a.app ? line('App', h('div.ag-links', {}, h('span', {}, a.app), a.bundle ? h('button.link', { title: `Bring ${a.app} to the front`, onclick: () => attempt(() => api('POST', '/api/agents/open', { id: a.id })) }, 'Open') : null)) : null,
+  ];
+}
+
 const rest = (list) => (list.length > SHOWN ? h('span.ag-more', {}, `and ${list.length - SHOWN} more`) : null);
 
 function commentRows(a) {
@@ -66,12 +79,13 @@ function worker(a) {
     screens.length ? line(a.screens[0] === a.screen ? 'On' : 'Screens', h('div.ag-links', {}, screens.slice(0, SHOWN), rest(screens))) : null,
     a.note ? line('Asked', h('span.ag-note', { title: a.note }, a.note)) : null,
     a.comments.length ? line('Comments', commentRows(a)) : null,
-    a.task ? line('Where', `Started from this canvas, ${a.scope === 'code' ? 'may change the designs and the code' : 'may change the designs only'}`) : a.app || a.cwd ? line('Where', [a.app, a.cwd].filter(Boolean).join(', ')) : null,
+    !a.task && S.agent?.pending?.count ? line('Next', `${plural(S.agent.pending.count, 'comment')} you sent since`) : null,
+    whereabouts(a),
     a.task ? h('div.ag-foot', {}, h('button.link', { onclick: () => (setPanel('tasks'), closeAgents()) }, 'Show in Tasks'), h('button.link', { onclick: () => stopTask(a.task) }, 'Stop')) : null,
   );
 }
 
-const waits = (a) => h('section.ag.is-waiting', {}, h('div.ag-head', {}, h('span.ag-dot'), h('b', {}, a.name)), h('p.ag-step', {}, 'Listening: Send hands it the open comments at once.'), a.app || a.cwd ? line('Where', [a.app, a.cwd].filter(Boolean).join(', ')) : null);
+const waits = (a) => h('section.ag.is-waiting', {}, h('div.ag-head', {}, h('span.ag-dot'), h('b', {}, a.name)), h('p.ag-step', {}, 'Listening: Send hands it the open comments at once.'), whereabouts(a));
 
 /** With nobody listening, who gets the comments when you press Send. */
 function starts() {
@@ -82,7 +96,7 @@ function starts() {
     'section.ag.is-idle',
     {},
     h('div.ag-head', {}, h('span.ag-dot'), h('b', {}, `Send starts ${agentName(p.agent)}`, model ? h('small', {}, ` ${model}`) : null), h('button.btn.btn-line', { 'aria-haspopup': 'menu', title: 'Which agent and model', onclick: (e) => agentMenu(e, draw) }, 'Change')),
-    h('p.ag-step', {}, `In the background on this computer, one for each screen with comments. It may change ${p.scope === 'code' ? 'the designs and the code' : 'the designs only'}.`),
+    h('p.ag-step', {}, `No chat is listening, so Send starts new agents in the background, one for each screen with comments, in ${tilde(S.project?.repo)}. They may change ${p.scope === 'code' ? 'the designs and the code' : 'the designs only'}. `, h('button.link', { onclick: () => (closeAgents(), connectHelp()) }, 'Use a chat instead…')),
   );
 }
 
@@ -90,11 +104,11 @@ function sections() {
   const busy = atWork();
   const idle = listening();
   const queued = S.tasks.filter((t) => t.status === 'queued').length;
-  return [busy.map(worker), queued ? h('p.ag-queued', {}, `${plural(queued, 'task')} waiting for a turn`) : null, idle.map(waits), CLOUD || idle.length ? null : starts()];
+  return [busy.map(worker), queued ? h('p.ag-queued', {}, `${plural(queued, 'task')} waiting for a turn`) : null, idle.map(waits), CLOUD || idle.length || busyChat() ? null : starts()];
 }
 
 /** What the list is made of, without what changes at every step: that is put in place, so a click is never lost to a redraw. */
-const signature = () => JSON.stringify([atWork().map(({ step, task, ...a }) => [a, a.comments.map((id) => comment(id)?.status)]), listening(), P.following, S.tasks.filter((t) => t.status === 'queued').length, prefs(), S.agents.length]);
+const signature = () => JSON.stringify([atWork().map(({ step, task, ...a }) => [a, a.comments.map((id) => comment(id)?.status)]), listening(), P.following, S.tasks.filter((t) => t.status === 'queued').length, prefs(), S.agents.length, S.agent?.pending?.count]);
 
 function draw() {
   if (!pop) return;

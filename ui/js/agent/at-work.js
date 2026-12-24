@@ -6,7 +6,7 @@ import { agentName, stepOn } from './tasks.js';
  * The agents at work, whoever started them: tasks the canvas runs, and agents
  * in a terminal or an editor that took comments or change screens. One shape
  * for all, for the toolbar, the Comments tab, the canvas and following them:
- * {id, name, model, task, step, screen, screens, since, comments, note, app, cwd, scope}.
+ * {id, name, model, task, step, screen, screens, since, comments, note, chat, app, bundle, cwd, scope}.
  */
 
 const fromTask = (t) => ({
@@ -31,8 +31,11 @@ const fromSession = (s) => ({
   screens: s.screens || [],
   since: s.since,
   comments: s.took?.ids || [],
+  tookAt: s.took?.at || null,
   note: s.took?.notes?.join('\n') || '',
+  chat: s.thread,
   app: s.app,
+  bundle: s.bundle,
   cwd: s.cwd,
 });
 
@@ -50,6 +53,9 @@ export function listening() {
   const list = sessions('listening').map(fromSession);
   return list.length || !S.agent?.listening ? list : [{ id: 'listener', name: 'Your agent', comments: [], screens: [] }];
 }
+
+/** The chat that took comments and works on them: what you send meanwhile is next for it, as it listens again when it is done. */
+export const busyChat = () => sessions('working').filter((s) => s.took).map(fromSession)[0] || null;
 
 /** Who has this comment now, or null. */
 export const holderOf = (id) => atWork().find((a) => a.comments.includes(id))?.name || null;

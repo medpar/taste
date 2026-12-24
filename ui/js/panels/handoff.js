@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { S } from '../store.js';
 import { ago } from '../threads.js';
 import { connectHelp } from './connect.js';
-import { atWork, listening } from '../agent/at-work.js';
+import { atWork, busyChat, listening } from '../agent/at-work.js';
 import { openAgents } from '../agent/details.js';
 import { agentName, ask, prefs } from '../agent/tasks.js';
 
@@ -12,7 +12,8 @@ import { agentName, ask, prefs } from '../agent/tasks.js';
  * Handing comments to an agent, at the foot of the Comments tab. An agent
  * that runs `taste wait` (or calls taste_wait) listens; Send gives it the open
  * comments, with a note. With none listening, Send starts one on this
- * computer, one per screen. With neither, it queues them for the next wait,
+ * computer, one per screen; but a chat still busy with the last comments gets
+ * these next, rather than a second agent beside it. With neither, it queues them for the next wait,
  * and the prompt can be copied into any agent instead.
  */
 
@@ -34,7 +35,8 @@ export const autoSend = () => {
 
 /** Sends comments to the agent: the ones given, or every open one. */
 export async function sendComments(ids, note = '') {
-  if (!S.agent?.listening && S.agents.length) {
+  const chat = busyChat();
+  if (!S.agent?.listening && !chat && S.agents.length) {
     const comments = ids ?? S.comments.filter((c) => c.status === 'open').map((c) => c.id);
     const tasks = await ask({ prompt: note, comments, each: true });
     if (!tasks) return null;
@@ -42,11 +44,17 @@ export async function sendComments(ids, note = '') {
     toast(`${n ? `${n} comment${n > 1 ? 's' : ''}` : 'Your note'} went to ${tasks.length > 1 ? `${tasks.length} agents, one per screen` : agentName(prefs().agent)}`);
     return { ids: comments };
   }
+  if (chat && !S.agent?.listening) {
+    // What it already has is not sent twice, unless you wrote in it or opened it again since.
+    const has = (c) => chat.comments.includes(c.id) && !(Date.parse(c.updated) > Date.parse(chat.tookAt));
+    ids = S.comments.filter((c) => c.status === 'open' && (!ids || ids.includes(c.id)) && !has(c)).map((c) => c.id);
+    if (!ids.length && !note.trim()) return void toast(`${chat.name} has these already`);
+  }
   const r = await attempt(() => api('POST', '/api/handoff', { ids, note }));
   if (!r) return null;
   const n = r.ids.length;
   const what = n ? `${n} comment${n > 1 ? 's' : ''}` : 'your note';
-  toast(S.agent?.listening ? `Sent ${what} to ${listening()[0].name}` : `${what[0].toUpperCase()}${what.slice(1)} will go to your agent when it runs taste wait`);
+  toast(S.agent?.listening ? `Sent ${what} to ${listening()[0].name}` : chat ? `${what[0].toUpperCase()}${what.slice(1)} will go to ${chat.name} when it is done with the last ones` : `${what[0].toUpperCase()}${what.slice(1)} will go to your agent when it runs taste wait`);
   return r;
 }
 
@@ -60,8 +68,8 @@ function status() {
   const line = (cls, text, tip) => h('button.ho-status', { class: cls, title: `${tip} Click for details.`, 'data-agents': 'foot', 'aria-haspopup': 'dialog', onclick: (e) => openAgents(e.currentTarget) }, h('span.ho-dot'), h('span.ho-text', {}, text), icon('down', 11));
   const busy = atWork();
   const [ear] = listening();
-  if (a.pending) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, ear ? `${ear.name} is picking it up.` : 'It goes to your agent when it runs taste wait.');
-  if (busy.length) return line('is-working', doing(busy), ear ? `${ear.name} listens too: Send hands it the open comments.` : S.agents.length ? `Send starts ${agentName(prefs().agent)} on the open comments.` : 'What you send now waits for it to listen again.');
+  if (a.pending && !busy.length) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, ear ? `${ear.name} is picking it up.` : 'It goes to your agent when it runs taste wait.');
+  if (busy.length) return line('is-working', doing(busy), ear ? `${ear.name} listens too: Send hands it the open comments.` : busyChat() ? 'What you send now is next for it.' : S.agents.length ? `Send starts ${agentName(prefs().agent)} on the open comments.` : 'What you send now waits for it to listen again.');
   if (ear) return line('is-live', recent(a.taken) ? `${ear.name} listening · took ${comments(a.taken.ids.length)} ${when(a.taken.at)}` : `${ear.name} listening`, 'Send hands it the open comments at once.');
   if (S.agents.length) return line('is-ready', `Send starts ${agentName(prefs().agent)}`, 'It runs on this computer, one agent for each screen with comments.');
   if (recent(a.taken)) return line('is-working', `Agent working on ${comments(a.taken.ids.length)}`, `Taken ${when(a.taken.at)}.`);
