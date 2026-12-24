@@ -4,7 +4,7 @@ import { attempt, dialog, h, toast } from '../dom.js';
 import { record } from '../history.js';
 import { icon } from '../icons.js';
 import { S, item, items, select } from '../store.js';
-import { sendComments } from '../panels/handoff.js';
+import { sendComments, sendPrefs, target } from '../agent/send-to.js';
 import { fit, bounds } from './camera.js';
 
 /**
@@ -68,7 +68,7 @@ export function variationsDialog(id) {
   const more = h('button.btn.btn-line', { onclick: addRow }, icon('plus'), 'Another');
   list.append(field(0), field(1));
   const labels = () => [...list.querySelectorAll('input')].map((i) => i.value.trim()).filter(Boolean);
-  const listening = S.agent?.listening;
+  const to = target();
   const d = dialog(
     `Variations of ${base.title}`,
     h('p', {}, 'Say what each one should try, in a few words. Each becomes a copy below the screen, so you can compare them side by side and keep one.'),
@@ -79,7 +79,7 @@ export function variationsDialog(id) {
       {},
       h('button.btn.btn-line', { onclick: copies, style: { marginRight: 'auto' }, title: 'Make the copies and change them yourself' }, 'Just make copies'),
       h('button.btn', { onclick: () => d.close() }, 'Cancel'),
-      h('button.btn.btn-solid', { onclick: ask, title: listening ? 'Your agent is listening' : S.agents?.length ? 'Starts one agent on each copy' : 'Your agent gets it with its next taste wait, or when it reads the comments' }, 'Ask your agent'),
+      h('button.btn.btn-solid', { onclick: ask, title: to.kind === 'background' ? 'Starts one agent in the background on each copy' : to.chat ? 'Goes to your chat as a comment' : 'Waits as a comment until your chat listens' }, 'Ask your agent'),
     ),
   );
 
@@ -92,10 +92,11 @@ export function variationsDialog(id) {
   async function ask() {
     const named = labels();
     d.close();
-    // An agent that listens gets it as a comment; otherwise agents start, one on each copy.
-    if (canAsk() && !S.agent?.listening && S.agents?.length) {
+    // It goes where your comments go: to your chat as one, or to agents in the background, one on each copy.
+    if (canAsk() && target().kind === 'background') {
+      const { agent, model, scope } = sendPrefs();
       const prompt = named.length ? 'Redesign this screen in the direction you are given.' : 'Try another direction for this screen: a different layout or emphasis, with the same content.';
-      if (await askTask({ prompt, targets: [{ id: base.id }], directions: named.length ? named : 2 })) show(base.id);
+      if (await askTask({ prompt, targets: [{ id: base.id }], directions: named.length ? named : 2, agent, model, scope })) show(base.id);
       return;
     }
     const made = await make(base, named);

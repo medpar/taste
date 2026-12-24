@@ -5,6 +5,8 @@ import { setHint } from '../canvas/view.js';
 import { attempt, copy, h, menu, mount, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { S, describe, item, on, page, select, setPanel } from '../store.js';
+import { chats } from './at-work.js';
+import { chatName } from './send-to.js';
 import { agentName, ask, canAsk, prefs, setPrefs } from './tasks.js';
 import { saveRecipeDialog } from './recipes.js';
 
@@ -17,6 +19,7 @@ import { saveRecipeDialog } from './recipes.js';
 let bar = null; // {el, text, draw}
 let draft = '';
 let recipes = [];
+let via = null; // the id of the chat to ask, instead of an agent in the background
 let runs = 1; // directions to try on one screen, or 'each': one agent per screen
 
 /** What the request is about: the picked elements, the selected items, or the page. */
@@ -27,6 +30,8 @@ function about() {
 
 const isDraft = (id) => ['html', 'jsx'].includes(item(id)?.kind);
 const listening = () => !!S.agent?.listening;
+/** The chat this request goes to, or null for the background. */
+const chat = () => chats().find((c) => c.id === via) || (S.agents.length ? null : chats()[0]) || null;
 
 function chips(list) {
   const shown = list.slice(0, 3);
@@ -40,13 +45,14 @@ function chips(list) {
 
 const tick = (on, label) => `${on ? '✓ ' : ''}${label}`;
 
-export function agentMenu(e, redraw) {
-  const p = prefs();
-  const rows = [];
+export function agentMenu(e, redraw, { get = prefs, set = setPrefs, first = [], own = true } = {}) {
+  const p = get();
+  const rows = [...first];
+  const kind = first.length ? 'Background: ' : '';
   for (const a of S.agents) {
     if (rows.length) rows.push('-');
-    rows.push({ label: tick(p.agent === a.id && !p.model, a.name), run: () => (setPrefs({ agent: a.id, model: '' }), redraw()) });
-    for (const m of a.models) rows.push({ label: tick(p.agent === a.id && p.model === m.id, `${a.name}, ${m.name}`), run: () => (setPrefs({ agent: a.id, model: m.id }), redraw()) });
+    rows.push({ label: tick(own && p.agent === a.id && !p.model, `${kind}${a.name}`), run: () => (set({ agent: a.id, model: '' }), redraw()) });
+    for (const m of a.models) rows.push({ label: tick(own && p.agent === a.id && p.model === m.id, `${kind}${a.name}, ${m.name}`), run: () => (set({ agent: a.id, model: m.id }), redraw()) });
   }
   menu(e.currentTarget, rows);
 }
@@ -120,20 +126,24 @@ export function openAsk(prompt, { files = [] } = {}) {
     const one = many === 1 && isDraft(things[0].id);
     if (many < 2 && runs === 'each') runs = 1;
     if (!one && typeof runs === 'number') runs = 1;
+    const to = chat();
+    const pickWho = (e) => agentMenu(e, draw, { own: !to, set: (v) => ((via = null), setPrefs(v)), first: chats().map((c) => ({ label: tick(to?.id === c.id, `Chat: ${chatName(c)}`), run: () => ((via = c.id), draw()) })) });
     const model = S.agents.find((a) => a.id === p.agent)?.models.find((m) => m.id === p.model)?.name;
     const drop = (label, title, onclick) => h('button.btn.ask-drop', { type: 'button', title, 'aria-haspopup': 'menu', onclick }, label, icon('down', 11));
     mount(
       foot,
-      S.agents.length
+      to
+        ? [cx.button(), drop(`Chat: ${chatName(to)}`, 'Who gets this: a chat, or a new agent in the background', pickWho)]
+        : S.agents.length
         ? [
             cx.button(),
-            drop(`${agentName(p.agent)}${model ? `, ${model}` : ''}`, 'Which agent and model', (e) => agentMenu(e, draw)),
+            drop(`${chats().length ? 'Background: ' : ''}${agentName(p.agent)}${model ? `, ${model}` : ''}`, chats().length ? 'Who gets this: a chat, or a new agent in the background' : 'Which agent and model', pickWho),
             drop(p.scope === 'code' ? 'Designs and code' : 'Designs only', 'What it may change', (e) => scopeMenu(e, draw)),
             many > 1 || one ? drop(runs === 'each' ? 'One agent per screen' : many > 1 ? 'One agent' : runs > 1 ? `${runs} directions` : '1 direction', many > 1 ? 'One agent for every screen, or one each' : 'Try several directions side by side', (e) => runsMenu(e, things, draw)) : null,
           ]
         : h('span.ask-none', {}, 'Install Claude Code or Codex on this computer to ask from here.'),
       h('span.ask-gap'),
-      S.agents.length || listening() ? h('button.btn.btn-solid', { type: 'submit', title: 'Ask  ↵' }, 'Ask', h('kbd', {}, '↵')) : h('button.btn.btn-line', { type: 'button', onclick: copyIt }, 'Copy as a prompt'),
+      S.agents.length || to || listening() ? h('button.btn.btn-solid', { type: 'submit', title: 'Ask  ↵' }, 'Ask', h('kbd', {}, '↵')) : h('button.btn.btn-line', { type: 'button', onclick: copyIt }, 'Copy as a prompt'),
     );
   }
 
@@ -159,10 +169,10 @@ export function openAsk(prompt, { files = [] } = {}) {
 
   /** The request in words, for an agent that is not started from here. */
   async function words() {
-    const { body } = await cx.value();
+    const { body, files = [] } = await cx.value();
     const things = about();
     const at = things.map((x) => `- taste/pages/${x.id}${x.anchor?.line ? `:${x.anchor.line}` : ''}  ${x.label}`);
-    return [body, at.length ? `About:\n${at.join('\n')}` : `On the page taste/pages/${S.page}/.`].join('\n\n');
+    return [body, at.length ? `About:\n${at.join('\n')}` : `On the page taste/pages/${S.page}/.`, ...(files.length ? [`With it:\n${files.map((f) => `- taste/${f.path}`).join('\n')}`] : [])].join('\n\n');
   }
   async function copyIt() {
     if (!text.value.trim()) return text.focus();
@@ -178,9 +188,10 @@ export function openAsk(prompt, { files = [] } = {}) {
     sending = true;
     el.classList.add('is-sending');
     try {
-      if (!S.agents.length) {
-        if (!(await attempt(async () => api('POST', '/api/handoff', { ids: [], note: await words() })))) return;
-        toast('Sent to your listening agent');
+      const to = chat();
+      if (to) {
+        if (!(await attempt(async () => api('POST', '/api/handoff', { ids: [], note: await words(), ...(to.chosen ? { to: to.id } : {}) })))) return;
+        toast(to.waits ? `Went to “${chatName(to)}”` : `Will go to “${chatName(to)}” when it is done with your comments`);
       } else {
         const { body, files, refs } = await cx.value();
         const things = about();
@@ -191,7 +202,7 @@ export function openAsk(prompt, { files = [] } = {}) {
       text.value = draft = '';
       runs = 1;
       closeAsk();
-      setPanel('tasks', { reveal: false });
+      if (!to) setPanel('tasks', { reveal: false });
       stageEl().focus({ preventScroll: true });
     } finally {
       sending = false;

@@ -17,6 +17,7 @@ import { now, readJSON, writeJSON } from './util.js';
 
 const QUIET = 3 * 60 * 1000; // no word for this long: it is done, or gone
 const LONGEST = 15 * 60 * 1000; // but with comments still open it may be busy in its own files
+const BETWEEN = 2 * 60 * 1000; // from the end of one round to listening again
 const SCREENS = 12;
 
 const dir = (project) => path.join(project.root, '.cache', 'agent');
@@ -46,6 +47,16 @@ function save(project, patch) {
   try {
     writeJSON(fileOf(project, key), { ...(mine(project) || {}), id: `s${key}`, ...who, thread: thread?.() || null, ...patch, seen: Date.now() });
   } catch {}
+}
+
+/** This agent's id among the sessions, or null. */
+export const myId = () => (self ? `s${self.key}` : null);
+
+/** Whether an agent is still there to take what was sent to it; one between two waits is. */
+export function isHere(project, id) {
+  const s = /^s[\w-]+$/.test(id) && readJSON(fileOf(project, id.slice(1)), null);
+  if (!s || (s.pid && !alive(s.pid))) return false;
+  return Date.now() - s.seen < BETWEEN || listSessions(project).some((x) => x.id === id);
 }
 
 /** Whether this agent has work on the canvas under way. */

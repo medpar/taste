@@ -6,7 +6,7 @@ import { cam, stageBox } from './camera.js';
 import { openCompare } from './compare.js';
 import { pinPoint } from './items.js';
 import { rectsOf, stageEl } from './stage.js';
-import { sendComments } from '../panels/handoff.js';
+import { sendComments } from '../agent/send-to.js';
 import { decideCurrent, reviewing, reviewStep, stopReview } from '../panels/review.js';
 import { composer, keep } from '../compose/index.js';
 import { mentions } from '../compose/mention.js';

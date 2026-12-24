@@ -44,9 +44,9 @@ screen. It is grey while an agent only listens. Click it to see, for each one:
 - what it is doing now, and for how long;
 - the screens it is on, and the comments it took with how many are done.
   Click one to go there;
-- where it is: the chat it works from by its name, its folder, and its app,
-  which **Open** brings to the front. An agent Taste started in the background
-  has no chat, and says so.
+- where it is: a chat goes by its own name, with its folder and its app, which
+  **Open** brings to the front. An agent in the background shows what it may
+  change.
 
 **Follow** takes your view to the screen it works on, and along when it goes
 to the next one, the way you follow [a person](/docs/sharing#working-together).
@@ -55,19 +55,30 @@ work* in [quick actions](/docs/canvas#quick-actions) does the same.
 
 ### Your chat, or an agent in the background
 
-Comments reach an agent in one of two ways, and the details say which:
+There are two ways to work with an agent, and the details list them apart:
 
-- **Your chat.** Ask the agent you are talking to, in any app, to [listen for
-  your comments](/docs/comments#hand-it-to-your-agent). **Send** hands them to
-  that chat, and the work and the answers happen there. What you send while it
-  is busy waits for it.
-- **In the background.** When no chat listens, **Send** and the Ask bar start
-  Claude Code or Codex on this computer, with your own account. It is a new
-  run that does not know your chats; you follow it in the Tasks tab.
+| | Your chat | In the background |
+| --- | --- | --- |
+| Who it is | The agent you already talk to, in any app, once you ask it to [listen for your comments](/docs/comments#hand-it-to-your-agent) | A new Claude Code or Codex that Taste starts on this computer, with your own account |
+| What it knows | Everything you talked about | The request, the comments and the project |
+| Where you see it | In its own app | In the [Tasks](#tasks) tab, with Undo and Reply |
 
-The line at the foot of the Comments tab opens the same details. When no agent
-is working, it says which one **Send** starts, and **Change** picks another
-agent or model.
+**Send comments to**, at the top of the details and at the foot of the
+Comments tab, chooses between them:
+
+- **Auto** sends to your chat while one listens or works on your comments, and
+  starts an agent in the background when there is none.
+- **Chat** never starts one. With no chat listening, comments wait until one
+  does. With several chats, **Send comments here** picks the one that gets them.
+- **Background** always starts new ones, also while a chat listens.
+
+For the ones in the background you also choose the agent and model, whether
+they may change designs only or your code too, and whether each screen gets its
+own agent or one takes all the comments. Taste remembers this for each project.
+
+The Ask bar starts agents in the background. While a chat listens, or has your
+comments, the agent menu in the bar lists it too: pick it to send the request
+there.
 
 ## Tasks
 
@@ -85,10 +96,10 @@ Tasks are kept in `taste/.cache/`, on your computer and out of git.
 
 ## Comments
 
-The Comments tab's **Send** button works with this. If an agent is listening
-with `taste wait`, it gets the comments. If none is, Send starts one for each
-screen that has open comments, and each marks its comments as addressed when
-it is done.
+The Comments tab's **Send** button works with this. Unless you [chose
+otherwise](#your-chat-or-an-agent-in-the-background), a chat that listens gets
+the comments. If none does, Send starts an agent for each screen that has open
+comments, and each marks its comments as addressed when it is done.
 
 ## Recipes
 

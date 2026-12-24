@@ -9,7 +9,8 @@ import * as frames from './frames.js';
 import { toolDown, track } from './pointer.js';
 import { keepLive, setHover, stageEl } from './stage.js';
 import { center, editNote, setHint } from './view.js';
-import { autoSend, sendComments } from '../panels/handoff.js';
+import { sendComments } from '../agent/send-to.js';
+import { autoSend } from '../panels/handoff.js';
 import { stopReview } from '../panels/review.js';
 import { composer as wireComposer } from '../compose/index.js';
 

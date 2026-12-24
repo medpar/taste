@@ -3,7 +3,7 @@
 .ag-pop {
   position: fixed;
   z-index: 55;
-  width: 320px;
+  width: 340px;
   max-width: calc(100vw - 16px);
   overflow-y: auto;
   border-radius: 10px;
@@ -18,10 +18,72 @@
 .ag {
   padding: 12px;
 }
-.ag + .ag,
-.ag + .ag-queued,
-.ag-queued + .ag {
+.ag + .ag {
   border-top: 1px solid var(--line);
+}
+/* Where comments go, then each kind of agent under its own heading. */
+.ag-goes {
+  padding: 10px 12px;
+}
+.ag-goes p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.ag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+.ag-goes b,
+.ag-group b {
+  font-weight: 600;
+}
+.ag-goes .seg button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.ag-group {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 1px 7px;
+  align-items: center;
+  padding: 10px 12px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--chrome-2);
+}
+.ag-group p {
+  grid-column: 2;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.ag-group svg {
+  color: var(--ink-2);
+}
+.ag-none {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ag-settings {
+  padding: 6px 12px 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ag + .ag-settings,
+.ag-none + .ag-settings {
+  border-top: 1px solid var(--line);
+}
+.ag-settings .btn {
+  height: 24px;
+  margin-right: -7px;
 }
 .ag-head {
   display: flex;
@@ -52,10 +114,6 @@
 }
 .ag.is-waiting .ag-dot {
   background: var(--addressed);
-  animation: none;
-}
-.ag.is-idle .ag-dot {
-  background: var(--closed);
   animation: none;
 }
 .ag-time {
@@ -100,9 +158,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.ag-chat {
-  color: var(--ink);
-}
 .ag-comment {
   display: flex;
   align-items: center;
@@ -140,12 +195,6 @@
   gap: 12px;
   margin: 8px 0 0 14px;
   font-size: 12px;
-}
-.ag-queued {
-  margin: 0;
-  padding: 10px 12px 10px 26px;
-  font-size: 12px;
-  color: var(--ink-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { threadOf } from '../src/agents/thread.js';
 import { appOf, nameOf, shellAgent } from '../src/agents/who.js';
 import { createComment } from '../src/core/comments.js';
-import { agentState, sendToAgent } from '../src/core/handoff.js';
+import { agentState, sendToAgent, takeHandoff } from '../src/core/handoff.js';
 import { forOthers, listSessions } from '../src/core/sessions.js';
 import { tempProject } from './helpers.js';
 
@@ -80,6 +80,30 @@ test('an agent in a terminal shows who it is, what it took and where it works, u
   a.child.stdin.end();
   await new Promise((r) => a.child.once('exit', r));
   assert.deepEqual(fs.readdirSync(path.join(project.root, '.cache', 'agent')).filter((n) => n.startsWith('session-')), []);
+});
+
+test('with two chats listening, the one you chose gets it and the other goes on listening', async (t) => {
+  const project = tempProject(t);
+  const c = createComment(project, { item: 'app/home.html', body: 'Quieter button' });
+  const [a, b] = [agent(t, project), agent(t, project)];
+  await Promise.all([a.start(), b.start()]);
+  const first = a.call('taste_wait', { timeout: 20 });
+  const [one] = await until(() => listSessions(project).length === 1 && listSessions(project));
+  let other = null;
+  b.call('taste_wait', { timeout: 20 }).then((r) => (other = r));
+  await until(() => listSessions(project).length === 2);
+
+  sendToAgent(project, { ids: [c.id], to: one.id });
+  assert.match(JSON.stringify(await first), /Quieter button/);
+  assert.equal(other, null);
+  assert.equal(agentState(project).sessions.filter((s) => s.state === 'listening').length, 1);
+
+  // Sent to one that then goes away: whoever listens next gets it.
+  sendToAgent(project, { ids: [c.id], to: one.id });
+  assert.equal(takeHandoff(project, 'sother'), null, 'it is left for the chat it was sent to');
+  a.child.kill();
+  await until(() => other);
+  assert.match(JSON.stringify(other), /Quieter button/);
 });
 
 test('an agent the canvas started is its task, not one more agent', async (t) => {

@@ -103,21 +103,30 @@ the changes, marks each one addressed and runs `taste wait` again. Over MCP
 the agent calls `taste_wait` instead. **Copy prompt** at the foot of the
 Comments tab puts all of this in one message for any agent.
 
-The foot of the Comments tab says which agent is listening, or what the one
-that has your comments is doing. Click it for [the details, and to follow
-it](/docs/asking#who-is-working). An agent that is
-still busy with your last comments gets the ones you send now when it is done.
-If no agent listens or has your comments, and Claude Code or Codex is on your
-computer, **Send** starts one in the background for each screen with open
-comments, and the [Tasks](/docs/asking) tab shows what they do. With neither installed, **Connect…** walks you through it: connect
-the agents you use to Taste's tools (the same as **Settings › Agents** in your
-designs), then copy the line that asks one to listen. **Send**
-hands it the open comments in the list, with an optional note such as "try
-two versions of the header". Narrow the list first to send fewer: the scope
-menu takes the page in view or the selected screens, and a thread's
+At the foot of the Comments tab you choose who gets them:
+
+| | **Send** goes to |
+| --- | --- |
+| **Auto** | Your chat while one listens or works on your comments; else a new agent in the background |
+| **Chat** | Always your chat. With none listening, comments wait until one does |
+| **Background** | Always new agents that Taste starts on this computer with Claude Code or Codex |
+
+The line below says who that is now, by the chat's name, and what it is doing.
+Click it for [the details, to follow it, and to set up the agents in the
+background](/docs/asking#who-is-working). A chat that is still busy with your
+last comments gets the ones you send now when it is done. The
+[Tasks](/docs/asking#tasks) tab shows what the agents in the background do.
+
+With no chat listening, **Ask one to listen…** in the details walks you
+through it: connect the agents you use to Taste's tools (the same as
+**Settings › Agents** in your designs), then copy the line that asks one to
+listen.
+
+**Send** hands over the open comments in the list, with an optional note such
+as "try two versions of the header". Narrow the list first to send fewer: the
+scope menu takes the page in view or the selected screens, and a thread's
 <kbd>⋯</kbd> menu sends one comment. Turn on **Send as I comment** and each
-comment goes to the agent as you add it. With no agent to start, sent comments
-wait for the next `taste wait`. A comment the agent has taken reads "with
+comment goes out as you add it. A comment an agent has taken reads "with
 Claude Code", or whichever agent has it, in the list until it is addressed.
 
 Agents never close comments. That step is yours.

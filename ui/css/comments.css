@@ -312,6 +312,7 @@
 .ho-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   min-height: 20px;
 }
@@ -357,7 +358,9 @@
   display: flex;
   flex: 0 1 auto;
   align-items: center;
-  margin: 0 auto 0 -4px;
+  align-self: flex-start;
+  max-width: calc(100% + 8px);
+  margin: 0 -4px;
   padding: 2px 4px;
   border-radius: 4px;
   cursor: pointer;
@@ -365,6 +368,21 @@
 }
 button.ho-status .ho-dot {
   margin-left: 3px;
+}
+button.ho-status b {
+  flex: none;
+  margin: 0 6px 0 5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+button.ho-status > .ho-dot + svg {
+  margin-left: 0;
+  color: var(--ink-2);
+}
+.ho-modes button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
 }
 .ho-text {
   overflow: hidden;

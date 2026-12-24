@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { listComments } from './comments.js';
-import { alive, listSessions } from './sessions.js';
+import { alive, isHere, listSessions, myId } from './sessions.js';
 import { mkdirp, now, readJSON, sleep, writeJSON } from './util.js';
 
 /**
@@ -11,7 +11,7 @@ import { mkdirp, now, readJSON, sleep, writeJSON } from './util.js';
  * sent while nobody listened. While it waits, the agent leaves a small file
  * with its process id, which is how the canvas shows that an agent is listening.
  *
- * taste/.cache/agent/handoff.json   {seq, pending: [{seq, at, ids, note}], taken: {seq, at, ids}}
+ * taste/.cache/agent/handoff.json   {seq, pending: [{seq, at, ids, note, to?}], taken: {seq, at, ids}}
  * taste/.cache/agent/listen-<pid>.json   {pid, since, via}
  *
  * Who that agent is, and what it does with them, is in sessions.js.
@@ -22,29 +22,35 @@ const queueFile = (project) => path.join(dir(project), 'handoff.json');
 
 const readQueue = (project) => readJSON(queueFile(project), null) || { seq: 0, pending: [], taken: null };
 
-/** Queues comments for the agent. Without ids, every open comment goes. */
-export function sendToAgent(project, { ids, note = '' } = {}) {
+/** Queues comments for the agent. Without ids, every open comment goes; `to` is the one session they are for (sessions.js). */
+export function sendToAgent(project, { ids, note = '', to } = {}) {
   const open = listComments(project, { status: 'open' }).map((c) => c.id);
   // No ids: every open comment. An empty list: none, only the note.
   const list = (ids == null ? open : ids).filter((id) => open.includes(id));
   if (!list.length && !note.trim()) return null;
   const q = readQueue(project);
   q.seq += 1;
-  q.pending.push({ seq: q.seq, at: now(), ids: list, note: note.trim() });
+  q.pending.push({ seq: q.seq, at: now(), ids: list, note: note.trim(), ...(/^s[\w-]{1,80}$/.test(to || '') ? { to } : {}) });
   mkdirp(dir(project));
   writeJSON(queueFile(project), q);
   return q.pending[q.pending.length - 1];
 }
 
-/** Everything sent and not yet taken, as one hand-off; null when there is none. Marks it taken. */
-export function takeHandoff(project) {
+/**
+ * Everything sent and not yet taken, as one hand-off; null when there is none.
+ * Marks it taken. What was sent to another chat is left for it, unless that
+ * chat is gone.
+ */
+export function takeHandoff(project, me = myId()) {
   const q = readQueue(project);
-  if (!q.pending.length) return null;
-  const ids = [...new Set(q.pending.flatMap((p) => p.ids))];
-  const notes = q.pending.map((p) => p.note).filter(Boolean);
-  const out = { seq: q.seq, at: q.pending[0].at, ids, notes };
+  const others = q.pending.filter((p) => p.to && p.to !== me && isHere(project, p.to));
+  const mine = q.pending.filter((p) => !others.includes(p));
+  if (!mine.length) return null;
+  const ids = [...new Set(mine.flatMap((p) => p.ids))];
+  const notes = mine.map((p) => p.note).filter(Boolean);
+  const out = { seq: q.seq, at: mine[0].at, ids, notes };
   q.taken = { seq: q.seq, at: now(), ids };
-  q.pending = [];
+  q.pending = others;
   writeJSON(queueFile(project), q);
   return out;
 }

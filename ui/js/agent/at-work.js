@@ -54,8 +54,12 @@ export function listening() {
   return list.length || !S.agent?.listening ? list : [{ id: 'listener', name: 'Your agent', comments: [], screens: [] }];
 }
 
-/** The chat that took comments and works on them: what you send meanwhile is next for it, as it listens again when it is done. */
-export const busyChat = () => sessions('working').filter((s) => s.took).map(fromSession)[0] || null;
+/**
+ * The chats your comments can go to: the ones that listen (`waits`), then the
+ * ones busy with what you sent before, which listen again when they are done.
+ * `chosen` ones can be named as the only one to get something.
+ */
+export const chats = () => [...listening().map((c) => ({ ...c, waits: true, chosen: c.id !== 'listener' })), ...sessions('working').filter((s) => s.took).map((s) => ({ ...fromSession(s), waits: false, chosen: true }))];
 
 /** Who has this comment now, or null. */
 export const holderOf = (id) => atWork().find((a) => a.comments.includes(id))?.name || null;
@@ -77,5 +81,5 @@ export function guide(id) {
   const on = (item(a.screen) ? [a.screen] : a.screens).map(item);
   const here = on.filter((it) => it.page === on[0].page);
   const b = bounds(here);
-  return { id, name: a.name, color: 'var(--select)', agent: true, step: a.step, at: here.map((it) => it.id).join(), view: b && { page: here[0].page, ...b, h: here.length > 1 ? b.h : Math.min(b.h, b.w * 1.1) } };
+  return { id, name: a.chat?.title || a.name, color: 'var(--select)', agent: true, step: a.step, at: here.map((it) => it.id).join(), view: b && { page: here[0].page, ...b, h: here.length > 1 ? b.h : Math.min(b.h, b.w * 1.1) } };
 }

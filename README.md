@@ -131,7 +131,8 @@ shapes and text; duplicate, reorder and delete; undo anything.
 - **Watch your agent work.** A light runs around the screen your agent is
   editing, for you and everyone in the project, and the screen repaints when
   it is done. The AI circle at the top says which agent works, on what and from
-  where, and follows it from screen to screen.
+  where, and follows it from screen to screen. Send comments to the chat you
+  already have open, or let Taste start agents in the background.
 - **Local and light.** One Node process, one dependency, no account.
 
 ## Quick start

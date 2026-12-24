@@ -19,7 +19,7 @@ import { duplicatePicked, removePicked } from './canvas/structure.js';
 import { variationsDialog } from './canvas/variants.js';
 import { fitAll, fitSelection } from './canvas/view.js';
 import { openWidths } from './canvas/widths.js';
-import { sendComments } from './panels/handoff.js';
+import { sendComments } from './agent/send-to.js';
 import { startReview } from './panels/review.js';
 import { showShortcuts } from './panels/shortcuts.js';
 import { setSide } from './panels/sidebar.js';
