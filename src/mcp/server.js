@@ -10,6 +10,7 @@ import { TasteError } from '../core/util.js';
 import { openRoots } from '../server/daemon.js';
 import { closeServers, keepServers } from '../ops/remote.js';
 import { report } from '../ops/report.js';
+import { remember, settleIfChanged } from '../ops/settle.js';
 import { readArgs } from './args.js';
 import { READ_ONLY, TOOLS, TOOLS_BY_NAME, toContent } from './tools.js';
 
@@ -26,6 +27,7 @@ const INSTRUCTIONS = `Taste is this project's design canvas. Designs are small f
 - Start with taste_status, read taste_guide once per session, then taste_comments for the person's feedback.
 - Read a screen with taste_tree: every element has an @line:offset you pass to the node tools (taste_styles, taste_update_styles, taste_set_text, taste_write, taste_move…). Read exact values with taste_styles or taste_code, never from a screenshot.
 - Write one visual group per call, check it with taste_screenshot, and call taste_finish when you are done.
+- Keep every page in order: whenever you added, removed or moved screens on a page, call taste_tidy on it before you finish, so no gaps or stray screens are left. Never leave a page scattered.
 - After a change asked for in a comment, mark it with taste_comment_update (action "address"). ${REPLY_STYLE} The person closes comments, never you.
 - When the person is reviewing on the canvas, call taste_wait to listen: it returns the comments they send with the Send button. Address them, then wait again.
 - Porting a design to the codebase: read it with taste_code and taste_styles, change the app, then run taste_sync to check the live screens.`;
@@ -96,8 +98,13 @@ export async function serve(projectDir) {
           const args = readArgs(tool, params.arguments);
           try {
             report(on, tool.name, args);
+            if (tool.name === 'taste_wait') settleIfChanged(on);
+            else remember(on, tool.name);
           } catch {} // the canvas not knowing is no reason for the tool to fail
-          return reply({ content: await toContent(await tool.run(on, args, { signal: stop.signal })) });
+          const result = await tool.run(on, args, { signal: stop.signal });
+          // What the person did to their pages while the agent waited is theirs.
+          if (tool.name === 'taste_wait') remember(on, null, { again: true });
+          return reply({ content: await toContent(result) });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: e instanceof TasteError ? e.message : `Taste failed: ${e.message}` }], isError: true });
         } finally {
@@ -146,6 +153,11 @@ export async function serve(projectDir) {
   for (const w of waits.values()) w.abort();
   await writeChain;
   await Promise.allSettled([...activeReads]);
-  if (last) leaves(last);
+  if (last) {
+    try {
+      settleIfChanged(last, { byTool: true });
+    } catch {}
+    leaves(last);
+  }
   await closeServers();
 }

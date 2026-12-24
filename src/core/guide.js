@@ -30,7 +30,7 @@ cannot do.
 | \`pages/<page>/name.live.json\` | A live screen: \`{"source": "app", "path": "/route"}\`, rendered from the running app. |
 | \`pages/<page>/name.note.md\` | A sticky note from the person. Direction, not decoration. |
 | \`pages/<page>/*.png\` (jpg, webp) | A reference image the person pasted. Look at it when it sits near your screen. |
-| \`pages/<page>/layout.json\` | Positions on the canvas. The canvas owns it; leave it alone. |
+| \`pages/<page>/layout.json\` | Positions on the canvas. The canvas owns it: do not edit it, run \`taste tidy <page>\`. |
 | \`kit/\` | Shared components for JSX screens. Import them as ${kitImport}. |
 | \`tokens/*.tokens.json\` | Design tokens. Change them with \`taste tokens set\`, not by hand. |
 | \`comments/cN.json\` | Review comments, one file each. Files attached to them are in \`comments/files/\`. |
@@ -63,7 +63,9 @@ ${design}
    descriptions under titles", on two lines.
    Never close a comment yourself. The person closes it in review, or reopens
    it with a note that you will find in \`taste comments\`.
-6. Listen for more: run \`taste wait\` in the background (or call
+6. Added, removed or moved screens? Run \`taste tidy <page>\` (or call
+   \`taste_tidy\`) on every page you touched, before you say you are done.
+7. Listen for more: run \`taste wait\` in the background (or call
    \`taste_wait\`). It returns as soon as the person presses Send on the
    canvas, with the comments they sent and any note. Address them the same
    way, then wait again. While you wait, the canvas shows that you are
@@ -95,6 +97,12 @@ ${design}
   itself. Its first line may set its size and name:
   \`<!-- taste width=390 title="Home, mobile" -->\` (\`// taste width=390\`
   after the imports of a JSX screen).
+- Keep every page in order. Whenever you add, remove, rename by hand or
+  rearrange screens, finish with \`taste tidy <page>\`: it closes the gaps
+  between columns and rows and keeps the rows as they are. To arrange a page
+  yourself, give \`taste_tidy\` its \`rows\` (one flow, or one kind of
+  screen, per row, in the order a person would read them). Never leave
+  screens scattered, overlapping or with holes where others were.
 - The person may edit on the canvas: text, styles, and the tree itself
   (delete, duplicate, reorder, draw a rectangle or a line of text). Those
   edits are written into the screen file as plain markup (an inline \`style\`,
@@ -153,7 +161,7 @@ taste fork <live item>            make an editable draft from a live screen
 taste add page|live|note ...      create a page, a live screen or a note
 taste tokens [set|import|export|lint]
 taste refs [page]                 reference images and notes
-taste tidy [page]                 lay the screens out again in rows
+taste tidy [page]                 close the gaps between screens, row by row
 taste selection                   what the person has selected right now
 taste tools [name]                every MCP tool, or one tool's arguments
 taste tool <name> '{json}'        run any MCP tool from the shell

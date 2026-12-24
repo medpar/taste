@@ -135,6 +135,7 @@ export function taskPrompt(project, task) {
     task.scope === 'code' ? '- You may change the app\'s code as well as the designs.' : '- Change files in taste/ only. If the request needs the app\'s code, say so at the end instead.',
     '- Change what was asked and leave the rest as it is. Use the project tokens and components.',
     '- Look at each screen you changed with taste_screenshot before you finish, and fix what looks wrong.',
+    '- If you add, remove or move screens, call taste_tidy on the page at the end, so no gaps or stray screens are left on the canvas.',
     task.comments?.length ? '- Mark each comment you dealt with using taste_comment_update (action "address"). Never close one.' : null,
     '- Nobody can answer questions while you work: choose the sensible reading and say which one you took.',
     '- Do not call taste_wait, start other agents, or commit anything.',

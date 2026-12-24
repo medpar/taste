@@ -141,11 +141,19 @@ export function guide(project, { write } = {}) {
   return 'Wrote taste/AGENTS.md.';
 }
 
-/** Lays screens out again in rows. One page, or all of them. */
-export function tidy(project, { page } = {}) {
+const said = (p, n) => `${p.title}: ${p.locked ? 'locked, left as it is' : n ? `${n} ${n === 1 ? 'screen' : 'screens'} moved` : 'in order already'}`;
+
+/** Puts screens in even rows with no gaps, on one page or all of them. `rows` names the screens of each row; `files` goes by file name. */
+export function tidy(project, { page, rows, files } = {}) {
+  if (rows?.length && !page) throw new TasteError('Say which page the rows are for.');
   const pages = pagesOf(project).filter((p) => !page || p.slug === page);
   if (!pages.length) throw new TasteError(`No page "${page}". Run \`taste status\` to list them.`);
-  return pages.map((p) => `${p.title}: ${tidyPage(project, p)} screens moved`).join('\n');
+  const names = rows?.map((row) => row.map((ref) => {
+    const it = pages[0].items.find((i) => i.id === ref || i.file === ref) || resolveItem(project, ref);
+    if (!pages[0].items.some((i) => i.id === it.id)) throw new TasteError(`${it.id} is not on the page "${page}". Move it there first with taste_move_screens.`);
+    return it.file;
+  }));
+  return pages.map((p) => said(p, tidyPage(project, p, { rows: names, files }))).join('\n');
 }
 
 /** A page's brief: prints it, or with `text` writes it (an empty text removes it). */

@@ -33,6 +33,7 @@ const WORDS = {
   taste_rename: 'Naming layers',
   taste_rename_screen: 'Renaming',
   taste_move_screens: 'Arranging screens',
+  taste_tidy: 'Arranging screens',
   taste_variants: 'Making variants',
   taste_component_write: 'Writing a component',
   taste_update_props: 'Changing a component',

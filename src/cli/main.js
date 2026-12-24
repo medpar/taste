@@ -52,7 +52,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   taste add live <page> <route|url> [--source s] [--width 390] [--name n]
   taste add note <page> "text"
   taste discover [--page screens]    a live screen for every Next.js route
-  taste tidy [page]                  lay the screens out again in rows
+  taste tidy [page] [--by-name]      close the gaps between screens, row by row
   taste refs [page]                  reference images, notes and the brief
   taste brief [page] [--set "..."]   a page's brief: what it is for and the
                                      direction; --set writes it
@@ -91,7 +91,7 @@ const HELP = `taste: a design canvas your coding agents can read and write
   Every command accepts --project <dir>. Items are named <page>/<file>;
   a unique part of the name is enough.`;
 
-const BOOLEAN = new Set(['json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out', 'quiet', 'on', 'off', 'run', 'code', 'each']);
+const BOOLEAN = new Set(['by-name', 'json', 'restore', 'replace', 'write', 'full-page', 'help', 'no-open', 'no-pointer', 'strict-port', 'all', 'browser', 'exit-with-parent', 'exit-when-idle', 'start', 'stop', 'sign-in', 'sign-out', 'quiet', 'on', 'off', 'run', 'code', 'each']);
 
 /** Flags that take a value for these commands and none for the others. */
 const VALUED = { ask: ['on'], tasks: ['stop'] };
@@ -215,7 +215,7 @@ async function run(argv) {
     case 'add':
       return (await import('../ops/canvas.js')).add(project, { what: args[0], page: args[1], value: args[0] === 'page' ? args[1] : args.slice(2).join(' '), source: flags.source, width: flags.width, height: flags.height, name: flags.name, fullPage: flags['full-page'] });
     case 'tidy':
-      return (await import('../ops/canvas.js')).tidy(project, { page: args[0] });
+      return (await import('../ops/canvas.js')).tidy(project, { page: args[0], files: flags['by-name'] });
     case 'discover':
       return (await import('../ops/canvas.js')).discover(project, { source: flags.source, page: flags.page });
     case 'refs':

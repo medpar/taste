@@ -81,6 +81,7 @@ works too.
 | `taste_export` | PNG, JPG, WebP, SVG or PDF (one or combined) in `~/Downloads/Taste`. |
 | `taste_add_live` | A live screen of a route of the running app. |
 | `taste_rename_screen`, `taste_move_screens` | Rename items or move them to another page. |
+| `taste_tidy` | Close the gaps between the screens of a page, or arrange them in the rows it is given. |
 | `taste_trash`, `taste_restore` | Move items to the trash and bring them back. |
 | `taste_note` | A sticky note for you on a page. |
 | `taste_projects`, `taste_open` | Canvases open on this machine; show a screen on yours, or zoom in on one element of it (`node`). |
@@ -145,4 +146,6 @@ The guide (`taste guide`) asks agents to:
   into them when they touch that element;
 - check every change with a screenshot or `taste_styles`, and call
   `taste_finish` when they are done;
+- keep pages in order: after adding, removing or moving screens, run
+  `taste_tidy`, so no gaps or stray screens are left;
 - mark comments addressed, and leave closing them to you.

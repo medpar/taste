@@ -1,10 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isFrame, pagesDir } from './project.js';
+import { GAP, ROW_GAP, attach, groupRows, placeRows } from './rows.js';
 import { readJSON, writeJSON } from './util.js';
 
-const GAP = 120;
-const ROW_GAP = 300;
 const PER_ROW = 6;
 const DEFAULT = { note: [260, 200], image: [480, 360] };
 
@@ -134,37 +133,45 @@ function defaultSize(project, item) {
   return DEFAULT[item.kind] || [320, 240];
 }
 
+/** The end of the last row of a page, where the next screen goes, and the bottom of everything on it. */
+function endOf(page, layout) {
+  const placed = page.items.map((it) => ({ it, b: layout[it.file] })).filter(({ b }) => b && Number.isFinite(b.x));
+  if (!placed.length) return { left: 0, right: -GAP, top: 0, bottom: 0 };
+  const boxes = placed.map(({ b }) => ({ ...b, y: b.y ?? 0, w: b.w || 0, h: b.h || 0 }));
+  const screens = placed.map(({ it }, i) => isFrame(it.kind) && !it.variantOf && boxes[i]).filter(Boolean);
+  const row = groupRows(screens.length ? screens : boxes).at(-1);
+  const top = row[0].y;
+  const low = Math.max(...row.map((b) => b.y + b.h));
+  return {
+    left: Math.min(...(screens.length ? screens : boxes).map((b) => b.x)),
+    // Past whatever stands beside the row, a note or an image too.
+    right: Math.max(...boxes.filter((b) => row.includes(b) || (b.y < low && b.y + b.h > top)).map((b) => b.x + b.w)),
+    top,
+    bottom: Math.max(...boxes.map((b) => b.y + b.h)),
+  };
+}
+
 /**
  * Gives every item of a page a box. Items an agent just created have none, so
- * they are placed in a row after the last one, and the layout is saved.
+ * they are placed at the end of the last row, and the layout is saved.
  */
 export function withLayout(project, page) {
   const layout = readLayout(project, page.slug);
-  let right = -GAP;
-  let top = 0;
-  let bottom = 0;
-  for (const it of page.items) {
-    const b = layout[it.file];
-    if (b && Number.isFinite(b.x)) {
-      right = Math.max(right, b.x + (b.w || 0));
-      top = Math.min(top, b.y ?? 0);
-      bottom = Math.max(bottom, (b.y ?? 0) + (b.h || 0));
-    }
-  }
-  const limit = rowLimit(project);
+  let end = null;
   let dirty = false;
   for (const it of page.items) {
     let b = layout[it.file];
     if (!b || !Number.isFinite(b.x)) {
       const [w, h] = defaultSize(project, it);
+      end ||= endOf(page, layout);
       // A long import wraps into rows instead of one endless strip.
-      if (right > 0 && right + GAP + w > limit) {
-        right = -GAP;
-        top = bottom + ROW_GAP;
+      if (end.right > end.left && end.right + GAP + w > end.left + rowLimit(project)) {
+        end.right = end.left - GAP;
+        end.top = end.bottom + ROW_GAP;
       }
-      b = layout[it.file] = { x: right + GAP, y: top, w, h, ...(b || {}) };
-      right = b.x + b.w;
-      bottom = Math.max(bottom, b.y + b.h);
+      b = layout[it.file] = { x: end.right + GAP, y: end.top, w, h, ...(b || {}) };
+      end.right = b.x + b.w;
+      end.bottom = Math.max(end.bottom, b.y + b.h);
       dirty = true;
     }
     // A width written in the file applies when it is new or changes; after that a resize on the canvas wins.
@@ -186,35 +193,53 @@ export function withLayout(project, page) {
   return page;
 }
 
+/** In file order, as many to a row as fit. */
+function byName(frames, limit) {
+  const rows = [];
+  let x = Infinity;
+  for (const f of frames) {
+    if (x + f.b.w > limit) rows.push([]), (x = 0);
+    rows.at(-1).push(f);
+    x += f.b.w + GAP;
+  }
+  return rows;
+}
+
 /**
- * Lays the screens of a page out again in rows, in file order, each row as tall
- * as its tallest screen. Notes, reference images and locked screens stay where they are.
+ * Puts the screens of a page in even rows, with no gaps between them. They
+ * keep the rows and the order they are in; `rows`, lists of file names, says
+ * another arrangement (what it leaves out follows below), and `files` goes by
+ * file name instead. Notes and images move with the screen they are next to.
+ * Locked screens stay where they are, and variants start below their original.
  * @returns {number} how many screens moved
  */
-export function tidy(project, page) {
+export function tidy(project, page, { rows, files } = {}) {
   if (page.locked) return 0;
   const layout = readLayout(project, page.slug);
-  // Locked screens keep their place.
-  const frames = page.items.filter((it) => isFrame(it.kind) && layout[it.file] && !layout[it.file].locked);
+  const all = page.items.filter((it) => layout[it.file]).map((it) => ({ it, b: layout[it.file] }));
+  const screens = all.filter(({ it }) => isFrame(it.kind));
+  const frames = screens.filter(({ b }) => !b.locked);
   if (!frames.length) return 0;
-  const boxes = frames.map((it) => layout[it.file]);
-  const x0 = Math.min(...boxes.map((b) => b.x));
-  const limit = x0 + rowLimit(project);
-  let x = x0;
-  let y = Math.min(...boxes.map((b) => b.y));
-  let rowHeight = 0;
+  const named = (rows || []).map((r) => r.map((name) => frames.find((f) => f.it.file === name)).filter(Boolean)).filter((r) => r.length);
+  const rest = frames.filter((f) => !named.flat().includes(f));
+  const order = files ? byName(frames, rowLimit(project)) : [...named, ...groupRows(rest, (f) => f.b)];
+  const itemOf = new Map(frames.map((f) => [f.b, f.it]));
+  const originalOf = (b) => frames.find((f) => f.it.id === itemOf.get(b).variantOf)?.b;
+  const along = attach(screens.map((s) => s.b), all.filter(({ it, b }) => !isFrame(it.kind) && !b.locked).map((o) => o.b));
+  const placed = placeRows(order.map((r) => r.map((f) => f.b)), {
+    x0: Math.min(...frames.map((f) => f.b.x)),
+    y0: Math.min(...frames.map((f) => f.b.y)),
+    along,
+    fixed: screens.filter(({ b }) => b.locked).map((s) => s.b),
+    startOf: (row, done) => (row.every((b) => originalOf(b)) ? done.get(originalOf(row[0]))?.x : null),
+  });
   let moved = 0;
-  for (const b of boxes) {
-    if (x > x0 && x + b.w > limit) {
-      x = x0;
-      y += rowHeight + ROW_GAP;
-      rowHeight = 0;
-    }
-    if (b.x !== x || b.y !== y) moved++;
-    b.x = x;
-    b.y = y;
-    x += b.w + GAP;
-    rowHeight = Math.max(rowHeight, b.h || 0);
+  for (const [b, to] of placed) {
+    const dx = to.x - b.x;
+    const dy = to.y - b.y;
+    if (!dx && !dy) continue;
+    moved++;
+    for (const o of [b, ...along.get(b)]) (o.x += dx), (o.y += dy);
   }
   if (moved) writeLayout(project, page.slug, layout);
   return moved;

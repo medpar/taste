@@ -1,5 +1,6 @@
 import * as edit from '../../ops/edit.js';
 import * as files from '../../ops/files.js';
+import { settle } from '../../ops/settle.js';
 import { ITEM, NODE, NODES, PAGE, list, num, obj, str } from './shared.js';
 
 /**
@@ -10,13 +11,13 @@ import { ITEM, NODE, NODES, PAGE, list, num, obj, str } from './shared.js';
 export const WRITE = [
   {
     name: 'taste_create_screen',
-    description: 'Creates a draft screen (an artboard) on a page. Pass html for an .html draft or jsx for a .tsx draft that can import kit components; either may be left empty and filled with taste_write.',
+    description: 'Creates a draft screen (an artboard) on a page. Pass html for an .html draft or jsx for a .tsx draft that can import kit components; either may be empty at first.',
     inputSchema: obj({ page: PAGE, name: str('Title of the screen.'), width: num('Default: the project viewport.'), height: num('Leave out to follow the content.'), html: str('HTML of the screen.'), jsx: str('JSX of the screen: imports, then one root element.') }, ['page', 'name']),
     run: (p, a) => files.createScreen(p, a),
   },
   {
     name: 'taste_write',
-    description: 'Writes new markup into a draft: inside an element (as its last child), before or after it, or in its place. Without node it goes at the screen\'s top level. Use the screen\'s language: HTML in .html, JSX in .tsx. Write one visual group per call.',
+    description: 'Writes new markup into a draft: inside an element (as its last child), before or after it, or in its place. Without node, at the top level. HTML in .html, JSX in .tsx. Write one visual group per call.',
     inputSchema: obj({ item: ITEM, node: NODE, where: { type: 'string', enum: ['inside', 'before', 'after', 'replace'], description: 'Default inside.' }, code: str('The markup.') }, ['item', 'code']),
     run: (p, a) => edit.write(p, a),
   },
@@ -28,7 +29,7 @@ export const WRITE = [
   },
   {
     name: 'taste_set_text',
-    description: 'Replaces the text of elements. Pass html instead of text to write rich text (spans, links, <br>).',
+    description: 'Replaces the text of elements; html instead of text for rich text (spans, links).',
     inputSchema: obj({ item: ITEM, updates: list(obj({ nodes: { type: 'array', items: { type: 'string' } }, text: str('Plain text.'), html: str('Markup, for mixed formatting.') }, ['nodes']), 'Each: elements and their new text.') }, ['item', 'updates']),
     run: (p, a) => edit.setText(p, a),
   },
@@ -58,7 +59,7 @@ export const WRITE = [
   },
   {
     name: 'taste_move',
-    description: 'Moves elements before or after another element, or into it as its last children. They keep their markup.',
+    description: 'Moves elements before or after another element, or into it as its last children.',
     inputSchema: obj({ item: ITEM, nodes: NODES, before: NODE, after: NODE, into: NODE }, ['item', 'nodes']),
     run: (p, a) => edit.move(p, a),
   },
@@ -68,7 +69,7 @@ export const WRITE = [
     inputSchema: obj({ items: { type: 'array', items: { type: 'string' }, description: 'Screens; leave out for all.' } }),
     run: async (p, a) => {
       await edit.working(p, a.items || [], false);
-      return 'Done. The person sees the screens as finished.';
+      return ['Done. The person sees the screens as finished.', ...settle(p)].join('\n');
     },
   },
 ];

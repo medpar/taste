@@ -32,7 +32,7 @@ export const FILES = [
   },
   {
     name: 'taste_add_live',
-    description: 'Adds a live screen: a route of the running app, rendered on the canvas and kept in sync with taste_sync.',
+    description: 'Adds a live screen: a route of the running app, kept in sync with taste_sync.',
     inputSchema: obj({ page: PAGE, route: str('Path such as /settings, or a full URL.'), source: str('Source name from taste.json; default the first.'), name: str('Title.'), width: num('Viewport width.'), height: num('Viewport height.'), fullPage: bool('Capture the whole page height.') }, ['page', 'route']),
     run: (p, a) => canvas.add(p, { what: 'live', page: a.page, value: a.route, source: a.source, name: a.name, width: a.width, height: a.height, fullPage: a.fullPage }),
   },
@@ -47,6 +47,12 @@ export const FILES = [
     description: 'Moves screens, notes or images to another page.',
     inputSchema: obj({ items: strs('Items to move.'), page: PAGE }, ['items', 'page']),
     run: (p, a) => files.moveScreens(p, a),
+  },
+  {
+    name: 'taste_tidy',
+    description: 'Closes the gaps between the screens of a page, keeping their rows and order. Call it after adding, removing or moving screens.',
+    inputSchema: obj({ page: PAGE, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'Another arrangement: the screens of each row, left to right.' } }, ['page']),
+    run: (p, a) => canvas.tidy(p, a),
   },
   {
     name: 'taste_trash',
@@ -98,7 +104,7 @@ export const FILES = [
   },
   {
     name: 'taste_update_props',
-    description: 'Changes the props of component instances in a JSX screen, or resets them to their defaults. Name the instance by component and line (from taste_tree or the file), or by its index among that component\'s instances; with neither, every instance changes.',
+    description: 'Changes the props of component instances in a JSX screen, or resets them to their defaults. Name the instance by component and line, or by its index among that component\'s instances; with neither, all change.',
     inputSchema: obj(
       { item: ITEM, updates: list(obj({ component: str('Such as Button.'), line: num('Line its tag starts on.'), index: num('Which instance, from 0.'), props: { type: 'object', description: 'Props to set, such as {"label": "Save", "variant": "secondary"}.' }, resetProps: strs('Props to remove, so the default applies.') }, ['component'])) },
       ['item', 'updates'],

@@ -90,7 +90,7 @@ export const routes = {
     const { page } = await readJson(req);
     const found = pagesOf(ctx.project).find((p) => p.slug === page);
     if (!found) throw new TasteError(`No page "${page}".`);
-    return { moved: tidy(ctx.project, found) };
+    return { moved: tidy(ctx.project, found, { files: true }) };
   },
 
   'POST /api/comments': async (ctx, req) => createComment(ctx.project, await readJson(req)),

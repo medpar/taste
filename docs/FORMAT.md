@@ -117,7 +117,8 @@ profile, `~/.taste/chrome`.
 { "01-home.html": { "x": 0, "y": 0, "w": 1440, "h": 900 }, "direction.note.md": { "x": 1560, "y": 0, "w": 260, "h": 200, "color": "yellow" } }
 ```
 
-An item without an entry is placed after the last one. A draft's height
+An item without an entry is placed at the end of the last row. The canvas and
+`taste tidy` write this file; do not edit it by hand. A draft's height
 follows its content, and a screen that grows pushes the rows under it down.
 `mw` remembers the width last read from the file's meta
 comment, so a resize made on the canvas is kept. `z` is the stacking order set
