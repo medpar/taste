@@ -10,6 +10,7 @@ import { renderTokens } from './tokens/list.js';
 import { openInNewTab } from './tabs.js';
 import { liveHead, signInRows } from './live.js';
 import { rowButton } from './side-keys.js';
+import { fitRest, isSizing, sidePart, sideRule } from './side-parts.js';
 import { lockPage } from '../canvas/arrange.js';
 
 /** The left panel: the pages of the project, and what is on the one in view. */
@@ -188,11 +189,15 @@ function schedule(full = true) {
 
 function render() {
   const left = document.getElementById('left');
+  if (isSizing()) return; // it is drawn again when the line is let go
   // A name being typed is not redrawn away: the field would lose its text and the focus.
   if (left.contains(document.activeElement) && document.activeElement.matches('.side-name')) return;
   // Keep the scroll position of the item list, and the row that has the focus, across redraws.
   const held = left.contains(document.activeElement) ? document.activeElement.closest('.row') : null;
   const scrollTop = left.querySelector('.side-scroll')?.scrollTop || 0;
+  const heldRule = left.contains(document.activeElement) ? document.activeElement.dataset.sizes : null;
+  const partTops = [...left.querySelectorAll('.side-part')].map((el) => [el.dataset.part, el.scrollTop]);
+  const moved = lastRenderedPage !== S.page || lastRenderedSide !== S.side;
   lastRenderedSide = S.side;
   lastRenderedPage = S.page;
   if (S.side === 'components') return mount(left, sideTabs(), ...[renderKit()].flat());
@@ -208,22 +213,30 @@ function render() {
   const live = [];
   const designs = [];
   for (const p of S.pages) (isLivePage(p) ? live : designs).push(p);
+  const pagesOpen = !isFolded('pages') || adding;
+  const liveOpen = live.length > 0 && !isFolded('live');
   mount(
     left,
     sideTabs(),
     sectionHead('pages', 'Pages', render, canEdit() && h('button.icon-btn', { title: 'New page', 'aria-label': 'New page', onclick: addPage }, icon('plus'))),
-    !isFolded('pages') ? pageRows(designs, 'Pages', false) : null,
-    adding ? pageInput(null) : null,
-    live.length ? h('div.side-rule') : null,
-    live.length ? sectionHead('live', 'Live app', render, liveHead()) : null,
-    ...((live.length && signInRows()) || []),
-    live.length && !isFolded('live') ? pageRows(live, 'Live app', true) : null,
-    h('div.side-rule'),
+    pagesOpen ? sidePart('pages', !isFolded('pages') ? pageRows(designs, 'Pages', false) : null, adding ? pageInput(null) : null) : null,
+    live.length ? sideRule(pagesOpen && 'pages', render) : null,
+    live.length ? sectionHead('live', 'Live app', render, liveHead(!liveOpen)) : null,
+    liveOpen ? sidePart('live', signInRows(), pageRows(live, 'Live app', true)) : null,
+    sideRule(!isFolded('screens') && (liveOpen ? 'live' : pagesOpen && 'pages'), render),
     ...screensSection(render),
   );
+  fitRest();
+  for (const [id, top] of partTops) {
+    const el = left.querySelector(`.side-part[data-part="${id}"]`);
+    if (el) el.scrollTop = top;
+  }
+  // The page you go to is in view in its list.
+  if (moved) left.querySelector('.side-part .row[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   const scroller = left.querySelector('.side-scroll');
   if (scroller) scroller.scrollTop = scrollTop;
-  if (held?.dataset.page) rowButton('data-page', held.dataset.page)?.focus({ preventScroll: true });
+  if (heldRule) left.querySelector(`[data-sizes="${heldRule}"]`)?.focus({ preventScroll: true });
+  else if (held?.dataset.page) rowButton('data-page', held.dataset.page)?.focus({ preventScroll: true });
   else if (held?.dataset.id) rowButton('data-id', held.dataset.id)?.focus({ preventScroll: true });
   left.querySelector('.layer.is-picked')?.scrollIntoView({ block: 'nearest' });
 }

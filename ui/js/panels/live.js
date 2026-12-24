@@ -59,21 +59,23 @@ function ago(t) {
   return min < 1440 ? `${Math.floor(min / 60)} h ago` : `${Math.floor(min / 1440)} d ago`;
 }
 
-/** What goes at the end of the section's heading. */
-export function liveHead() {
+/** What goes at the end of the section's heading. While it is folded, that says so when an app asks for a sign-in. */
+export function liveHead(folded = false) {
   if (CLOUD) return null;
   const at = Math.max(S.live?.checkedAt || 0, S.syncedAt || 0);
   const busy = syncing();
-  const text = busy ? 'Syncing' : at ? ago(at) : '';
+  const out = folded && canEdit() ? live().filter((it) => it.signIn).length : 0;
+  const text = busy ? 'Syncing' : out ? 'Needs a sign-in' : at ? ago(at) : '';
+  const about = busy ? 'Capturing the live screens' : out ? `${out} ${out === 1 ? 'screen needs' : 'screens need'} a sign-in. Open the section to sign in.` : `Checked ${new Date(at).toLocaleString()}. Screens of a deployed site stay current by themselves.`;
   return h(
     'span.side-live',
     {},
-    text ? h('span.side-ago', { title: busy ? 'Capturing the live screens' : `Checked ${new Date(at).toLocaleString()}. Screens of a deployed site stay current by themselves.` }, text) : null,
+    text ? h('span.side-ago', { title: about }, text) : null,
     h('button.icon-btn', { title: 'Sync live screens now  ⇧S', 'aria-label': 'Sync live screens', disabled: busy, class: busy ? 'is-turning' : '', onclick: () => sync() }, icon('sync')),
   );
 }
 
-/** One row per app that asks for a sign-in, under the heading. */
+/** One row per app that asks for a sign-in, at the top of the section. */
 export function signInRows() {
   if (CLOUD || !canEdit()) return null;
   const apps = new Map(); // host -> its screens

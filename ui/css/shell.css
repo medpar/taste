@@ -170,11 +170,15 @@ html.native .app {
   cursor: col-resize;
   user-select: none;
 }
+.app.is-sizing-y {
+  cursor: row-resize;
+}
 .app.is-sizing iframe {
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .side-grip::after {
+  .side-grip::after,
+  .side-sizer::after {
     transition: none;
   }
 }
@@ -209,7 +213,7 @@ html.native .app {
   outline: 2px solid var(--select);
   outline-offset: 1px;
 }
-/* Live app: how current its screens are, and the way in to an app that asks for a sign-in. */
+/* Live app: how current its screens are, and in it the way in to an app that asks for a sign-in. */
 .side-live {
   display: flex;
   align-items: center;
@@ -289,11 +293,47 @@ button.twisty:focus-visible {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Pages and Live app scroll by themselves, and leave room for the screens below (ui/js/panels/side-parts.js). */
+.side-part {
+  flex: 0 1000 auto;
+  min-height: 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .side-rule {
   flex: none;
   height: 1px;
   margin: 6px 0;
   background: var(--line);
+}
+/* A line that resizes the list above it. */
+.side-sizer {
+  position: relative;
+  height: 13px;
+  margin: 0;
+  background: none;
+  cursor: row-resize;
+  touch-action: none;
+}
+.side-sizer::after {
+  content: "";
+  position: absolute;
+  inset: 6px 0 auto;
+  height: 1px;
+  background: var(--line);
+  transition: background-color 140ms var(--ease);
+}
+.side-sizer:hover::after,
+.app.is-sizing .side-sizer:active::after {
+  background: var(--select);
+}
+.side-sizer:focus-visible {
+  outline: none;
+}
+.side-sizer:focus-visible::after {
+  top: 5px;
+  height: 2px;
+  background: var(--select);
 }
 
 .rows {
