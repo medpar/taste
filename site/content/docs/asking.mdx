@@ -32,6 +32,30 @@ Three agents work at a time and the rest wait. Two requests about the same
 screen never run together: the second starts when the first is done. A task
 that is still going after 30 minutes is stopped.
 
+## Who is working
+
+While an agent works, an **AI** circle sits at the top right of the canvas,
+with a number when there are several. It is there for the agents Taste starts
+and for the ones you run yourself, in a terminal or an editor, once they
+[listen for your comments](/docs/comments#hand-it-to-your-agent) or change a
+screen. It is grey while an agent only listens. Click it to see, for each one:
+
+- its name, and the model if you chose one;
+- what it is doing now, and for how long;
+- the screens it is on, and the comments it took with how many are done.
+  Click one to go there;
+- where it runs: started from this canvas, or the app and the folder of an
+  agent you started yourself.
+
+**Follow** takes your view to the screen it works on, and along when it goes
+to the next one, the way you follow [a person](/docs/sharing#working-together).
+Scroll, click the canvas or press <kbd>Esc</kbd> to stop. *Follow the agent at
+work* in [quick actions](/docs/canvas#quick-actions) does the same.
+
+The line at the foot of the Comments tab opens the same details. When no agent
+is working, it says which one **Send** starts, and **Change** picks another
+agent or model.
+
 ## Tasks
 
 The **Tasks** tab lists what you asked for, newest first, with what each

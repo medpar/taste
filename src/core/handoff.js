@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { listComments } from './comments.js';
+import { alive, listSessions } from './sessions.js';
 import { mkdirp, now, readJSON, sleep, writeJSON } from './util.js';
 
 /**
@@ -12,21 +13,14 @@ import { mkdirp, now, readJSON, sleep, writeJSON } from './util.js';
  *
  * taste/.cache/agent/handoff.json   {seq, pending: [{seq, at, ids, note}], taken: {seq, at, ids}}
  * taste/.cache/agent/listen-<pid>.json   {pid, since, via}
+ *
+ * Who that agent is, and what it does with them, is in sessions.js.
  */
 
 const dir = (project) => path.join(project.root, '.cache', 'agent');
 const queueFile = (project) => path.join(dir(project), 'handoff.json');
 
 const readQueue = (project) => readJSON(queueFile(project), null) || { seq: 0, pending: [], taken: null };
-
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
 
 /** Queues comments for the agent. Without ids, every open comment goes. */
 export function sendToAgent(project, { ids, note = '' } = {}) {
@@ -55,7 +49,7 @@ export function takeHandoff(project) {
   return out;
 }
 
-/** The agents waiting now, and the state of the queue, for the canvas. */
+/** The agents waiting now, the state of the queue, and who listens or works, for the canvas. */
 export function agentState(project) {
   const listening = [];
   let names = [];
@@ -69,7 +63,7 @@ export function agentState(project) {
   }
   const q = readQueue(project);
   const pending = q.pending.length ? { count: new Set(q.pending.flatMap((p) => p.ids)).size, at: q.pending[q.pending.length - 1].at } : null;
-  return { listening: listening.length, pending, taken: q.taken };
+  return { listening: listening.length, pending, taken: q.taken, sessions: listSessions(project) };
 }
 
 /**

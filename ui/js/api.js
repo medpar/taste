@@ -42,7 +42,8 @@ export function load() {
         live: d.live || null,
         components: d.components || [],
         working: d.working || [],
-        agent: d.agent || null,
+        // The relay has no agents: a shared copy hears of them from its room.
+        agent: CLOUD ? S.agent : d.agent || null,
         tasks: d.tasks || [],
         agents: d.agents || [],
       });
@@ -109,6 +110,8 @@ if (CLOUD)
     heard(m);
   });
 
+const sameWork = (a, b) => JSON.stringify(a, (k, v) => (k === 'step' ? undefined : v)) === JSON.stringify(b, (k, v) => (k === 'step' ? undefined : v));
+
 /** What the canvas hears: a file changed, an agent works, a thumbnail is ready. */
 function heard(m) {
   if (later(m)) return;
@@ -126,8 +129,10 @@ function heard(m) {
   } else if (m.type === 'task') emit('task', m);
   else if (m.type === 'focus') emit('agent-focus', m);
   else if (m.type === 'agent') {
+    // Only another step: what shows it changes in place, and nothing is drawn again under the pointer.
+    const step = sameWork(S.agent, m.agent);
     S.agent = m.agent;
-    emit('agent');
+    emit(step ? 'agent-step' : 'agent');
   } else if (m.type === 'live') {
     S.live = m.live;
     emit('live');

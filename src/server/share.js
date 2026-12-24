@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRoom, getAccess, getFile, links, newKeys, removeRoom, setAccess, socketUrl } from '../core/relay.js';
+import { agentName } from '../agents/run.js';
+import { agentState } from '../core/handoff.js';
+import { forOthers } from '../core/sessions.js';
 import { copiesOn, publicAccount, readAccount } from '../core/account.js';
 import { fileSha, isSynced, plan, readCloud, readShare, syncedFiles, writeCloud, writeShare } from '../core/share.js';
 import { Channel } from './channel.js';
@@ -8,7 +11,7 @@ import { drop, resolve, take, upload } from './share-files.js';
 import { changedAssets, jsxScreens, leftovers } from './uploads.js';
 
 const posix = (p) => p.split(path.sep).join('/');
-const FORWARD = new Set(['working', 'agent', 'focus']);
+const FORWARD = new Set(['working', 'focus']);
 // Writes that land together (an agent's burst, a batch of thumbnails) go up together.
 const GATHER = 120;
 
@@ -122,6 +125,8 @@ export class Host {
           this.error = null;
           this.tell();
           this.send({ type: 'working', ids: [...(this.ctx.working?.keys() || [])] });
+          this.agentWas = '';
+          this.tellAgents();
           if (this.queue.size || this.snaps.size || this.extra.size) this.soon();
         });
       },
@@ -217,12 +222,29 @@ export class Host {
   event(evt) {
     if (!this.share) return;
     if (FORWARD.has(evt.type)) this.send(evt);
+    if (evt.type === 'agent' || evt.type === 'task') this.tellAgents();
     if (evt.type === 'shot' && evt.id) this.extra.add(this.ctx.shooter.file(evt.id));
     if (evt.type === 'change' && evt.frames) {
       if (evt.frames === 'all') this.assetsDirty = true;
       for (const id of evt.frames === 'all' ? jsxScreens(this.ctx.project) : evt.frames) if (/\.(jsx|tsx)$/.test(id)) this.snaps.add(id);
     }
     if (evt.type === 'shot' || evt.type === 'change') this.soon();
+  }
+
+  /** Which agents work, and on which screens: told when that changes, not at every step they take. */
+  tellAgents() {
+    if (this.telling || !this.ch) return;
+    this.telling = setTimeout(() => {
+      this.telling = null;
+      if (!this.ch?.live) return;
+      const tasks = (this.ctx.runner?.list() || []).filter((t) => t.status === 'running').map((t) => ({ ...t, agent: agentName(t.agent) }));
+      const agent = forOthers(agentState(this.ctx.project), tasks);
+      const now = JSON.stringify(agent);
+      if (now === this.agentWas) return;
+      this.agentWas = now;
+      this.send({ type: 'agent', agent });
+    }, 500);
+    this.telling.unref?.();
   }
 
   /** Sends what changed after a moment. While the socket is down it waits: the comparison on reconnecting covers it. */

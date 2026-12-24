@@ -1,10 +1,12 @@
 import { api } from '../api.js';
 import { attempt, copy, h, toast } from '../dom.js';
 import { icon } from '../icons.js';
-import { S, setPanel } from '../store.js';
+import { S } from '../store.js';
 import { ago } from '../threads.js';
 import { connectHelp } from './connect.js';
-import { agentName, ask, liveTasks, prefs } from '../agent/tasks.js';
+import { atWork, listening } from '../agent/at-work.js';
+import { openAgents } from '../agent/details.js';
+import { agentName, ask, prefs } from '../agent/tasks.js';
 
 /**
  * Handing comments to an agent, at the foot of the Comments tab. An agent
@@ -44,7 +46,7 @@ export async function sendComments(ids, note = '') {
   if (!r) return null;
   const n = r.ids.length;
   const what = n ? `${n} comment${n > 1 ? 's' : ''}` : 'your note';
-  toast(S.agent?.listening ? `Sent ${what} to your agent` : `${what[0].toUpperCase()}${what.slice(1)} will go to your agent when it runs taste wait`);
+  toast(S.agent?.listening ? `Sent ${what} to ${listening()[0].name}` : `${what[0].toUpperCase()}${what.slice(1)} will go to your agent when it runs taste wait`);
   return r;
 }
 
@@ -52,24 +54,33 @@ const when = (iso) => (ago(iso) === 'now' ? 'just now' : `${ago(iso)} ago`);
 const comments = (n) => `${n} comment${n === 1 ? '' : 's'}`;
 const recent = (t) => t && Date.now() - Date.parse(t.at) < 3600e3;
 
-/** One line on what the agent is doing with the comments, and how to get one listening. */
+/** One line on who has the comments or gets them next. A click opens the details, and a way to follow them. */
 function status() {
   const a = S.agent || {};
-  const line = (cls, text, tip) => h('p.ho-status', { class: cls, title: tip }, text);
-  if (a.pending) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, a.listening ? 'Your agent is picking it up.' : 'It goes to your agent when it runs taste wait.');
-  if (a.listening) return line('is-live', recent(a.taken) ? `Agent listening · took ${comments(a.taken.ids.length)} ${when(a.taken.at)}` : 'Agent listening', 'Send hands your agent the open comments at once.');
-  if (S.agents.length) {
-    const n = liveTasks().length;
-    if (n) return h('p.ho-status.is-working', {}, h('button.ho-inline', { onclick: () => setPanel('tasks') }, `${n} task${n > 1 ? 's' : ''} running`));
-    return line('is-live', `Send starts ${agentName(prefs().agent)}`, 'It runs on this computer, one agent for each screen with comments. Follow it in the Tasks tab.');
-  }
+  const line = (cls, text, tip) => h('button.ho-status', { class: cls, title: `${tip} Click for details.`, 'data-agents': 'foot', 'aria-haspopup': 'dialog', onclick: (e) => openAgents(e.currentTarget) }, h('span.ho-dot'), h('span.ho-text', {}, text), icon('down', 11));
+  const busy = atWork();
+  const [ear] = listening();
+  if (a.pending) return line('is-waiting', `Sent ${a.pending.count ? comments(a.pending.count) : 'a note'}`, ear ? `${ear.name} is picking it up.` : 'It goes to your agent when it runs taste wait.');
+  if (busy.length) return line('is-working', doing(busy), ear ? `${ear.name} listens too: Send hands it the open comments.` : S.agents.length ? `Send starts ${agentName(prefs().agent)} on the open comments.` : 'What you send now waits for it to listen again.');
+  if (ear) return line('is-live', recent(a.taken) ? `${ear.name} listening · took ${comments(a.taken.ids.length)} ${when(a.taken.at)}` : `${ear.name} listening`, 'Send hands it the open comments at once.');
+  if (S.agents.length) return line('is-ready', `Send starts ${agentName(prefs().agent)}`, 'It runs on this computer, one agent for each screen with comments.');
   if (recent(a.taken)) return line('is-working', `Agent working on ${comments(a.taken.ids.length)}`, `Taken ${when(a.taken.at)}.`);
   return h(
     'p.ho-status',
     { title: 'Ask your agent to run taste wait, then Send hands it the open comments. Or copy a prompt into any agent.' },
+    h('span.ho-dot'),
     'No agent listening · ',
     h('button.ho-inline', { onclick: connectHelp, title: 'How to connect an agent' }, 'Connect…'),
   );
+}
+
+const doing = (busy) => (busy.length > 1 ? `${busy.length} agents working` : `${busy[0].name} · ${busy[0].step}`);
+
+/** An agent took another step: the line changes in place. */
+export function stepStatus(root) {
+  const busy = atWork();
+  const el = root.querySelector('.ho-status.is-working .ho-text');
+  if (el && busy.length) el.textContent = doing(busy);
 }
 
 async function copyPrompt() {

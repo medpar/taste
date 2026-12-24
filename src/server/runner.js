@@ -18,7 +18,7 @@ const LONGEST = 30 * 60 * 1000;
 const STEPS = 200;
 
 /** A task as the canvas gets it: everything but its long list of steps, which it asks for when it shows them. */
-const brief = (t) => ({ ...t, steps: t.steps.length, last: t.steps.at(-1) || null, session: undefined });
+const brief = (t) => ({ ...t, steps: t.steps.length, last: t.steps.at(-1) || null, screen: t.steps.findLast((s) => s.screen)?.screen || null, session: undefined });
 
 export class Runner {
   constructor(ctx) {

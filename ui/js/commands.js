@@ -2,6 +2,8 @@ import { S, isFrame, item, items, setPanel, setTool } from './store.js';
 import { canEdit, CLOUD } from './cloud.js';
 import { openAsk } from './agent/ask.js';
 import { canAsk } from './agent/tasks.js';
+import { atWork } from './agent/at-work.js';
+import { followAgent } from './agent/details.js';
 import { redo, undo } from './history.js';
 import { copyItems, duplicate, remove } from './canvas/actions.js';
 import { group, selectMatching, toggleHidden, toggleLock, unlockAll } from './canvas/arrange.js';
@@ -37,6 +39,7 @@ const here = () => !CLOUD;
 export const commands = () => [
   { label: 'Ask your agent', kbd: 'A', icon: 'agent', words: 'prompt task ai claude codex', run: () => openAsk(), when: canAsk },
   { label: 'Show tasks', icon: 'agent', words: 'agents running', run: () => setPanel('tasks', { reveal: true }), when: here },
+  { label: 'Follow the agent at work', icon: 'agent', words: 'where focus ai claude codex', run: followAgent, when: () => atWork().some((a) => a.screens.length) },
   { label: 'Send the open comments to your agent', icon: 'send', run: () => sendComments(), when: () => here() && S.comments.some((c) => c.status === 'open') },
   { label: 'Review what your agent changed', kbd: '⇧R', icon: 'check', run: () => startReview() },
 

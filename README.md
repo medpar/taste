@@ -130,7 +130,8 @@ shapes and text; duplicate, reorder and delete; undo anything.
   a relay you deploy once to your own Cloudflare account.
 - **Watch your agent work.** A light runs around the screen your agent is
   editing, for you and everyone in the project, and the screen repaints when
-  it is done.
+  it is done. The AI circle at the top says which agent works, on what and from
+  where, and follows it from screen to screen.
 - **Local and light.** One Node process, one dependency, no account.
 
 ## Quick start

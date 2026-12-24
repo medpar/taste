@@ -26,6 +26,7 @@ import { initShare } from './collab/share.js';
 import { initTasks } from './agent/tasks.js';
 import { initAsk } from './agent/ask.js';
 import { initLive } from './agent/live.js';
+import { initAgents } from './agent/details.js';
 
 /** Starts the canvas: wire the modules, load the project, then follow its files. */
 initStage(document.getElementById('stage'), document.getElementById('world'));
@@ -52,6 +53,7 @@ initShare();
 initTasks();
 initAsk();
 initLive();
+initAgents();
 on('sel', publishSelection);
 
 // The Mac app drags its window by the toolbar too, since the title bar is hidden.

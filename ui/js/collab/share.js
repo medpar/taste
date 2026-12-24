@@ -5,6 +5,7 @@ import { CLOUD, COLORS, initials, me, picUrl, setMe } from '../cloud.js';
 import { P, follow, hello, joinRoom, leaveRoom } from './presence.js';
 import { accessBox } from './access.js';
 import { face } from '../account.js';
+import { agentAvatar } from '../agent/details.js';
 
 /**
  * Sharing, as the toolbar shows it. On the owner's computer: the Share button
@@ -162,10 +163,10 @@ function shareAsYou(i) {
   );
 }
 
-/** The faces in the toolbar: everyone here, then the agent while it works. A click follows someone. */
+/** The faces in the toolbar: everyone here, then the agents. A click follows someone, or says what the agents do. */
 export function avatars() {
   const list = [...P.peers.values()].filter((p) => p.name);
-  const agent = S.working.length ? h('span.avatar.is-agent', { title: 'Your agent is working' }, 'AI') : null;
+  const agent = agentAvatar();
   if (!list.length && !agent) return null;
   return h(
     'div.avatars',

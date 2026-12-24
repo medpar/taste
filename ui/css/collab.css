@@ -71,6 +71,13 @@
   transform: translateX(-50%);
   pointer-events: auto;
 }
+.follow-step {
+  max-width: 260px;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .follow-note button {
   height: 20px;
   padding: 0 8px;
@@ -127,9 +134,35 @@
   cursor: default;
 }
 .avatar.is-agent {
+  position: relative;
+  overflow: visible;
+  color: var(--ink-2);
+  background: var(--chrome-3);
+}
+.avatar.is-agent.is-busy-agent {
   --c: var(--select);
-  cursor: default;
-  animation: busy 1.2s ease-in-out infinite alternate;
+  color: #fff;
+  background: var(--c);
+}
+.is-busy-agent > span:first-child {
+  animation: agent-busy 1.2s ease-in-out infinite alternate;
+}
+@keyframes agent-busy {
+  from {
+    opacity: 0.45;
+  }
+}
+.avatar-count {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  font-size: 9px;
+  line-height: 13px;
+  color: var(--chrome);
+  background: var(--ink);
 }
 
 /* Shared: a dot says whether changes go both ways now. */
@@ -238,5 +271,8 @@ html.cloud .ho {
 @media (prefers-reduced-motion: reduce) {
   .peer-cursor {
     transition: none;
+  }
+  .is-busy-agent > span:first-child {
+    animation: none;
   }
 }

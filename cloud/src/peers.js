@@ -13,6 +13,7 @@ const clean = (s, n = 40) => String(s || '').replace(/[\u0000-\u001f]/g, '').tri
 const PEERS = 60; // sockets of people at once in one room
 const HOSTS = 6; // the owner's computers
 const MESSAGE = 32 << 10; // the most one message from a person may weigh
+const AGENT = 8 << 10; // what a socket can keep about the agents of its computer
 /** Why a socket is closed for good, or for a while: the canvas reads the code (ui/js/collab/presence.js). */
 export const FAST = 4008;
 export const SPENT = 4009;
@@ -63,7 +64,11 @@ export class Peers {
     server.serializeAttachment(me);
     this.live.set(server, { page: null, x: null, y: null, sel: [], view: null });
     const t = this.room.taste;
-    send(server, { t: 'welcome', id: me.id, role, peers: this.list(), working: t ? [...t.working.keys()] : [] });
+    const agent = this.agent();
+    const working = new Set([...(t ? t.working.keys() : []), ...(agent?.sessions || []).map((s) => s.screen).filter(Boolean)]);
+    // A room that slept forgot which screens were being worked on.
+    if (t) for (const id of working) if (!t.working.has(id)) t.working.set(id, Date.now());
+    send(server, { t: 'welcome', id: me.id, role, peers: this.list(), working: [...working], agent });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -90,6 +95,15 @@ export class Peers {
       }
       send(ws, line);
     }
+  }
+
+  /**
+   * Which agents work on the owner's computers. It is kept with their sockets,
+   * so it outlives a room that slept and goes when they disconnect.
+   */
+  agent(except) {
+    const all = this.state.getWebSockets('host').filter((ws) => ws !== except).map((ws) => ws.deserializeAttachment()?.agent).filter(Boolean);
+    return all.length ? { ...all[0], sessions: all.flatMap((a) => a.sessions || []) } : null;
   }
 
   toOwner(m) {
@@ -183,10 +197,17 @@ export class Peers {
     if (m.t !== 'event' || !m.evt || !['working', 'agent', 'focus'].includes(m.evt.type)) return;
     const t = this.room.taste;
     if (t && m.evt.type === 'working') t.working = new Map((m.evt.ids || []).map((id) => [id, Date.now()]));
+    if (m.evt.type === 'agent') {
+      const { agent } = m.evt;
+      const me = ws.deserializeAttachment();
+      ws.serializeAttachment({ ...me, agent: agent && JSON.stringify(agent).length <= AGENT ? agent : null });
+      return this.broadcast({ type: 'agent', agent: this.agent() });
+    }
     this.broadcast(m.evt);
   }
 
   closed(ws) {
+    if (ws.deserializeAttachment()?.agent) this.broadcast({ type: 'agent', agent: this.agent(ws) });
     this.live.delete(ws);
     this.paces.delete(ws);
     this.shut(ws, 1000, 'bye');

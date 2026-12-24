@@ -1,6 +1,7 @@
 import { add, h, menu, toast } from '../dom.js';
 import { record } from '../history.js';
 import { handoff } from './handoff.js';
+import { holderOf } from '../agent/at-work.js';
 import { icon } from '../icons.js';
 import { S, comment, counts, describe, emit, item, pageBySlug, select } from '../store.js';
 import { STATUS, agentSaid, ago, focusComment, num, ordered, patch } from '../threads.js';
@@ -67,7 +68,7 @@ function row(c, takenSet) {
         'div',
         {},
         h('div.c-body', {}, c.body || (c.files?.length === 1 ? c.files[0].name : `${c.files?.length || 0} files`)),
-        h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', c.files?.length && c.body ? `${c.files.length} file${c.files.length > 1 ? 's' : ''}` : '', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ' · with your agent' : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
+        h('div.c-meta', {}, [describe(c.anchor) || 'The whole screen', c.files?.length && c.body ? `${c.files.length} file${c.files.length > 1 ? 's' : ''}` : '', ago(c.updated || c.created)].filter(Boolean).join(' · '), taken ? ` · with ${holderOf(c.id) || 'your agent'}` : said && c.status === 'addressed' ? [' · ', h('b', {}, 'agent replied')] : replies ? ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}` : ''),
       ),
     ),
     quick,

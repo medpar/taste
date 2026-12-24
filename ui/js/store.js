@@ -23,6 +23,7 @@ export const S = {
   review: null, // {queue: [ids], i} while reviewing
   tasks: [], // work handed to an agent from here, oldest first (agent/tasks.js)
   agents: [], // the agents this computer can run: {id, name, models}
+  agent: null, // who listens and works from outside the canvas: {listening, pending, taken, sessions} (core/sessions.js)
   working: [], // ids of the screens an agent is editing now
   components: [], // the kit: {name, file, about, link, uses, screens}
   side: 'design', // the left panel's tab: design | components | tokens

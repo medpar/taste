@@ -328,9 +328,9 @@
   white-space: nowrap;
   cursor: default;
 }
-.ho-status::before {
-  content: "";
+.ho-dot {
   display: inline-block;
+  flex: none;
   width: 6px;
   height: 6px;
   margin-right: 7px;
@@ -338,15 +338,51 @@
   background: var(--closed);
   vertical-align: 1px;
 }
-.ho-status.is-live::before,
-.ho-status.is-working::before {
+.is-live > .ho-dot,
+.is-ready > .ho-dot {
   background: var(--addressed);
 }
-.ho-status.is-live::before {
+.is-live > .ho-dot {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--addressed) 22%, transparent);
 }
-.ho-status.is-waiting::before {
+.is-working > .ho-dot {
+  background: var(--select);
+  animation: busy 1.2s ease-in-out infinite alternate;
+}
+.is-waiting > .ho-dot {
   background: var(--open);
+}
+/* The line is a button: who has the comments, with the details behind it. */
+.panel-foot button.ho-status {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  margin: 0 auto 0 -4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 120ms var(--ease), background-color 120ms var(--ease);
+}
+button.ho-status .ho-dot {
+  margin-left: 3px;
+}
+.ho-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.ho-status svg {
+  flex: none;
+  margin-left: 4px;
+  color: var(--ink-3);
+}
+button.ho-status:hover,
+button.ho-status[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--chrome-2);
+}
+button.ho-status:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 0;
 }
 .ho-link {
   flex: none;

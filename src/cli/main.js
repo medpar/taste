@@ -151,6 +151,11 @@ async function run(argv) {
   const project = loadProject(flags.project);
   if (cmd === 'serve' || cmd === 'open') return (await import('./serve.js')).serve(project, { ...flags, open: cmd === 'open' && !flags['no-open'] });
 
+  // An agent that works from the shell shows on the canvas from its first `taste wait`.
+  const [{ atWork, iAm }, { shellAgent }] = await Promise.all([import('../core/sessions.js'), import('../agents/who.js')]);
+  iAm(shellAgent());
+  if (atWork(project)) (await import('../ops/report.js')).reportCommand(project, cmd, args);
+
   switch (cmd) {
     case 'tool':
       return runTool(project, args, flags);

@@ -184,8 +184,9 @@ other file keeps the local copy, with the cloud's screen saved in the
 screen's history. The repository therefore always ends up with everyone's
 work, and an agent never has to know a project is shared.
 
-Presence (pointers, selections, following, the agent's working marks) goes
-over the object's hibernating WebSockets and is never written to a file.
+Presence (pointers, selections, following, which agents work and where) goes
+over the object's hibernating WebSockets and is never written to a file. What
+an agent was told, its steps and its folder stay on the owner's computer.
 Links carry a 24-character key per role (owner, edit, comment); the object
 checks the role on every request, and what needs the owner's computer
 (Chrome, live apps, Finder) is refused in the cloud. Machine state stays

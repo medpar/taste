@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { copiesOn, readAccount, refreshAccount } from '../core/account.js';
-import { agentState } from '../core/handoff.js';
 import { knownRepos } from '../core/home.js';
 import { CONFIG, DIR, HOME, loadProject } from '../core/project.js';
 import { removeRoom } from '../core/relay.js';
@@ -71,7 +70,6 @@ function follow(repo, onStatus, delay = 0) {
   };
   const host = new Host(ctx);
   const root = ctx.project.root;
-  let agent = '';
   // Each write is handed over at once: the Host gathers a burst into one message.
   const changed = (abs) => {
     const rel = path.relative(root, abs).split(path.sep);
@@ -91,10 +89,7 @@ function follow(repo, onStatus, delay = 0) {
       if (name.startsWith(path.join('.cache', 'shots')) && name.endsWith('.webp')) {
         host.extra.add(abs);
         host.soon();
-      } else if (name.startsWith(path.join('.cache', 'agent'))) {
-        const now = JSON.stringify(agentState(ctx.project));
-        if (now !== agent) host.send({ type: 'agent', agent: JSON.parse((agent = now)) });
-      }
+      } else if (name.startsWith(path.join('.cache', 'agent'))) host.tellAgents();
       return;
     }
     changed(abs);

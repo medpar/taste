@@ -10,7 +10,8 @@ import { ARGS, COMMAND } from './install.js';
  * and by default may write to taste/ and nowhere else.
  */
 
-const MCP = JSON.stringify({ mcpServers: { taste: { command: COMMAND, args: ARGS } } });
+/** The server is told which task it works for: the canvas shows it as that task, not as one more agent. */
+const mcp = (task) => JSON.stringify({ mcpServers: { taste: { command: COMMAND, args: ARGS, env: { TASTE_TASK: task } } } });
 /** Waiting for the person makes no sense in a run they started; neither does asking them. */
 const NOT_HERE = ['mcp__taste__taste_wait', 'mcp__taste__taste_open', 'AskUserQuestion'];
 
@@ -27,13 +28,13 @@ const claude = {
     { id: 'haiku', name: 'Haiku' },
     { id: 'fable', name: 'Fable' },
   ],
-  args(project, { model, scope, session }) {
+  args(project, { id, model, scope, session }) {
     // Absolute, so the rule still fits after the agent moves to another folder.
     const only = scope === 'code' ? [] : here(project).flatMap((d) => [`Edit(/${d}/**)`, `Write(/${d}/**)`]);
     return [
       '-p',
       ...['--output-format', 'stream-json', '--verbose'],
-      ...['--strict-mcp-config', '--mcp-config', MCP],
+      ...['--strict-mcp-config', '--mcp-config', mcp(id)],
       ...['--permission-mode', scope === 'code' ? 'acceptEdits' : 'default'],
       ...['--allowedTools', 'mcp__taste', 'Read', 'Glob', 'Grep', ...only],
       ...['--disallowedTools', ...NOT_HERE],
@@ -65,7 +66,7 @@ const codex = {
   name: 'Codex',
   bin: 'codex',
   models: [],
-  args(project, { model, scope, session }) {
+  args(project, { id, model, scope, session }) {
     // The sandbox lets Codex write inside its working folder only, so that folder is what it may change.
     const opts = [
       '--json',
@@ -74,6 +75,7 @@ const codex = {
       ...['-c', `approval_policy=${toml('never')}`],
       ...['-c', `mcp_servers.taste.command=${toml(COMMAND)}`],
       ...['-c', `mcp_servers.taste.args=${toml(ARGS)}`],
+      ...['-c', `mcp_servers.taste.env.TASTE_TASK=${toml(id)}`],
       ...['-c', `mcp_servers.taste.default_tools_approval_mode=${toml('approve')}`],
       ...['-c', `mcp_servers.taste.disabled_tools=${toml(['taste_wait', 'taste_open'])}`],
       ...(model ? ['-m', model] : []),
@@ -99,6 +101,9 @@ const codex = {
 };
 
 const ALL = [claude, codex];
+
+/** An agent's name, from the id a task keeps. */
+export const agentName = (id) => ALL.find((a) => a.id === id)?.name || 'Your agent';
 
 /** The agents found on this computer, for the picker. */
 export const runnable = () => ALL.filter((a) => which(a.bin)).map(({ id, name, models }) => ({ id, name, models }));

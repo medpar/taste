@@ -1,8 +1,10 @@
 import { imageFiles } from '../core/attachments.js';
 import { REPLY_STYLE, digest, listComments } from '../core/comments.js';
 import { sendToAgent, waitForHandoff } from '../core/handoff.js';
+import { listens, rests, takes } from '../core/sessions.js';
 import { TasteError } from '../core/util.js';
 import { readBrief } from '../core/briefs.js';
+import { working } from './edit.js';
 
 const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -26,7 +28,12 @@ function report(project, h, { mcp }) {
 
 /** `taste wait`: listens for the person to press Send on the canvas, prints what they sent, and exits. */
 export async function wait(project, { timeout = 0, mcp = false, signal } = {}) {
+  // Waiting again means the last round is done, also when the agent did not say so.
+  const was = listens(project);
+  if (was.length) working(project, was, false);
   const h = await waitForHandoff(project, { timeout: Number(timeout) || 0, via: mcp ? 'mcp' : 'cli', signal });
+  if (h) takes(project, h);
+  else rests(project);
   if (signal?.aborted) return 'Stopped listening.';
   if (!h) return `Nothing was sent in ${timeout >= 60 ? `${Math.round(timeout / 60)} min` : `${timeout} s`}. ${mcp ? 'Call taste_wait' : 'Run `taste wait`'} again to keep listening.`;
   return report(project, h, { mcp });

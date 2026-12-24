@@ -1,0 +1,152 @@
+/* The agents in detail, from the AI circle in the toolbar and the foot of the Comments tab. */
+
+.ag-pop {
+  position: fixed;
+  z-index: 55;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  border-radius: 10px;
+  background: var(--chrome);
+  box-shadow: var(--pop);
+  transform-origin: var(--origin, right top);
+  animation: menu-in 140ms var(--ease);
+}
+.ag-pop:focus {
+  outline: 0;
+}
+.ag {
+  padding: 12px;
+}
+.ag + .ag,
+.ag + .ag-queued,
+.ag-queued + .ag {
+  border-top: 1px solid var(--line);
+}
+.ag-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.ag-head b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-head small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.ag-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--select);
+  animation: busy 1.2s ease-in-out infinite alternate;
+}
+.ag.is-waiting .ag-dot {
+  background: var(--addressed);
+  animation: none;
+}
+.ag.is-idle .ag-dot {
+  background: var(--closed);
+  animation: none;
+}
+.ag-time {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.ag-head .btn {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.ag-step {
+  margin: 2px 0 0 14px;
+  color: var(--ink-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ag-line {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 8px;
+  margin: 6px 0 0 14px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.ag-label {
+  color: var(--ink-3);
+}
+.ag-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.ag-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.ag-comment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% + 8px);
+  margin: 1px -4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  text-align: left;
+}
+.ag-comment > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-comment .c-num {
+  flex: none;
+  align-self: center;
+}
+.ag-comment:not(.is-open) {
+  color: var(--ink-3);
+}
+.ag-comment:hover {
+  background: var(--chrome-2);
+}
+.ag-comment:focus-visible {
+  outline: 2px solid var(--select);
+  outline-offset: 0;
+}
+.ag-more {
+  color: var(--ink-3);
+}
+.ag-foot {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0 0 14px;
+  font-size: 12px;
+}
+.ag-queued {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-pop {
+    animation: none;
+  }
+}

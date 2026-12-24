@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { appOf, folder, nameOf } from '../agents/who.js';
 import { REPLY_STYLE } from '../core/comments.js';
 import { loadProject } from '../core/project.js';
+import { iAm, leaves } from '../core/sessions.js';
 import { TasteError } from '../core/util.js';
 import { openRoots } from '../server/daemon.js';
 import { closeServers, keepServers } from '../ops/remote.js';
+import { report } from '../ops/report.js';
 import { readArgs } from './args.js';
 import { READ_ONLY, TOOLS, TOOLS_BY_NAME, toContent } from './tools.js';
 
@@ -32,6 +35,7 @@ export async function serve(projectDir) {
   import('../server/background.js').then((b) => b.ensureSync()).catch(() => {});
   let roots = [];
   let wantsRoots = false;
+  let last = null; // the project of the last call
 
   /**
    * The project this server works on. An agent usually starts it inside the
@@ -66,6 +70,7 @@ export async function serve(projectDir) {
         return;
       case 'initialize':
         wantsRoots = !!params.capabilities?.roots;
+        iAm({ key: String(process.pid), pid: process.pid, agent: nameOf(params.clientInfo), app: appOf(), cwd: folder(), via: 'mcp' });
         return reply({
           protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
           capabilities: { tools: {} },
@@ -86,7 +91,12 @@ export async function serve(projectDir) {
         const stop = new AbortController();
         waits.set(id, stop);
         try {
-          return reply({ content: await toContent(await tool.run(project(), readArgs(tool, params.arguments), { signal: stop.signal })) });
+          const on = (last = project());
+          const args = readArgs(tool, params.arguments);
+          try {
+            report(on, tool.name, args);
+          } catch {} // the canvas not knowing is no reason for the tool to fail
+          return reply({ content: await toContent(await tool.run(on, args, { signal: stop.signal })) });
         } catch (e) {
           return reply({ content: [{ type: 'text', text: e instanceof TasteError ? e.message : `Taste failed: ${e.message}` }], isError: true });
         } finally {
@@ -135,5 +145,6 @@ export async function serve(projectDir) {
   for (const w of waits.values()) w.abort();
   await writeChain;
   await Promise.allSettled([...activeReads]);
+  if (last) leaves(last);
   await closeServers();
 }

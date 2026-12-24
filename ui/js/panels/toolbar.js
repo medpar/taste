@@ -150,7 +150,7 @@ export function initToolbar() {
     } catch {}
     if (saved === '0' || (saved === null && innerWidth < 900)) app.classList.add(`no-${which}`);
   }
-  on('state page tool panel review peers share working preview', scheduleRender);
+  on('state page tool panel review peers share working agent tasks preview', scheduleRender);
   on('camera', () => {
     if (!zoomLabel) return;
     const text = `${Math.round(cam.z * 100)}%`;

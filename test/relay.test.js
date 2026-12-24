@@ -200,6 +200,29 @@ test('a person who floods a room is let go; the owner’s Taste is not counted',
   assert.deepEqual([other.closed, own.closed], [4009, null]);
 });
 
+test('the room says which agents work to who comes later, and forgets them with their computer', () => {
+  const sock = (kept) => ({ kept, sent: [], deserializeAttachment: () => kept, serializeAttachment(v) { kept = v; }, send(l) { this.sent.push(JSON.parse(l)); }, close() {} });
+  const host = sock({ id: 'h', role: 'owner', host: true });
+  const other = sock({ id: 'i', role: 'owner', host: true });
+  const ana = sock({ id: 'a', role: 'comment', name: 'Ana' });
+  let hosts = [host, other];
+  const peers = new Peers({ getWebSockets: (tag) => (tag === 'host' ? hosts : [ana]) }, { taste: null });
+  assert.equal(peers.agent(), null);
+  const says = (ws, id) => peers.message(ws, JSON.stringify({ t: 'event', evt: { type: 'agent', agent: { listening: 0, sessions: [{ id }] } } }));
+  says(host, 's1');
+  says(other, 's2');
+  assert.deepEqual(ana.sent.at(-1).agent.sessions.map((s) => s.id), ['s1', 's2']);
+  // A room that slept has only what its sockets keep.
+  assert.deepEqual(new Peers({ getWebSockets: (tag) => (tag === 'host' ? hosts : [ana]) }, { taste: null }).agent().sessions.length, 2);
+  peers.closed(other);
+  hosts = [host];
+  assert.deepEqual(ana.sent.find((m, i) => i > 1 && m.type === 'agent').agent.sessions.map((s) => s.id), ['s1']);
+  // From a person it is nothing.
+  peers.room.meter = { add() {}, over: false };
+  says(ana, 'x');
+  assert.deepEqual(peers.agent().sessions.map((s) => s.id), ['s1']);
+});
+
 test('an address is counted as one however many IPv6 it has', () => {
   assert.equal(network('203.0.113.9'), '203.0.113.9');
   assert.equal(network('2001:db8:1:2:aaaa::1'), network('2001:0db8:0001:0002::ffff'));

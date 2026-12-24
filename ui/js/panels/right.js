@@ -3,6 +3,7 @@ import { CLOUD } from '../cloud.js';
 import { S, counts, on, setPanel } from '../store.js';
 import { liveTasks } from '../agent/tasks.js';
 import { renderComments } from './comments.js';
+import { stepStatus } from './handoff.js';
 import { renderInspect } from './inspect.js';
 import { renderReview } from './review.js';
 import { renderTasks, stepTask } from './tasks.js';
@@ -67,6 +68,7 @@ export function initRight() {
   });
   on('element', () => S.panel === 'inspect' && !S.review && schedule());
   on('agent', () => S.panel === 'comments' && !S.review && schedule());
+  on('agent-step task-step', () => S.panel === 'comments' && !S.review && stepStatus(right));
   on('tasks', () => !S.review && schedule());
   on('task-step', (t) => S.panel === 'tasks' && !S.review && stepTask(right, t));
   // A drag in the panel ends: draw what changed meanwhile.

@@ -2,10 +2,12 @@ import { h, toast } from '../dom.js';
 import { S, emit, item, on, setPage } from '../store.js';
 import { cam, fit, toWorld, viewRect } from '../canvas/camera.js';
 import { me } from '../cloud.js';
+import { guide } from '../agent/at-work.js';
 
 /**
  * The other people in a shared project, live: their pointers on the page you
- * are on, what they selected, and their view, to follow them. One WebSocket
+ * are on, what they selected, and their view, to follow them. An agent at work
+ * is followed the same way, to the screen it is on (agent/at-work.js). One WebSocket
  * to the room on the relay; in a shared copy it also brings the canvas's own
  * events (files changed, agent working), which go to `onEvent`.
  */
@@ -26,6 +28,7 @@ let heard = 0;
 let steady = 0;
 let away = 0;
 let asleep = false;
+let wentTo = ''; // the screen of the agent you follow; empty when you follow a person
 
 // The room answers a ping without waking up, so an open canvas costs the relay
 // nothing while nobody moves, and no proxy on the way closes it for being quiet.
@@ -79,7 +82,8 @@ export function joinRoom(where, handle = null) {
 }
 
 export function leaveRoom() {
-  const active = !!(ws || url || P.peers.size || P.live || P.following);
+  const person = !!P.following && !wentTo;
+  const active = !!(ws || url || P.peers.size || P.live || person);
   clearTimeout(again);
   clearTimeout(away);
   asleep = false;
@@ -90,7 +94,7 @@ export function leaveRoom() {
   old?.close();
   P.peers.clear();
   P.live = false;
-  P.following = null;
+  if (person) P.following = null;
   if (!active) return;
   draw();
   emit('peers');
@@ -144,6 +148,7 @@ function dial() {
       P.id = m.id;
       P.peers = new Map(m.peers.map((p) => [p.id, p]));
       if (onEvent) onEvent({ type: 'working', ids: m.working || [] });
+      if (onEvent) onEvent({ type: 'agent', agent: m.agent || null });
       show();
     } else if (m.t === 'peers') {
       const old = P.peers;
@@ -151,7 +156,7 @@ function dial() {
       const merge = (was, p) => (was && p.page == null ? { ...p, page: was.page, x: was.x, y: was.y, sel: was.sel, view: was.view } : { ...was, ...p });
       P.peers = new Map(m.peers.filter((p) => p.id !== P.id).map((p) => [p.id, merge(old.get(p.id), p)]));
       for (const p of P.peers.values()) if (!old.has(p.id) && p.name) toast(`${p.name} joined`);
-      if (P.following && !P.peers.has(P.following)) follow(null);
+      if (P.following && !leader()) follow(null);
       // Someone who just came does not know yet where you are.
       if ([...P.peers.keys()].some((id) => !old.has(id))) show();
     } else {
@@ -212,20 +217,40 @@ export const hello = () => send({ t: 'hello', ...me() });
 const tellView = throttle(() => tell({ t: 'view', view: { page: S.page, ...viewRect() } }), 150);
 const tellMove = throttle((x, y) => tell({ t: 'move', page: S.page, x, y }), 50);
 
+/** Who you follow: a person here, or an agent at work. */
+const leader = (id = P.following) => (id ? P.peers.get(id) || guide(id) : null);
+
 /** Follows someone's view until you move the camera yourself; null stops. */
 export function follow(id) {
-  P.following = id && P.peers.has(id) ? id : null;
+  const p = leader(id);
+  P.following = p ? id : null;
+  wentTo = '';
   stage?.classList.toggle('is-following', !!P.following);
-  const p = P.peers.get(P.following);
   stage?.style.setProperty('--follow', p?.color || 'transparent');
   if (p) go(p);
-  else draw();
+  draw();
   emit('peers');
+}
+
+/** The agent you follow went to another screen, or is done. */
+function trail() {
+  if (!wentTo || !P.following) return;
+  const p = leader();
+  if (!p) return follow(null);
+  go(p);
+  draw();
 }
 
 function go(p) {
   const v = p.view;
   if (!v) return;
+  if (p.agent) {
+    if (p.at === wentTo) return;
+    wentTo = p.at;
+    const away = v.page !== S.page;
+    if (away) setPage(v.page);
+    return fit(v, { max: 1, animate: !away });
+  }
   if (v.page && v.page !== S.page && S.pages.some((x) => x.slug === v.page)) setPage(v.page);
   fit({ x: v.x, y: v.y, w: v.w, h: v.h }, { pad: 0, max: 8, animate: false });
 }
@@ -296,17 +321,19 @@ export function draw() {
   }
   for (const [k, entry] of selEls) if (!seenSels.has(k)) (entry.el.remove(), selEls.delete(k));
   for (const [k, entry] of cursorEls) if (!seenCursors.has(k)) (entry.el.remove(), cursorEls.delete(k));
-  const p = P.peers.get(P.following);
+  const p = leader();
   const nextFollow = p ? `${p.id}:${p.name}:${p.color}` : '';
   if (nextFollow !== followKey) {
     followEl?.remove();
     followEl = null;
     followKey = nextFollow;
     if (p) {
-      followEl = h('div.follow-note', { style: `--c: ${p.color}` }, `Following ${p.name}`, h('button', { onclick: () => follow(null), title: 'Stop following  Esc' }, 'Stop'));
+      followEl = h('div.follow-note', { style: `--c: ${p.color}` }, `Following ${p.name}`, p.agent ? h('span.follow-step') : null, h('button', { onclick: () => follow(null), title: 'Stop following  Esc' }, 'Stop'));
       layer.append(followEl);
     }
   }
+  const step = p?.agent && followEl?.querySelector('.follow-step');
+  if (step && step.textContent !== p.step) step.textContent = p.step;
 }
 
 export function initPresence(stageEl) {
@@ -324,11 +351,12 @@ export function initPresence(stageEl) {
   addEventListener('keydown', (e) => e.key === 'Escape' && P.following && follow(null));
   on('camera', () => {
     draw();
-    if (P.live && !P.following) tellView();
+    if (P.live && !P.peers.has(P.following)) tellView();
   });
   on('page state', () => {
     draw();
     if (P.live) tellView();
   });
+  on('state agent agent-step tasks task-step working', trail);
   on('sel page', () => P.live && tell({ t: 'sel', page: S.page, sel: S.sel }));
 }

@@ -40,7 +40,7 @@ function chips(list) {
 
 const tick = (on, label) => `${on ? '✓ ' : ''}${label}`;
 
-function agentMenu(e, redraw) {
+export function agentMenu(e, redraw) {
   const p = prefs();
   const rows = [];
   for (const a of S.agents) {
