@@ -1,7 +1,7 @@
 import { h } from '../dom.js';
 import { S, isLocked, item, items, select } from '../store.js';
 import { commitBoxes, renameTo, setNoteText } from './actions.js';
-import { bounds, cam, fit, viewRect } from './camera.js';
+import { bounds, cam, fit, heading, stageBox, viewRect } from './camera.js';
 import { setElement } from './edit.js';
 import * as frames from './frames.js';
 import { place } from './items.js';
@@ -136,15 +136,29 @@ export async function revealNode(id, node) {
   }
 }
 
+/** Below this zoom a screen is hard to read: a page too long to fit above it shows the part around the comment. */
+const READABLE = 0.4;
+
+/**
+ * Shows the screen a comment is on: all of it, or its full width around the
+ * comment when it is too long. The camera stays put when the screen and the
+ * comment are already in view, so going through one screen's comments is still.
+ */
 export function revealComment(c) {
   const it = item(c.item);
   if (!it) return;
-  const r = rectsOf(it.id)?.[c.id] || c.anchor?.rect || (c.anchor?.point ? [...c.anchor.point, 0, 0] : null);
-  if (!r) return reveal([it.id]);
-  const [x, y, w, hgt] = r;
-  const v = viewRect();
-  const seen = it.x + x >= v.x && it.x + x + w <= v.x + v.w && it.y + y >= v.y && it.y + y + hgt <= v.y + v.h;
-  if (seen && cam.z >= 0.45) return;
-  const span = Math.max(w + 280, Math.min(it.w, 960));
-  fit({ x: it.x + x + w / 2 - span / 2, y: it.y + y + hgt / 2 - span * 0.3, w: span, h: span * 0.6 }, { max: 1, pad: 32 });
+  const pad = 56;
+  const stage = stageBox();
+  const wide = Math.min(1, (stage.width - pad * 2) / it.w);
+  const z = Math.max(Math.min(wide, (stage.height - pad * 2) / it.h), Math.min(wide, READABLE));
+  const tall = Math.min(it.h, (stage.height - pad * 2) / z);
+  const [, y, , hgt] = rectsOf(it.id)?.[c.id] || c.anchor?.rect || (c.anchor?.point ? [...c.anchor.point, 0, 0] : [0, 0, 0, 0]);
+  const top = Math.max(0, Math.min(it.h - tall, y + Math.min(hgt, tall) / 2 - tall / 2));
+  const v = viewRect(heading());
+  const whole = tall >= it.h;
+  const from = it.y + (whole ? 0 : y);
+  const to = whole ? it.y + it.h : from + Math.min(hgt, tall);
+  const seen = it.x >= v.x && it.x + it.w <= v.x + v.w && from >= v.y && to <= v.y + v.h;
+  if (seen && heading().z >= z * 0.7) return;
+  fit({ x: it.x, y: it.y + top, w: it.w, h: tall }, { max: 1, pad });
 }

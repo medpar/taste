@@ -144,10 +144,13 @@ export const toWorld = (clientX, clientY) => {
   return { x: (clientX - r.left - cam.x) / cam.z, y: (clientY - r.top - cam.y) / cam.z };
 };
 
-/** The part of the world that is on screen. */
-export const viewRect = () => {
+/** Where the camera is, or is on its way to. */
+export const heading = () => animTarget || cam;
+
+/** The part of the world that is on screen, or that `at` would show. */
+export const viewRect = (at = cam) => {
   const r = stageBox();
-  return { x: -cam.x / cam.z, y: -cam.y / cam.z, w: r.width / cam.z, h: r.height / cam.z };
+  return { x: -at.x / at.z, y: -at.y / at.z, w: r.width / at.z, h: r.height / at.z };
 };
 
 /** Normalizes wheel deltas across pixel, line, and page modes. */
