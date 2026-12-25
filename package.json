@@ -1,6 +1,6 @@
 {
   "name": "taste-canvas",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "A local design canvas your coding agents can read and write.",
   "license": "MIT",
   "type": "module",
